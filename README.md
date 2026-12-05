@@ -1,3 +1,7 @@
+> [!IMPORTANT]
+> **Scanly has moved.** Development continues at **[github.com/Azyrn/scanly-app](https://github.com/Azyrn/scanly-app)**.
+> This repository is archived: it stays readable and its releases stay downloadable, but it gets no new updates.
+
 <div align="center">
 
 # Scanly

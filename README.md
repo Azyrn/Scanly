@@ -37,7 +37,6 @@ Scan, read, edit and ask. The scanner, text recognition and PDF tools work **off
 | **AI Scan** | Text, tables and labelled fields from photos, PDFs and Office files. |
 | **Audio to Text** | Transcripts that show who said what, speaker by speaker. |
 | **Barcodes & QR** | Product codes, QR codes and PDF417, with an action for each one: open a link, join Wi-Fi, save a contact. |
-| **AI documents** | *Coming soon:* PDF, Word, slides and Excel files made for you. |
 
 **AI features** start with free credits and need a sign-in. Everything else works without one.
 

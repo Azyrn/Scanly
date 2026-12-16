@@ -4,9 +4,11 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.AnimationVector
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
+import androidx.compose.animation.core.spring
 import kotlin.math.pow
 
 val EaseOutExpo = Easing { fraction ->
@@ -34,6 +36,29 @@ internal const val NAV_STIFFNESS = 1200f
 fun navEnter(): EnterTransition = EnterTransition.None
 
 fun navExit(): ExitTransition = ExitTransition.None
+
+/*
+ * After a back swipe lifts, both screens finish on a spring stiffer the faster the finger flicked: a
+ * quick flick lands quickly (user, 2026-12-16), a slow drag keeps the tap's pace. Speeds are widths a
+ * second toward the far edge; at FLICK_FULL and above the move takes half as long (stiffness x4). Only
+ * stiffer, never springier: the screens settle without overshoot either way.
+ */
+private const val FLICK_FROM = 0.5f
+private const val FLICK_FULL = 3.5f
+private const val FLICK_MAX = 2f
+
+/** The spring a back swipe finishes on, for a finger lifting at [speed]. */
+internal fun flickSpring(speed: Float): FiniteAnimationSpec<Float> {
+    val f = 1f + (FLICK_MAX - 1f) * ((speed - FLICK_FROM) / (FLICK_FULL - FLICK_FROM)).coerceIn(0f, 1f)
+    return stallTolerant(spring(NAV_DAMPING, NAV_STIFFNESS * f * f, visibilityThreshold = 0.0005f))
+}
+
+/** Share of its move over which a screen a back swipe popped fades out (BackCard.kt). */
+private const val THROWN_FADE_TO = 0.4f
+
+/** Opacity of a screen a back swipe popped, [t] of its way out, handed over at opacity [from]. */
+internal fun thrownAlpha(from: Float, t: Float): Float =
+    from * (1f - FastOutSlowInEasing.transform((t / THROWN_FADE_TO).coerceIn(0f, 1f)))
 
 /*
  * NavHost starts the transition clock on the frame that first composes and measures the incoming

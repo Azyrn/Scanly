@@ -78,6 +78,7 @@ import com.skeler.scanely.R
 import com.skeler.scanely.core.ai.AiMode
 import com.skeler.scanely.core.ai.AllowanceReason
 import com.skeler.scanely.core.ai.ScanAllowance
+import com.skeler.scanely.core.ai.nextOverLimit
 import com.skeler.scanely.core.ai.showsAiScanCard
 import com.skeler.scanely.core.common.LocalDarkMode
 import com.skeler.scanely.core.common.LocalSettings
@@ -134,6 +135,41 @@ internal val PendingPdfScanSaver: Saver<PendingPdfScan?, Any> = listSaver(
     restore = { saved -> PendingPdfScan(saved[0] as Uri, saved[1] as AiMode, saved[2] as Int, saved[3] as Boolean) }
 )
 
+/**
+ * Documents picked together, waiting while the PDF at [index] has its pages chosen. [counts] are
+ * physical pages (null: not counted here), [ranges] the choice for each (null: the whole file), [used]
+ * the pages already given to the files before [index].
+ */
+internal data class PendingFiles(
+    val uris: List<Uri>,
+    val mode: AiMode,
+    val counts: List<Int?>,
+    val ranges: List<String?>,
+    val index: Int,
+    val used: Int
+)
+
+/** As Bundle-safe parts; -1 and "" stand for a null count and a null range, neither of which is a real value. */
+internal val PendingFilesSaver: Saver<PendingFiles?, Any> = listSaver(
+    save = { files ->
+        files?.let {
+            listOf(it.mode, it.index, it.used, it.uris.size) + it.uris + it.counts.map { c -> c ?: -1 } +
+                it.ranges.map { r -> r ?: "" }
+        }.orEmpty()
+    },
+    restore = { saved ->
+        val n = saved[3] as Int
+        PendingFiles(
+            uris = saved.subList(4, 4 + n).map { it as Uri },
+            mode = saved[0] as AiMode,
+            counts = saved.subList(4 + n, 4 + 2 * n).map { (it as Int).takeIf { c -> c >= 0 } },
+            ranges = saved.subList(4 + 2 * n, 4 + 3 * n).map { (it as String).ifEmpty { null } },
+            index = saved[1] as Int,
+            used = saved[2] as Int
+        )
+    }
+)
+
 /** Photos picked beyond what one scan may read now, waiting for the user to choose among them. */
 internal data class PendingPhotos(val uris: List<Uri>, val mode: AiMode)
 
@@ -182,6 +218,9 @@ fun HomeScreen() {
     var pendingPhotos by rememberSaveable(stateSaver = PendingPhotosSaver) {
         mutableStateOf<PendingPhotos?>(null)
     }
+    var pendingFiles by rememberSaveable(stateSaver = PendingFilesSaver) {
+        mutableStateOf<PendingFiles?>(null)
+    }
     val entitlement by aiViewModel.entitlement.collectAsStateWithLifecycle()
     var pendingExtractPreset by rememberSaveable { mutableStateOf<String?>(null) }
     var showExtractionSheet by remember { mutableStateOf(false) }
@@ -199,11 +238,11 @@ fun HomeScreen() {
     val offeredFeatures by aiViewModel.offeredFeatures.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { aiViewModel.refreshOfferedFeatures() }
 
-    fun startAiScan(uris: List<Uri>, mode: AiMode, pageRange: String? = null) {
+    fun startAiScan(uris: List<Uri>, mode: AiMode, pageRange: String? = null, pageRanges: List<String?>? = null) {
         val preset = pendingExtractPreset.takeIf { mode == AiMode.EXTRACT_DATA }
         if (scanViewModel.triggerAiWithRateLimit {
                 scanViewModel.onNewScanSelected()
-                aiViewModel.processMultipleFiles(uris, mode, pageRange, preset)
+                aiViewModel.processMultipleFiles(uris, mode, pageRange, preset, pageRanges)
             }
         ) {
             navigator.go(Destination.Results)
@@ -239,6 +278,17 @@ fun HomeScreen() {
         }
     }
 
+    // Several documents: each PDF longer than what is left for it gets the page picker in turn.
+    fun continueFiles(files: PendingFiles) {
+        val next = nextOverLimit(entitlement, files.counts, files.index, files.used)
+        if (next != null) {
+            pendingFiles = files.copy(index = next.index, used = next.usedBefore)
+        } else {
+            pendingFiles = null
+            startAiScan(files.uris, files.mode, pageRanges = files.ranges)
+        }
+    }
+
     val aiMultiDocumentPicker = rememberMultiDocumentPicker { selectedUris ->
         if (selectedUris.isNotEmpty() && pendingAiMode != null) {
             // SAF cannot limit multi-selection count.
@@ -253,11 +303,23 @@ fun HomeScreen() {
             val mode = pendingAiMode!!
             pendingAiMode = null
 
-            // Page ranges apply only to a single document.
             val single = uris.singleOrNull()
                 ?.takeIf { context.contentResolver.getType(it) == PDF_MIME_TYPE }
             if (single == null) {
-                startAiScan(uris, mode)
+                scope.launch {
+                    // The user's own model has no plan limits to fit.
+                    if (uris.size == 1 || aiViewModel.usesCustomProvider()) {
+                        startAiScan(uris, mode)
+                        return@launch
+                    }
+                    val counts = uris.map { uri ->
+                        when (context.contentResolver.getType(uri)) {
+                            PDF_MIME_TYPE -> aiViewModel.pdfPageCount(uri).takeIf { it > 0 }
+                            else -> null
+                        }
+                    }
+                    continueFiles(PendingFiles(uris, mode, counts, List(uris.size) { null }, index = 0, used = 0))
+                }
             } else {
                 scope.launch {
                     val pages = aiViewModel.pdfPageCount(single)
@@ -654,6 +716,24 @@ fun HomeScreen() {
                 startAiScan(listOf(pending.uri), pending.mode, rangeFor(pages, pending.pageCount))
             },
             onDismiss = { pendingPageRange = null }
+        )
+    }
+
+    pendingFiles?.let { files ->
+        val uri = files.uris[files.index]
+        val pages = files.counts[files.index] ?: 0
+        val fileName = rememberDisplayName(uri) ?: stringResource(R.string.scr_home_this_pdf)
+        val allowance = ScanAllowance.of(entitlement, extraction = false)
+        val left = nextOverLimit(entitlement, files.counts, files.index, files.used)?.allowance ?: allowance
+        PagePickerDialog(
+            items = PickerItems.PdfPages(fileName = fileName, count = pages),
+            limit = PickerLimit(left.pages, left.reason, left.creditsPerPage),
+            subtitle = fileName,
+            onConfirm = { chosen ->
+                val ranges = files.ranges.toMutableList().also { it[files.index] = rangeFor(chosen, pages) }
+                continueFiles(files.copy(ranges = ranges, index = files.index + 1, used = files.used + chosen.size))
+            },
+            onDismiss = { pendingFiles = null }
         )
     }
 

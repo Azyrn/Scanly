@@ -73,4 +73,28 @@ class ScanAllowanceTest {
         assertEquals(ScanAllowance(100, AllowanceReason.PLAN, 1), ScanAllowance.of(old, false))
         assertEquals(ScanAllowance(3, AllowanceReason.PLAN, 1), ScanAllowance.of(null, false))
     }
+
+    @Test
+    fun `among files picked together the first PDF over the plan gets the picker, the next fits what is left`() {
+        // Pro with 200 AI Scan pages today: 180 pages is over 100; once 100 are chosen, 50 fits.
+        val me = me()
+        assertEquals(OverLimit(0, ScanAllowance(100, AllowanceReason.PLAN, 1), 0), nextOverLimit(me, listOf(180, 50), 0, 0))
+        assertNull(nextOverLimit(me, listOf(180, 50), from = 1, used = 100))
+    }
+
+    @Test
+    fun `a later file shares the day with the earlier ones and says so`() {
+        // 60 AI Scan pages left: a 40-page PDF fits, the 50-page one after it gets 20.
+        val me = me("ocrPagesRemainingDay" to 60)
+        assertEquals(
+            OverLimit(1, ScanAllowance(20, AllowanceReason.DAILY_PAGES, 1), usedBefore = 40),
+            nextOverLimit(me, listOf(40, 50), 0, 0),
+        )
+    }
+
+    @Test
+    fun `uncounted files are skipped, and a file with nothing left is left to the server`() {
+        assertNull(nextOverLimit(me(), listOf(null, 90), 0, 0))
+        assertNull(nextOverLimit(me("ocrPagesRemainingDay" to 10), listOf(10, 30), 0, 0))
+    }
 }

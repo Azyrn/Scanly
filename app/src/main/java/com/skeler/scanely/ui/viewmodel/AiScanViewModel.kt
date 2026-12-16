@@ -225,11 +225,14 @@ class AiScanViewModel @Inject constructor(
         uris: List<Uri>,
         mode: AiMode,
         pageRange: String? = null,
-        extractPreset: String? = null
+        extractPreset: String? = null,
+        /** One range per uri (null: the whole file), for several documents picked together. */
+        pageRanges: List<String?>? = null
     ) {
         if (uris.isEmpty()) return
 
         val range = pageRange?.takeIf { uris.size == 1 }
+        val ranges = pageRanges?.takeIf { it.size == uris.size } ?: List(uris.size) { range }
 
         if (processingJob?.isActive == true) return
         translationJob?.cancel()
@@ -255,10 +258,12 @@ class AiScanViewModel @Inject constructor(
                 _aiState.value = _aiState.value.copy(
                     currentFileIndex = index + 1,
                     // A joined PDF is not something the preview can show; the first photo is.
-                    lastImageUri = if (bundled) uris.first() else uri
+                    lastImageUri = if (bundled) uris.first() else uri,
+                    // So a rescan of the file on screen reads the pages that were chosen for it.
+                    pageRange = if (bundled) null else ranges[index]
                 )
 
-                results += collectPipeline(uri, range, extractPreset)
+                results += collectPipeline(uri, if (bundled) null else ranges[index], extractPreset)
                 _aiState.value = _aiState.value.copy(streamingText = null)
             }
 

@@ -58,12 +58,9 @@ class Navigator internal constructor(
         departures.navigating()
         scope.launch {
             try {
-                screenLifecycle.withResumed { }
-                if (!isTop) return@launch
-                departures.capture(entry.id)
-                // Capture can suspend while a back gesture changes the entry lifecycle.
                 screenLifecycle.withResumed {
                     if (!isTop) return@withResumed
+                    departures.capture(entry.id)
                     move()
                     if (!isTop) departures.departed(entry.id, popped = !isOnBackStack)
                 }

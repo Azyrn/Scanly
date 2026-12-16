@@ -50,3 +50,33 @@ data class ScanAllowance(
         }
     }
 }
+
+/** A file scanned with others that is over what is left for it, and the pages its picker may offer. */
+data class OverLimit(val index: Int, val allowance: ScanAllowance, val usedBefore: Int)
+
+/**
+ * Files scanned together share the day's AI Scan pages and the credits, in the order they were
+ * picked; each still has the plan's pages per scan. [counts] are physical pages, null where the app
+ * cannot count them (Office files), which the server then counts itself.
+ *
+ * Returns the first file at or after [from] that is longer than what is left for it once [used]
+ * pages went to earlier files, or null when the rest all fit. A file with nothing left at all is not
+ * offered a picker: the server's refusal explains it and offers the paywall, as for a single file.
+ */
+fun nextOverLimit(me: MeResponse?, counts: List<Int?>, from: Int, used: Int): OverLimit? {
+    var spent = used
+    for (index in from until counts.size) {
+        val pages = counts[index] ?: continue
+        val allowance = ScanAllowance.of(me?.after(spent), extraction = false)
+        if (pages > allowance.pages && allowance.pages > 0) return OverLimit(index, allowance, spent)
+        spent += pages
+    }
+    return null
+}
+
+/** [me] once [pages] more pages are spoken for: one credit and one AI Scan page each. */
+private fun MeResponse.after(pages: Int): MeResponse = copy(
+    pagesRemainingMonth = (pagesRemainingMonth - pages).coerceAtLeast(0),
+    pagesRemainingDay = (pagesRemainingDay - pages).coerceAtLeast(0),
+    ocrPagesRemainingDay = ocrPagesRemainingDay?.let { (it - pages).coerceAtLeast(0) }
+)

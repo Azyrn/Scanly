@@ -1,5 +1,6 @@
 package com.skeler.scanely.navigation
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
@@ -24,17 +25,19 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -94,9 +97,22 @@ private const val FADE_IN_SPAN = 0.25f
 private const val FADE_OUT_FROM = 0.65f
 private const val FADE_OUT_TO = 0.95f
 
-/** Opacity of a screen arriving (or [leaving]), [t] of the way along its move. */
-private fun fade(t: Float, leaving: Boolean = false) = if (leaving) {
-    ((FADE_OUT_TO - t) / (FADE_OUT_TO - FADE_OUT_FROM)).coerceIn(0f, 1f)
+/*
+ * A back tap's screen leaving is clear by the time the screen returned to is back at rest: fading over
+ * 65-95 % of its move, it still stood a fifth to half opaque over that screen, already still, for a few
+ * frames (per-frame log of the user's own taps, 2026-12-16).
+ */
+private const val POP_FADE_FROM = 0.4f
+private const val POP_FADE_TO = 0.75f
+
+/** Opacity of a screen arriving (or [leaving], fading out between [from] and [to]), [t] of the way along. */
+private fun fade(
+    t: Float,
+    leaving: Boolean = false,
+    from: Float = FADE_OUT_FROM,
+    to: Float = FADE_OUT_TO
+) = if (leaving) {
+    ((to - t) / (to - from)).coerceIn(0f, 1f)
 } else {
     (t / FADE_IN_SPAN).coerceIn(0f, 1f)
 }
@@ -121,6 +137,14 @@ internal data class Pose(val shift: Float, val scale: Float, val alpha: Float)
 private val Identity = Pose(0f, 1f, 1f)
 private val Aside = Pose(0.5f, 0.92f, 0f)
 private val CardStart = Pose(-0.13f, 0.95f, 0f)
+
+/**
+ * Where a back swipe's screen goes once the swipe has popped it: on out past the right edge. By then it
+ * has already stepped most of the way to Aside, often half faded; a picture sent on from there to Aside
+ * on a fresh spring stood almost still, its opacity held for most of that spring, a ghost over the screen
+ * already back at rest for ~100 ms (user video, 2026-12-16).
+ */
+private val Thrown = Pose(1f, 0.92f, 0f)
 
 private fun card(d: Float) = Pose(CARD_SHIFT + CARD_SHIFT_FOLLOW * d, CARD_SCALE + CARD_SCALE_FOLLOW * d, 1f)
 
@@ -165,6 +189,9 @@ private fun swipeRole(step: Step): HostRole = when {
  * an empty window first.
  */
 internal class TapSync {
+    /** The back swipe's finger, which both of its screens follow. */
+    val flick = FlickSpeed()
+
     /** When a screen arriving last drew its first frame, System.nanoTime(). */
     var lastArrival by mutableLongStateOf(0L)
         private set
@@ -174,12 +201,60 @@ internal class TapSync {
     }
 }
 
+/**
+ * How fast a back swipe's finger moves toward the far edge, in widths a second. Both screens feed it the
+ * same events; the screen beneath can join a gesture late (its first frame composes the whole screen),
+ * so it reads the speed both have seen. Events reach the screens late too, so whether the finger rested
+ * before lifting is judged by when the last one arrived, not by its own time.
+ */
+internal class FlickSpeed {
+    private var speed = Float.NaN
+    private var at = 0L
+    private var d = 0f
+    private var arrived = 0L
+
+    private var lifted = Float.NaN
+
+    fun sample(d: Float, event: NavigationEvent) {
+        val at = event.frameTimeMillis.takeIf { it > 0L } ?: SystemClock.uptimeMillis()
+        if (at == this.at && d == this.d) return
+        lifted = Float.NaN
+        val dt = at - this.at
+        speed = when {
+            // A new gesture, or the finger rested: nothing before says how fast it goes now.
+            this.at == 0L || dt <= 0L || dt > SPEED_STALE_MS -> Float.NaN
+            speed.isNaN() -> (d - this.d) * MILLIS_PER_SECOND / dt
+            else -> speed + ((d - this.d) * MILLIS_PER_SECOND / dt - speed) * SPEED_SMOOTHING
+        }
+        this.at = at
+        this.d = d
+        arrived = SystemClock.uptimeMillis()
+    }
+
+    /**
+     * The speed as the finger lifted, 0 when it rested first or never moved: judged on the first call
+     * after the last sample, and the same until the next one.
+     */
+    fun atLift(): Float {
+        if (lifted.isNaN()) {
+            lifted = speed.takeUnless { it.isNaN() || SystemClock.uptimeMillis() - arrived > SPEED_STALE_MS } ?: 0f
+        }
+        return lifted
+    }
+}
+
 /** How long the screen leaving waits for the one arriving before it moves anyway. */
 private const val SYNC_WAIT_MS = 300L
 
 // An arrival this recent counts: on a back the screen returning is already composed and can draw
 // before the one leaving starts to wait; waiting for a later one held every back 300 ms.
 private const val SYNC_RECENT_NANOS = 34_000_000L
+
+private const val MILLIS_PER_SECOND = 1000f
+
+/** A finger sample older than this says nothing of the speed now. */
+private const val SPEED_STALE_MS = 100L
+private const val SPEED_SMOOTHING = 0.5f
 
 private val NoGesture = MutableStateFlow<NavigationEventTransitionState>(NavigationEventTransitionState.Idle)
 
@@ -224,9 +299,12 @@ internal fun AnimatedContentScope.BackCard(
         )
     }
 
-    // Every frame of the screen is recorded here, untransformed: a picture of it can be taken before
-    // a navigation lets the host drop it.
-    val picture = rememberGraphicsLayer()
+    // Every frame of the screen is recorded here, untransformed. When the host drops the screen this
+    // layer is its picture: [departures] flies it and releases it, so it is not remembered-and-released
+    // with the screen. Copying it into a bitmap instead stalled the main thread 5-10 ms on every tap
+    // (Bitmap.createBitmap(Picture) renders the whole screen into a new buffer and waits; 2026-12-16 trace).
+    val graphics = LocalGraphicsContext.current
+    val picture = remember { graphics.createGraphicsLayer() }
     DisposableEffect(key) {
         departures.register(key, picture) { motion.pose().first }
         onDispose {
@@ -239,6 +317,7 @@ internal fun AnimatedContentScope.BackCard(
                 covered = inStack.value && !top.value,
                 stack = inStack.value
             )
+            departures.releaseUnlessFlying(picture)
         }
     }
     // Drawn live now: any picture of this screen still in flight goes.
@@ -250,7 +329,6 @@ internal fun AnimatedContentScope.BackCard(
     // as it begins.
     LaunchedEffect(motion) {
         snapshotFlow { motion.motion.isSwipe }.filter { it }.collect {
-            withFrameNanos { }
             departures.capture(key)
         }
     }
@@ -354,10 +432,21 @@ private class NavMotion(initial: Motion, private var startFrom: Float) {
     private val aside = Animatable(0f)
     private val release = Animatable(0f)
 
+    /** How far a popped screen leaving has gone on out past the edge, from the moment the pop happened. */
+    private val thrown = Animatable(0f)
+
+    // A screen composed to arrive draws its first frame where it starts: at 0, one recomposed as a back
+    // lands mid-push (the host had already let it go) showed as the card for a frame or two, a jump
+    // away from rest and back (30 times in the user's 90 s of taps, 2026-12-16).
+
     /** A tap's progress along its path. */
-    private val tap = Animatable(0f)
+    private val tap = Animatable(if (initial.arrives) startFrom else 0f)
 
     private var fingerDown = false
+
+    /** The finger's speed as it lifted, widths a second: the host pops a frame or more later. */
+    private var liftSpeed = 0f
+
     private var tapStarted = false
     private var tapJob: Job? = null
 
@@ -389,10 +478,13 @@ private class NavMotion(initial: Motion, private var startFrom: Float) {
                 if (!startSwipe(step, scope)) return
             }
             fingerDown = true
-            move(fingerTravel(event, step.width), scope)
+            val d = fingerTravel(event, step.width)
+            sync.flick.sample(d, event)
+            move(d, scope)
             return
         }
         fingerDown = false
+        liftSpeed = sync.flick.atLift()
         when {
             // The host shows this screen and nothing else: whatever it was doing has been undone (a
             // back tapped before a push settled turns the transition round before the screen ever
@@ -449,10 +541,12 @@ private class NavMotion(initial: Motion, private var startFrom: Float) {
         tapJob?.cancel()
         past = false
         committed = null
+        liftSpeed = 0f
         show(next, scope) {
             travel.snapTo(0f)
             aside.snapTo(0f)
             release.snapTo(0f)
+            thrown.snapTo(0f)
         }
         return true
     }
@@ -478,10 +572,17 @@ private class NavMotion(initial: Motion, private var startFrom: Float) {
     }
 
     private fun goOn(beneath: Boolean, scope: CoroutineScope) {
-        scope.launch { aside.animateTo(1f, navSpring) }
-        if (!beneath) return
+        // A faster flick finishes faster, both screens alike.
+        val spec = flickSpring(liftSpeed)
+        scope.launch { aside.animateTo(1f, spec) }
+        if (!beneath) {
+            // Gone as the screen beneath grows, not after: the host drops this screen a frame or more
+            // later, and that frame stalls (~40 ms in a debug build) with whatever is drawn then.
+            scope.launch { thrown.animateTo(1f, spec) }
+            return
+        }
         scope.launch {
-            release.animateTo(1f, navSpring) { if (value >= SETTLED) settle(Motion.SwipeBeneath) }
+            release.animateTo(1f, spec) { if (value >= SETTLED) settle(Motion.SwipeBeneath) }
             settle(Motion.SwipeBeneath)
         }
     }
@@ -550,8 +651,11 @@ private class NavMotion(initial: Motion, private var startFrom: Float) {
         val p = tap.value
         return when (motion) {
             Motion.Still -> Identity to false
-            Motion.SwipeLeaving ->
-                lerp(peek(d), Aside, aside.value).copy(alpha = fade(aside.value, leaving = true)) to true
+            Motion.SwipeLeaving -> {
+                val stepped = lerp(peek(d), Aside, aside.value).copy(alpha = fade(aside.value, leaving = true))
+                val t = thrown.value
+                lerp(stepped, Thrown, t).copy(alpha = thrownAlpha(stepped.alpha, t)) to true
+            }
             Motion.SwipeBeneath -> {
                 // Nothing beneath during the peek; past the threshold the screen comes out opaque
                 // almost at once, rather than fading up through the step aside.
@@ -561,7 +665,8 @@ private class NavMotion(initial: Motion, private var startFrom: Float) {
             }
             Motion.PushNew -> lerp(Aside, Identity, p).copy(alpha = fade(p)) to (p < SETTLED)
             Motion.PushOld -> lerp(Identity, card(0f), p) to true
-            Motion.PopOld -> lerp(Identity, Aside, p).copy(alpha = fade(p, leaving = true)) to true
+            Motion.PopOld ->
+                lerp(Identity, Aside, p).copy(alpha = fade(p, leaving = true, POP_FADE_FROM, POP_FADE_TO)) to true
             Motion.PopRevealed -> arriving(lerp(card(0f), Identity, p), p)
         }
     }
@@ -639,9 +744,12 @@ internal class Departures(private val sync: TapSync) {
     /** Where flights run: the host's scope, outliving the screens that hand pictures over. */
     var scope: CoroutineScope? = null
 
+    /** Releases a screen's layer once no flight draws it. */
+    var graphics: GraphicsContext? = null
+
     private val layers = HashMap<String, GraphicsLayer>()
     private val poses = HashMap<String, () -> Pose>()
-    private val pictures = HashMap<String, ImageBitmap>()
+    private val pictures = HashMap<String, GraphicsLayer>()
     private var navStart = 0L
 
     var under by mutableStateOf<Flight?>(null)
@@ -675,11 +783,18 @@ internal class Departures(private val sync: TapSync) {
         navStart = System.nanoTime()
     }
 
-    /** Takes a picture of the screen [key] as last drawn, for [handOff]. */
-    suspend fun capture(key: String) {
+    /** Marks the screen [key]'s layer, which keeps its last frame once the screen goes, as its picture for [handOff]. */
+    fun capture(key: String) {
         val layer = layers[key] ?: return
         if (layer.size == IntSize.Zero) return
-        runCatching { layer.toImageBitmap() }.onSuccess { pictures[key] = it }
+        pictures[key] = layer
+    }
+
+    /** The screen owning [layer] is gone: the layer goes too, unless a flight now draws it. */
+    fun releaseUnlessFlying(layer: GraphicsLayer) {
+        pictures.entries.removeAll { it.value === layer }
+        if (under?.picture === layer || over?.picture === layer) return
+        graphics?.releaseGraphicsLayer(layer)
     }
 
     /** How far the picture of [key] has shrunk into the card, while it still does. */
@@ -687,9 +802,8 @@ internal class Departures(private val sync: TapSync) {
 
     /** The screen [key] draws live again. */
     fun arrived(key: String) {
-        if (under?.key == key) under = null
-        if (over?.key == key) over = null
-        pictures.remove(key)
+        under?.takeIf { it.key == key }?.let(::land)
+        over?.takeIf { it.key == key }?.let(::land)
     }
 
     /**
@@ -703,9 +817,9 @@ internal class Departures(private val sync: TapSync) {
     }
 
     private fun fly(key: String, from: Pose, swipe: Boolean, covered: Boolean, stack: Boolean) {
-        val image = pictures.remove(key) ?: return
+        val picture = pictures.remove(key) ?: return
         val to = destination(swipe, covered, stack) ?: return
-        val flight = Flight(key, image, from, to)
+        val flight = Flight(key, picture, from, to)
         if (covered) under = flight else over = flight
         // A tap's picture waits, like the live screen did, for the screen arriving to draw first.
         launch(flight, since = if (swipe) null else navStart)
@@ -726,16 +840,20 @@ internal class Departures(private val sync: TapSync) {
     private fun destination(swipe: Boolean, covered: Boolean, stack: Boolean): Pose? = when {
         covered && swipe -> CardStart
         covered -> card(0f)
+        !stack && swipe -> Thrown
         !stack -> Aside
         else -> null
     }
 
     private fun land(flight: Flight) {
+        if (under !== flight && over !== flight) return
         if (under === flight) under = null
         if (over === flight) over = null
+        // The screen itself is gone (it handed its layer over as the host dropped it): nothing else draws it.
+        if (layers.values.none { it === flight.picture }) graphics?.releaseGraphicsLayer(flight.picture)
     }
 
-    class Flight internal constructor(val key: String, val image: ImageBitmap, val from: Pose, val to: Pose) {
+    class Flight internal constructor(val key: String, val picture: GraphicsLayer, val from: Pose, val to: Pose) {
         val t = Animatable(0f)
     }
 }
@@ -744,14 +862,23 @@ internal class Departures(private val sync: TapSync) {
 @Composable
 internal fun DepartureLayer(departures: Departures, over: Boolean, modifier: Modifier = Modifier) {
     val shape = remember { RoundedCornerShape(CARD_CORNER) }
+    // The picture flies inside this offscreen layer: drawn into it once per flight, then each frame only
+    // moved and faded as one, like a bitmap. Faded through a fresh saveLayer instead, every frame redrew
+    // the whole screen offscreen (twice the slow draw frames in the 2026-12-16 A/B).
+    val flown = rememberGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
+    val holds = remember { arrayOfNulls<GraphicsLayer>(1) }
     Canvas(modifier.fillMaxSize()) {
         // Read while drawing, not composing: a flight handed over as the host drops a screen is drawn
         // in that same frame rather than the next.
         val flight = (if (over) departures.over else departures.under) ?: return@Canvas
         val t = flight.t.value
         val pose = lerp(flight.from, flight.to, t).let {
-            // Off to the side, it fades near the end like a live screen leaving.
-            if (flight.to === Aside) it.copy(alpha = flight.from.alpha * fade(t, leaving = true)) else it
+            when {
+                // Off to the side, it fades from where the live screen left off: restarted on its own
+                // spring's late fade, it stood still and half opaque over the screen already back.
+                flight.to === Thrown || flight.to === Aside -> it.copy(alpha = thrownAlpha(flight.from.alpha, t))
+                else -> it
+            }
         }
         if (pose.alpha <= 0f) return@Canvas
         val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@Canvas)) }
@@ -760,11 +887,13 @@ internal fun DepartureLayer(departures: Departures, over: Boolean, modifier: Mod
             scale(pose.scale, pose.scale, center)
         }) {
             clipPath(outline) {
-                drawImage(
-                    flight.image,
-                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                    alpha = pose.alpha.coerceAtMost(1f)
-                )
+                if (holds[0] !== flight.picture || flown.size != IntSize(size.width.toInt(), size.height.toInt())) {
+                    holds[0] = flight.picture
+                    flown.record(IntSize(size.width.toInt(), size.height.toInt())) { drawLayer(flight.picture) }
+                }
+                // On the wrapper, not the picture: the live screen may still draw the picture the frame it hands over.
+                flown.alpha = pose.alpha.coerceAtMost(1f)
+                drawLayer(flown)
             }
         }
     }

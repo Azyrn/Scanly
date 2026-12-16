@@ -37,4 +37,20 @@ class PendingPdfScanSaverTest {
 
         assertEquals(pending, PendingPhotosSaver.restore(saved))
     }
+
+    @Test
+    fun `documents picked together round-trip with their counts, ranges and place`() {
+        val pending = PendingFiles(
+            uris = List(3) { mock(Uri::class.java) },
+            mode = AiMode.EXTRACT_PDF_TEXT,
+            counts = listOf(180, null, 12),
+            ranges = listOf("1-100", null, null),
+            index = 2,
+            used = 100
+        )
+
+        val saved = with(PendingFilesSaver) { scope.save(pending) }!!
+
+        assertEquals(pending, PendingFilesSaver.restore(saved))
+    }
 }

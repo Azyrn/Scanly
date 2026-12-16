@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -112,6 +113,7 @@ fun ScanelyNavHost(
     val tapSync = remember { TapSync() }
     val departures = remember { Departures(tapSync) }
     departures.scope = rememberCoroutineScope()
+    departures.graphics = LocalGraphicsContext.current
 
     CompositionLocalProvider(
         LocalNavDirection provides direction,

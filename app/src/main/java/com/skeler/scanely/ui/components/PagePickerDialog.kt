@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.skeler.scanely.R
@@ -93,12 +94,15 @@ fun PagePickerDialog(
     limit: PickerLimit,
     onConfirm: (Set<Int>) -> Unit,
     onDismiss: () -> Unit,
+    /** The file's name, when it is one of several picked together. */
+    subtitle: String? = null,
 ) {
     val total = items.count
     val ceiling = limit.pages.coerceIn(0, total)
     val photos = items is PickerItems.Photos
-    var spec by rememberSaveable { mutableStateOf(specOf((1..ceiling).toSet())) }
-    var blocked by remember { mutableStateOf<Blocked?>(null) }
+    // Keyed on the items: files picked together reuse this dialog, and each starts from its own pages.
+    var spec by rememberSaveable(items) { mutableStateOf(specOf((1..ceiling).toSet())) }
+    var blocked by remember(items) { mutableStateOf<Blocked?>(null) }
     val parsed = remember(spec, total) { if (spec.isBlank()) emptyList() else PageRange.parse(spec, total) }
     val selected = parsed?.toSet().orEmpty()
     val tooMany = selected.size > ceiling
@@ -130,6 +134,15 @@ fun PagePickerDialog(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                subtitle?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.MiddleEllipsis
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = intro(items, ceiling),

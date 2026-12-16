@@ -80,7 +80,13 @@ data class PaywallState(
     /** Document Agent runs on the user's own key (its row in Your own AI), so its files cost no credits. */
     val agentOnOwnKey: Boolean = false,
     val license: LicenseState = LicenseState(),
-    val message: String? = null
+    val message: String? = null,
+    /** A refunded or charged-back account: buying is refused server-side, so the sheet names [supportEmail]. */
+    val purchaseBlocked: Boolean = false,
+    val supportEmail: String? = null,
+    /** A paid account that has not accepted the current terms; its paid actions are refused until it does. */
+    val termsRequired: Boolean = false,
+    val termsVersion: String? = null
 )
 
 @HiltViewModel
@@ -157,13 +163,22 @@ class PaywallViewModel @Inject internal constructor(
             // price. This mirrors the Pro check inside CustomProviderResolver.resolve.
             agentOnOwnKey = agentOnOwnKey && (tier != "free" || license.isActive),
             license = license,
-            message = message
+            message = message,
+            purchaseBlocked = entitlement?.purchaseBlocked == true,
+            supportEmail = entitlement?.supportEmail,
+            termsRequired = entitlement != null && tier != "free" && !entitlement.termsAccepted,
+            termsVersion = entitlement?.termsVersion
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = PaywallState()
     )
+
+    /** The version shown in the prompt, so the server can tell if the terms changed while it was open. */
+    fun acceptTerms() {
+        entitlementRepository.acceptTerms(state.value.termsVersion)
+    }
 
     fun redeem(key: String) {
         viewModelScope.launch {
@@ -290,8 +305,14 @@ const val SCANLY_SITE = "scanlyocr.com"
  * Checked by plan size rather than name, like the paywall's own top-plan test, so a new tier needs
  * no change. Null when there is no bigger plan, or when the plans have not loaded.
  */
-internal fun upgradeNotice(context: Context, currentTier: String, plans: List<PlanOption>): String? {
-    if (currentTier.equals("free", ignoreCase = true)) return null
+internal fun upgradeNotice(
+    context: Context,
+    currentTier: String,
+    plans: List<PlanOption>,
+    purchaseBlocked: Boolean = false
+): String? {
+    // The server refuses an upgrade from a blocked account; the sheet names the support address instead.
+    if (purchaseBlocked || currentTier.equals("free", ignoreCase = true)) return null
     val currentPages = plans.firstOrNull { it.isCurrent }?.plan?.pagesPerMonth ?: return null
     if (plans.none { it.plan.pagesPerMonth > currentPages }) return null
 

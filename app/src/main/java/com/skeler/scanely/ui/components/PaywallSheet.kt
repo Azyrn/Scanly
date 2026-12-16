@@ -149,7 +149,14 @@ fun PaywallSheet(
 
             Spacer(Modifier.height(12.dp))
             Text(
-                text = stringResource(R.string.cmp_paywall_ai_scan_credit),
+                // Names Document Agent only while a plan sells it (the server drops it from plans when switched off).
+                text = stringResource(
+                    if (state.plans.any { it.plan.allowsDesign }) {
+                        R.string.cmp_paywall_ai_scan_credit
+                    } else {
+                        R.string.cmp_paywall_ai_scan_credit_no_agent
+                    }
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -174,7 +181,13 @@ fun PaywallSheet(
                 }
             }
 
-            upgradeNotice(LocalContext.current, state.currentTier, state.plans)?.let { notice ->
+            // Above the plan-specific part, so a paid account with a live key sees it too.
+            if (state.purchaseBlocked) {
+                PurchaseBlocked(state.supportEmail)
+                Spacer(Modifier.height(16.dp))
+            }
+
+            upgradeNotice(LocalContext.current, state.currentTier, state.plans, state.purchaseBlocked)?.let { notice ->
                 Text(
                     text = notice,
                     style = MaterialTheme.typography.bodyMedium,
@@ -205,9 +218,10 @@ fun PaywallSheet(
                         Spacer(Modifier.height(20.dp))
                     }
 
-                    WhereToBuy()
-
-                    Spacer(Modifier.height(20.dp))
+                    if (!state.purchaseBlocked) {
+                        WhereToBuy()
+                        Spacer(Modifier.height(20.dp))
+                    }
 
                     RedeemField(
                         isBusy = state.license.isBusy,
@@ -297,6 +311,39 @@ private fun WatchAdForPages(pagesPerAd: Int, onWatchAd: () -> Unit) {
         Text(pluralStringResource(R.plurals.cmp_paywall_watch_ad, pagesPerAd, pagesPerAd))
     }
 }
+
+/** In place of where to buy: this account cannot buy again, and this is who to write to. */
+@Composable
+private fun PurchaseBlocked(supportEmail: String?) {
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+    val email = supportEmail ?: SUPPORT_EMAIL_FALLBACK
+    Text(
+        text = stringResource(R.string.cmp_paywall_purchase_blocked, email),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
+    Spacer(Modifier.height(8.dp))
+    TextButton(
+        onClick = {
+            context.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText("Scanly support", email))
+            copied = true
+        }
+    ) {
+        Icon(
+            imageVector = if (copied) Icons.Rounded.Check else CopyIcon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.size(8.dp))
+        Text(if (copied) stringResource(R.string.cmp_copied) else stringResource(R.string.cmp_copy_email))
+    }
+}
+
+/** What the server sends as `supportEmail`, for a response from before it did. */
+private const val SUPPORT_EMAIL_FALLBACK = "quorvale@gmail.com"
 
 @Composable
 private fun WhereToBuy() {
@@ -489,6 +536,9 @@ private fun PlanCard(option: PlanOption) {
             PlanFeature(
                 pluralStringResource(R.plurals.cmp_paywall_feature_pages, plan.maxPagesPerDoc, plan.maxPagesPerDoc)
             )
+            plan.ocrPagesPerDay?.let { perDay ->
+                PlanFeature(pluralStringResource(R.plurals.cmp_paywall_feature_ocr_day, perDay, perDay))
+            }
             if (plan.allowsOffice) PlanFeature(stringResource(R.string.cmp_paywall_feature_office))
             if (plan.allowsTranslation) PlanFeature(stringResource(R.string.cmp_paywall_feature_translation))
             if (plan.allowsExtraction) {

@@ -5,12 +5,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.AnimationVector
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import kotlin.math.pow
 
 val EaseOutExpo = Easing { fraction ->
@@ -26,24 +22,18 @@ internal const val NAV_DAMPING = 0.9f
 internal const val NAV_STIFFNESS = 1200f
 
 /*
- * NavHost's own transitions therefore change nothing on screen: they only keep both screens composed
- * while BackCard moves them, over a span long enough for its spring to settle (a back swipe plays the
- * rest of the span after the finger lifts). The same pair serves
- * a push, a pop and a back gesture, including one that interrupts a push.
+ * NavHost's own transitions take no time: the host settles on the new screen within a frame or two,
+ * and the screen it lets go of finishes its move as a picture (Departures, BackCard.kt). They used to
+ * be 900 ms holds that kept both screens composed, but NavHost 2.10.2 mishandles a back that lands
+ * while it is still mid-transition: it takes its predictive-back cancel path, which composes every
+ * screen it holds from the raw entry, and after a few fast taps that included one it had already
+ * destroyed (IllegalStateException: "You cannot access the NavBackStackEntry's ViewModels after the
+ * NavBackStackEntry is destroyed"; two crashes in two minutes of fast taps, 2026-12-12). During a back
+ * gesture the host still seeks between both screens, so both stay composed while the finger is down.
  */
-// Long, because only the screens' presence depends on it: the host's clock can jump hundreds of ms on
-// the frame that composes a new screen, and a hold that ran out then would remove the screen beneath
-// mid-motion. Arrival is BackCard's to say, not this hold's.
-private const val HOLD_MS = 900
-private val hold = tween<Float>(HOLD_MS, easing = LinearEasing)
+fun navEnter(): EnterTransition = EnterTransition.None
 
-// An alpha that stays 1 creates no animation at all, so the transition would last no time; a change
-// of a thousandth is invisible and gives it its length.
-private const val HOLD_ALPHA = 0.999f
-
-fun navHoldEnter(): EnterTransition = fadeIn(hold, initialAlpha = HOLD_ALPHA)
-
-fun navHoldExit(): ExitTransition = fadeOut(hold, targetAlpha = HOLD_ALPHA)
+fun navExit(): ExitTransition = ExitTransition.None
 
 /*
  * NavHost starts the transition clock on the frame that first composes and measures the incoming

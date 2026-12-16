@@ -5,6 +5,7 @@ import android.util.Log
 import com.skeler.scanely.R
 import com.skeler.scanely.auth.domain.repository.AuthRepository
 import com.skeler.scanely.core.di.BackendControl
+import com.skeler.scanely.core.network.AcceptTermsRequest
 import com.skeler.scanely.core.network.MeResponse
 import com.skeler.scanely.core.network.ScanlyApi
 import com.skeler.scanely.core.network.TokenUnavailableException
@@ -60,6 +61,10 @@ class EntitlementRepository internal constructor(
 
     val status: StateFlow<EntitlementStatus> = _status.asStateFlow()
 
+    /** While an acceptance is on its way, a /v1/me answered before it landed must not re-ask. */
+    @Volatile
+    private var acceptingTerms = false
+
     private var refreshJob: Job? = null
     private var refreshVersion = 0L
     private var accountUid: String? = null
@@ -90,7 +95,7 @@ class EntitlementRepository internal constructor(
                 val response = api.me()
                 synchronized(this@EntitlementRepository) {
                     if (version == refreshVersion && authRepository.currentUser.value?.uid == uid) {
-                        _entitlement.value = response
+                        _entitlement.value = response.withPendingTerms()
                         _status.value = EntitlementStatus()
                     }
                 }
@@ -107,6 +112,31 @@ class EntitlementRepository internal constructor(
             }
         }
     }
+
+    /**
+     * Tells the server the user accepted the terms. On the repository's scope rather than a screen's:
+     * sign-in leaves its screen the moment the account exists. A failure only means the next paid
+     * action asks again, so it is logged, and the refresh after it shows the server's answer.
+     */
+    fun acceptTerms(version: String?) {
+        acceptingTerms = true
+        _entitlement.value = _entitlement.value?.copy(termsAccepted = true)
+        scope.launch {
+            try {
+                api.acceptTerms(AcceptTermsRequest(version))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to record terms acceptance", e)
+            } finally {
+                acceptingTerms = false
+                refresh()
+            }
+        }
+    }
+
+    private fun MeResponse.withPendingTerms(): MeResponse =
+        if (acceptingTerms) copy(termsAccepted = true) else this
 
     private fun Exception.userMessage(): String = when (this) {
         // Written for the user already: which token could not be minted, and what to do about it.

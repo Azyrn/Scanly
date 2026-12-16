@@ -109,6 +109,7 @@
     <string name="set_model_label">Modell</string>
     <string name="set_model_hint">Exakt wie beim Anbieter schreiben.</string>
     <string name="set_api_key_hint">Verschlüsselt auf diesem Handy. Scanlys Server reicht ihn nur für Dokument-Agent und Audio zu Text weiter, ohne ihn zu speichern.</string>
+    <string name="set_api_key_hint_audio_only">Auf dem Handy verschlüsselt. Scanlys Server leitet ihn nur für Audio zu Text weiter, speichert ihn nie.</string>
     <string name="set_header_name_label">Header-Name</string>
     <string name="set_header_name_hint">Header, den dein Gateway erwartet.</string>
     <string name="set_auth_style_label">Senden als</string>
@@ -136,4 +137,9 @@
     <string name="set_history_clear_message">Gesamten Verlauf wirklich löschen? Nicht rückgängig zu machen.</string>
     <string name="set_history_delete_all">Löschen</string>
     <string name="set_history_empty">Kein Verlauf</string>
+    <string name="set_auth_terms_agree">Mit dem Fortfahren akzeptierst du die <annotation link="terms">AGB</annotation> und die <annotation link="privacy">Datenschutzerklärung</annotation>.</string>
+    <string name="set_terms_update_body">Lies die aktuellen AGB und akzeptiere sie, um deinen Plan weiter zu nutzen.</string>
+    <string name="set_terms_update_agree">Mit „OK“ akzeptierst du die <annotation link="terms">AGB</annotation> und die <annotation link="privacy">Datenschutzerklärung</annotation>.</string>
+    <string name="set_terms_accept">OK</string>
+    <string name="set_terms_later">Später</string>
 </resources>

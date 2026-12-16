@@ -1,8 +1,6 @@
 package com.skeler.scanely.ui.screens
 
 import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.BorderStroke
@@ -78,9 +76,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skeler.scanely.R
 import com.skeler.scanely.core.ai.AiMode
+import com.skeler.scanely.core.ai.AllowanceReason
+import com.skeler.scanely.core.ai.ScanAllowance
 import com.skeler.scanely.core.ai.showsAiScanCard
 import com.skeler.scanely.core.common.LocalDarkMode
 import com.skeler.scanely.core.common.LocalSettings
+import com.skeler.scanely.core.network.MeResponse
 import com.skeler.scanely.core.update.PlayUpdate
 import com.skeler.scanely.core.update.PlayUpdateState
 import com.skeler.scanely.core.update.rememberPlayUpdate
@@ -95,11 +96,15 @@ import com.skeler.scanely.ui.components.HomeBackdrop
 import com.skeler.scanely.ui.components.HomeLayoutRecorder
 import com.skeler.scanely.ui.components.MAX_AI_FILES
 import com.skeler.scanely.ui.components.MainActionButton
-import com.skeler.scanely.ui.components.PageRangeDialog
+import com.skeler.scanely.ui.components.PagePickerDialog
 import com.skeler.scanely.ui.components.PaywallSheet
+import com.skeler.scanely.ui.components.PickerItems
+import com.skeler.scanely.ui.components.PickerLimit
 import com.skeler.scanely.ui.components.SignInRequiredSheet
+import com.skeler.scanely.ui.components.TermsUpdateDialog
 import com.skeler.scanely.ui.components.UpdateNotesSheet
 import com.skeler.scanely.ui.components.homePillColor
+import com.skeler.scanely.ui.components.rangeFor
 import com.skeler.scanely.ui.components.rememberDisplayName
 import com.skeler.scanely.ui.components.rememberMultiDocumentPicker
 import com.skeler.scanely.ui.components.rememberMultiGalleryPicker
@@ -120,32 +125,31 @@ private val CHIP_TITLE_GAP = 6.dp
 
 private const val PDF_MIME_TYPE = "application/pdf"
 
-/** Server limit for document extraction. */
-private const val EXTRACTION_MAX_PAGES = 8
+/** A PDF waiting for its pages to be chosen; [ownEndpoint]: the user's own model reads it, with no plan limits. */
+internal data class PendingPdfScan(val uri: Uri, val mode: AiMode, val pageCount: Int, val ownEndpoint: Boolean)
 
-/**
- * [planLimit] for the photo picker, or null for the system's own maximum when the plan allows at
- * least that many: the system picker refuses a request above its limit.
- */
-private const val SYSTEM_PICKER_DEFAULT_LIMIT = 100
-
-private fun pickerLimit(planLimit: Int): Int? {
-    val systemMax = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        MediaStore.getPickImagesMaxLimit()
-    } else {
-        // Android 11-12 may run the same picker via an SDK extension; 100 is its default limit.
-        SYSTEM_PICKER_DEFAULT_LIMIT
-    }
-    return planLimit.coerceAtLeast(2).takeIf { it < systemMax }
-}
-
-internal data class PendingPdfScan(val uri: Uri, val mode: AiMode, val pageCount: Int)
-
-/** Saves a [PendingPdfScan] as its three parts: a Uri (Parcelable), an enum and an Int, all Bundle-safe. */
+/** Saves a [PendingPdfScan] as its parts: a Uri (Parcelable), an enum, an Int and a Boolean, all Bundle-safe. */
 internal val PendingPdfScanSaver: Saver<PendingPdfScan?, Any> = listSaver(
-    save = { pending -> pending?.let { listOf(it.uri, it.mode, it.pageCount) }.orEmpty() },
-    restore = { saved -> PendingPdfScan(saved[0] as Uri, saved[1] as AiMode, saved[2] as Int) }
+    save = { pending -> pending?.let { listOf(it.uri, it.mode, it.pageCount, it.ownEndpoint) }.orEmpty() },
+    restore = { saved -> PendingPdfScan(saved[0] as Uri, saved[1] as AiMode, saved[2] as Int, saved[3] as Boolean) }
 )
+
+/** Photos picked beyond what one scan may read now, waiting for the user to choose among them. */
+internal data class PendingPhotos(val uris: List<Uri>, val mode: AiMode)
+
+internal val PendingPhotosSaver: Saver<PendingPhotos?, Any> = listSaver(
+    save = { pending -> pending?.let { listOf(it.mode) + it.uris }.orEmpty() },
+    restore = { saved -> PendingPhotos(saved.drop(1).map { it as Uri }, saved[0] as AiMode) }
+)
+
+/** The picker's ceiling: the plan, the day and the credits on Scanly; only extraction's cap on the user's own model. */
+private fun pickerLimit(me: MeResponse?, extraction: Boolean, ownEndpoint: Boolean, count: Int): PickerLimit =
+    when {
+        ownEndpoint && extraction ->
+            PickerLimit(ScanAllowance.EXTRACTION_MAX_PAGES, AllowanceReason.EXTRACTION, creditsPerPage = null)
+        ownEndpoint -> PickerLimit(count, AllowanceReason.PLAN, creditsPerPage = null)
+        else -> ScanAllowance.of(me, extraction).let { PickerLimit(it.pages, it.reason, it.creditsPerPage) }
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -175,6 +179,10 @@ fun HomeScreen() {
     var pendingPageRange by rememberSaveable(stateSaver = PendingPdfScanSaver) {
         mutableStateOf<PendingPdfScan?>(null)
     }
+    var pendingPhotos by rememberSaveable(stateSaver = PendingPhotosSaver) {
+        mutableStateOf<PendingPhotos?>(null)
+    }
+    val entitlement by aiViewModel.entitlement.collectAsStateWithLifecycle()
     var pendingExtractPreset by rememberSaveable { mutableStateOf<String?>(null) }
     var showExtractionSheet by remember { mutableStateOf(false) }
     val extractionSheetState = rememberBottomSheetState(
@@ -202,22 +210,32 @@ fun HomeScreen() {
         }
     }
 
-    // Photos travel as one PDF, so the plan's page limit is the photo limit (Free 3, Pro 300, Max 1,000).
+    // Photos travel as one PDF, so the plan's pages per scan is the photo limit (served by /v1/me).
     val photoLimit by aiViewModel.photoLimit.collectAsStateWithLifecycle()
-    val aiMultiGalleryPicker = rememberMultiGalleryPicker(maxItems = pickerLimit(photoLimit)) { picked ->
+    // The system's own maximum: picking more than one scan reads opens the photo picker below.
+    val aiMultiGalleryPicker = rememberMultiGalleryPicker(maxItems = null) { picked ->
         if (picked.isNotEmpty() && pendingAiMode != null) {
-            // The pre-Android 13 fallback picker cannot limit its selection.
-            val uris = picked.take(photoLimit)
-            if (picked.size > photoLimit) {
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        resources.getQuantityString(R.plurals.scr_home_ai_file_limit, photoLimit, photoLimit)
-                    )
-                }
-            }
             val mode = pendingAiMode!!
             pendingAiMode = null
-            startAiScan(uris, mode)
+            scope.launch {
+                if (aiViewModel.usesCustomProvider()) {
+                    // The user's own model takes the photos one by one; the plan's number still caps a pick.
+                    if (picked.size > photoLimit) {
+                        snackbarHostState.showSnackbar(
+                            resources.getQuantityString(R.plurals.scr_home_ai_file_limit, photoLimit, photoLimit)
+                        )
+                    }
+                    startAiScan(picked.take(photoLimit), mode)
+                    return@launch
+                }
+                val allowed = ScanAllowance.of(entitlement, extraction = false).pages
+                when {
+                    picked.size <= allowed -> startAiScan(picked, mode)
+                    // Nothing left today or this month: the server's refusal explains it and offers the paywall.
+                    allowed == 0 -> startAiScan(picked.take(photoLimit), mode)
+                    else -> pendingPhotos = PendingPhotos(picked, mode)
+                }
+            }
         }
     }
 
@@ -244,7 +262,7 @@ fun HomeScreen() {
                 scope.launch {
                     val pages = aiViewModel.pdfPageCount(single)
                     if (pages > 1) {
-                        pendingPageRange = PendingPdfScan(single, mode, pages)
+                        pendingPageRange = PendingPdfScan(single, mode, pages, aiViewModel.usesCustomProvider())
                     } else {
                         startAiScan(uris, mode)
                     }
@@ -264,7 +282,12 @@ fun HomeScreen() {
                 scope.launch {
                     val pages = aiViewModel.pdfPageCount(uri)
                     if (pages > 1) {
-                        pendingPageRange = PendingPdfScan(uri, AiMode.EXTRACT_DATA, pages)
+                        pendingPageRange = PendingPdfScan(
+                            uri,
+                            AiMode.EXTRACT_DATA,
+                            pages,
+                            aiViewModel.usesCustomProvider()
+                        )
                     } else {
                         startAiScan(listOf(uri), AiMode.EXTRACT_DATA)
                     }
@@ -615,16 +638,34 @@ fun HomeScreen() {
     }
 
     pendingPageRange?.let { pending ->
-        PageRangeDialog(
-            fileName = rememberDisplayName(pending.uri) ?: stringResource(R.string.scr_home_this_pdf),
-            totalPages = pending.pageCount,
-            onConfirm = { range ->
+        PagePickerDialog(
+            items = PickerItems.PdfPages(
+                fileName = rememberDisplayName(pending.uri) ?: stringResource(R.string.scr_home_this_pdf),
+                count = pending.pageCount
+            ),
+            limit = pickerLimit(
+                entitlement,
+                pending.mode == AiMode.EXTRACT_DATA,
+                pending.ownEndpoint,
+                pending.pageCount
+            ),
+            onConfirm = { pages ->
                 pendingPageRange = null
-                startAiScan(listOf(pending.uri), pending.mode, range)
+                startAiScan(listOf(pending.uri), pending.mode, rangeFor(pages, pending.pageCount))
             },
-            onDismiss = { pendingPageRange = null },
-            // Require a page range for extraction beyond the server limit.
-            maxPages = EXTRACTION_MAX_PAGES.takeIf { pending.mode == AiMode.EXTRACT_DATA }
+            onDismiss = { pendingPageRange = null }
+        )
+    }
+
+    pendingPhotos?.let { pending ->
+        PagePickerDialog(
+            items = PickerItems.Photos(pending.uris),
+            limit = pickerLimit(entitlement, extraction = false, ownEndpoint = false, count = pending.uris.size),
+            onConfirm = { chosen ->
+                pendingPhotos = null
+                startAiScan(chosen.sorted().map { pending.uris[it - 1] }, pending.mode)
+            },
+            onDismiss = { pendingPhotos = null }
         )
     }
 
@@ -641,6 +682,15 @@ fun HomeScreen() {
             onRetry = { paywallViewModel.refresh() },
             canWatchAd = paywallState.canWatchAd,
             onWatchAd = { paywallViewModel.watchAd(activity) }
+        )
+    }
+
+    // Survives rotation, not a new session: a paid action refused for terms brings it back next launch.
+    var termsPromptDismissed by rememberSaveable { mutableStateOf(false) }
+    if (paywallState.termsRequired && !termsPromptDismissed) {
+        TermsUpdateDialog(
+            onAccept = { paywallViewModel.acceptTerms() },
+            onDismiss = { termsPromptDismissed = true }
         )
     }
 

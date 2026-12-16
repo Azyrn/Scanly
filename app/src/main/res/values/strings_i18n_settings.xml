@@ -109,6 +109,7 @@
     <string name="set_model_label">Model</string>
     <string name="set_model_hint">Spelled exactly as your provider lists it.</string>
     <string name="set_api_key_hint">Encrypted on this phone. Scanly\'s server only passes it on for Document Agent and Audio to Text, and never keeps it.</string>
+    <string name="set_api_key_hint_audio_only">Encrypted on this phone. Scanly\'s server only passes it on for Audio to Text, and never keeps it.</string>
     <string name="set_header_name_label">Header name</string>
     <string name="set_header_name_hint">The header your gateway expects the key in.</string>
     <string name="set_auth_style_label">Send the key as</string>
@@ -136,4 +137,9 @@
     <string name="set_history_clear_message">Are you sure you want to delete all history? This action cannot be undone.</string>
     <string name="set_history_delete_all">Delete All</string>
     <string name="set_history_empty">No history yet</string>
+    <string name="set_auth_terms_agree">By continuing, you agree to our <annotation link="terms">Terms of Service</annotation> and acknowledge our <annotation link="privacy">Privacy Policy</annotation>.</string>
+    <string name="set_terms_update_body">To keep using your paid plan, read the current terms and accept them.</string>
+    <string name="set_terms_update_agree">By tapping Accept, you agree to our <annotation link="terms">Terms of Service</annotation> and acknowledge our <annotation link="privacy">Privacy Policy</annotation>.</string>
+    <string name="set_terms_accept">Accept</string>
+    <string name="set_terms_later">Not now</string>
 </resources>

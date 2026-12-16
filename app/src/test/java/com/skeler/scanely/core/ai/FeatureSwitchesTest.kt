@@ -4,6 +4,7 @@ import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFact
 import com.skeler.scanely.core.network.ApiJson
 import com.skeler.scanely.core.network.LocalWorker
 import com.skeler.scanely.core.network.ScanlyPublicApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import org.junit.After
@@ -75,7 +76,8 @@ class FeatureSwitchesTest {
     @Test
     fun `a failed refresh keeps the last answer the server gave`() = runBlocking {
         worker.route("/v1/features") { 500 to """{"error":{"code":"internal","message":"x"}}""" }
-        val switches = FeatureSwitches(api, MemoryStore(setOf("SCAN")))
+        // As stored after an answer of scan off, Document Agent on ("+DESIGN" marks an opt-in that is on).
+        val switches = FeatureSwitches(api, MemoryStore(setOf("SCAN", "+DESIGN")))
 
         switches.refresh()
 
@@ -83,11 +85,37 @@ class FeatureSwitchesTest {
     }
 
     @Test
-    fun `a feature the server does not name, or a name the app does not know, stays on`() {
+    fun `a feature the server does not name, or a name the app does not know, stays on - except Document Agent`() {
         val parsed = disabledFeatures(
             com.skeler.scanely.core.network.FeaturesResponse(mapOf("scan" to true, "holograms" to false))
         )
-        assertEquals(emptySet<AiFeature>(), parsed)
+        // Document Agent is opt-in since the OCR-only launch: off unless the server says true.
+        assertEquals(setOf(AiFeature.DESIGN), parsed)
+    }
+
+    @Test
+    fun `Document Agent stays hidden on a fresh install, offline, until the server says true`() = runBlocking {
+        worker.route("/v1/features") { 500 to """{"error":{"code":"internal","message":"x"}}""" }
+        val store = MemoryStore()
+        val fresh = FeatureSwitches(api, store)
+        fresh.refresh()
+        assertEquals(setOf(AiFeature.DESIGN), fresh.disabled.value)
+        assertFalse(fresh.documentAgentOffered.first())
+
+        worker.route("/v1/features") { answer("design") }
+        val off = FeatureSwitches(api, store)
+        off.refresh()
+        assertFalse("the launch answer: design false", off.documentAgentOffered.first())
+
+        worker.route("/v1/features") { answer() }
+        val on = FeatureSwitches(api, store)
+        on.refresh()
+        assertTrue("brought back by the server switch alone", on.documentAgentOffered.first())
+
+        worker.route("/v1/features") { 500 to """{"error":{"code":"internal","message":"x"}}""" }
+        val offline = FeatureSwitches(api, store)
+        offline.refresh()
+        assertTrue("an on answer is remembered offline", offline.documentAgentOffered.first())
     }
 
     @Test

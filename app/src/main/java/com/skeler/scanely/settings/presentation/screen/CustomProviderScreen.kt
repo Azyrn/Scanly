@@ -154,7 +154,7 @@ fun CustomProviderScreen(
                 state.failure?.let { failure -> item { FailureCard(message = failure.message) } }
                 if (state.models.isNotEmpty()) item { ModelPicker(state, viewModel) }
                 val capabilities = state.capabilities
-                if (state.isVerified && capabilities != null) item { FeaturesCard(capabilities) }
+                if (state.isVerified && capabilities != null) item { FeaturesCard(capabilities, state.agentOffered) }
                 item { Actions(state, viewModel) }
             } else {
                 item { SettingsSectionHeader(text = stringResource(R.string.ok_your_keys)) }
@@ -266,7 +266,13 @@ private fun KeyFields(state: CustomProviderUiState, viewModel: CustomProviderVie
                         )
                     }
                 },
-                supportingText = { Text(stringResource(R.string.set_api_key_hint)) },
+                supportingText = {
+                    Text(
+                        stringResource(
+                            if (state.agentOffered) R.string.set_api_key_hint else R.string.set_api_key_hint_audio_only
+                        )
+                    )
+                },
                 modifier = Modifier.fillMaxWidth().secretSemantics(keyField, hidden = !keyVisible)
             )
         }
@@ -459,7 +465,7 @@ private fun AssignmentsCard(state: CustomProviderUiState, viewModel: CustomProvi
                 text = stringResource(R.string.ok_assign_title),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
-            OwnKeySlot.entries.forEachIndexed { index, slot ->
+            OwnKeySlot.entries.filter { it != OwnKeySlot.AGENT || state.agentOffered }.forEachIndexed { index, slot ->
                 if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 SlotRow(slot, state, viewModel)
             }
@@ -562,7 +568,7 @@ private const val MASK_VISIBLE = 3
 
 /** One row per feature: whether it runs on this key, and if not, why it uses Scanly credits. */
 @Composable
-private fun FeaturesCard(capabilities: KeyCapabilities) {
+private fun FeaturesCard(capabilities: KeyCapabilities, agentOffered: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -577,18 +583,20 @@ private fun FeaturesCard(capabilities: KeyCapabilities) {
                 usesKey = capabilities.scan,
                 note = stringResource(if (capabilities.scan) R.string.ok_uses_key else R.string.ok_scan_no_images)
             )
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            FeatureRow(
-                title = stringResource(R.string.ok_feature_agent),
-                usesKey = capabilities.agent == AgentSupport.YES,
-                note = stringResource(
-                    when (capabilities.agent) {
-                        AgentSupport.YES -> R.string.ok_uses_key
-                        AgentSupport.NO_TOOLS -> R.string.ok_agent_no_tools
-                        AgentSupport.NOT_PUBLIC -> R.string.ok_agent_not_public
-                    }
+            if (agentOffered) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                FeatureRow(
+                    title = stringResource(R.string.ok_feature_agent),
+                    usesKey = capabilities.agent == AgentSupport.YES,
+                    note = stringResource(
+                        when (capabilities.agent) {
+                            AgentSupport.YES -> R.string.ok_uses_key
+                            AgentSupport.NO_TOOLS -> R.string.ok_agent_no_tools
+                            AgentSupport.NOT_PUBLIC -> R.string.ok_agent_not_public
+                        }
+                    )
                 )
-            )
+            }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             FeatureRow(
                 title = stringResource(R.string.ok_feature_audio),

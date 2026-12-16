@@ -8,10 +8,12 @@ import com.skeler.scanely.core.network.FeaturesResponse
 import com.skeler.scanely.core.network.ScanlyPublicApi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,10 +45,13 @@ class FeatureSwitches internal constructor(
      */
     val agentEnabled: StateFlow<Boolean> = _agentEnabled.asStateFlow()
 
+    /** Whether Document Agent may show anywhere: false until the server has said `design: true` ([OPT_IN_FEATURES]). */
+    val documentAgentOffered: Flow<Boolean> = disabled.map { it != null && AiFeature.DESIGN !in it }
+
     suspend fun refresh() {
         if (_disabled.value == null) {
             val stored = store.load()
-            _disabled.value = featuresNamed(stored)
+            _disabled.value = featuresNamed(stored) + OPT_IN_FEATURES.filterNot { optInMarker(it) in stored }
             _agentEnabled.value = AGENT_ON in stored
         }
         val answer = try {
@@ -60,7 +65,10 @@ class FeatureSwitches internal constructor(
         val agent = answer.features[AGENT] == true
         _disabled.value = off
         _agentEnabled.value = agent
-        store.save(off.mapTo(mutableSetOf()) { it.name } + setOfNotNull(AGENT_ON.takeIf { agent }))
+        store.save(
+            off.mapTo(mutableSetOf()) { it.name } + setOfNotNull(AGENT_ON.takeIf { agent }) +
+                OPT_IN_FEATURES.filterNot { it in off }.map(::optInMarker)
+        )
     }
 
     private companion object {
@@ -71,9 +79,23 @@ class FeatureSwitches internal constructor(
     }
 }
 
+/**
+ * Features that stay hidden until the server says `true`, rather than until it says `false`.
+ * Scanly launched without Document Agent (worker migration 0048), so a fresh install, an offline
+ * phone, or a server that does not name it must never show it; turning the server's switch on is
+ * all it takes to bring it back.
+ */
+internal val OPT_IN_FEATURES: Set<AiFeature> = setOf(AiFeature.DESIGN)
+
+/** Stored beside the disabled names when an opt-in feature is on; no AiFeature is called this. */
+private fun optInMarker(feature: AiFeature) = "+${feature.name}"
+
 /** Features [response] switches off. Names the app does not know are ignored. */
 internal fun disabledFeatures(response: FeaturesResponse): Set<AiFeature> =
-    AiFeature.entries.filterTo(mutableSetOf()) { response.features[it.name.lowercase()] == false }
+    AiFeature.entries.filterTo(mutableSetOf()) {
+        val on = response.features[it.name.lowercase()]
+        on == false || (it in OPT_IN_FEATURES && on != true)
+    }
 
 private fun featuresNamed(names: Set<String>): Set<AiFeature> =
     AiFeature.entries.filterTo(mutableSetOf()) { it.name in names }

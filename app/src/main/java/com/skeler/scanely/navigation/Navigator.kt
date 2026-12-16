@@ -11,7 +11,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.withResumed
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
 
 /**
@@ -29,7 +31,9 @@ import kotlin.reflect.KClass
  */
 class Navigator internal constructor(
     private val controller: NavController,
-    private val entry: NavBackStackEntry
+    private val entry: NavBackStackEntry,
+    private val departures: Departures,
+    private val scope: CoroutineScope
 ) {
     internal val screenLifecycle: Lifecycle get() = entry.lifecycle
 
@@ -40,29 +44,59 @@ class Navigator internal constructor(
     private val isTop: Boolean
         get() = controller.currentBackStackEntry?.id == entry.id
 
+    /** A navigation from this screen has been asked for and not yet made: a second one is dropped. */
+    private var moving = false
+
+    /**
+     * Makes [move] once this screen has a picture to leave as, and once the host has settled on it.
+     * The host settles within a frame or two of the previous navigation (NavTransitions.kt); a tap
+     * inside that window waits for it instead of catching the host mid-transition, which crashed it.
+     */
+    private fun leave(move: () -> Unit) {
+        if (!isTop || moving) return
+        moving = true
+        departures.navigating()
+        scope.launch {
+            try {
+                screenLifecycle.withResumed { }
+                if (!isTop) return@launch
+                departures.capture(entry.id)
+                // Capture can suspend while a back gesture changes the entry lifecycle.
+                screenLifecycle.withResumed {
+                    if (!isTop) return@withResumed
+                    move()
+                    if (!isTop) departures.departed(entry.id, popped = !isOnBackStack)
+                }
+            } finally {
+                moving = false
+            }
+        }
+    }
+
     fun go(destination: Destination) {
-        if (isTop) controller.navigate(destination)
+        leave { controller.navigate(destination) }
     }
 
     fun back() {
-        if (isTop) controller.popBackStack()
+        leave { controller.popBackStack() }
     }
 
     /** Opens [destination] in place of the newest [replacing] and everything above it: a finished flow. */
     fun goInPlaceOf(destination: Destination, replacing: KClass<out Destination>) {
-        if (isTop) controller.navigate(destination) { popUpTo(replacing) { inclusive = true } }
+        leave { controller.navigate(destination) { popUpTo(replacing) { inclusive = true } } }
     }
 
     /** Goes back past the newest [destination], to the screen that opened it. */
     fun backPast(destination: KClass<out Destination>) {
-        if (isTop) controller.popBackStack(destination, inclusive = true)
+        leave { controller.popBackStack(destination, inclusive = true) }
     }
 
     /** Goes back and hands [value] to the screen underneath, which reads it with [result]. */
     fun backWithResult(key: String, value: String) {
-        if (!isTop) return
-        controller.previousBackStackEntry?.savedStateHandle?.set(key, value)
-        controller.popBackStack()
+        leave {
+            controller.previousBackStackEntry?.savedStateHandle?.set(key, value)
+            controller.popBackStack()
+        }
     }
 
     /** A value a screen above this one left on the way back; null once [clearResult] took it. */

@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,8 +50,10 @@ import androidx.graphics.shapes.toPath
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.skeler.scanely.navigation.LocalScreenArrived
 import com.skeler.scanely.settings.domain.model.HomeBackdropStyle
 import com.skeler.scanely.ui.theme.GestureDefaults
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -118,19 +121,25 @@ private class Stage(val width: Float, val height: Float, val unit: Float, val se
 }
 
 /**
- * Frame time in seconds, updated every frame while resumed. Frame time is shared by every backdrop, so the
- * home screen and the previews move in step and none restarts from the same pose.
+ * Frame time in seconds, updated every frame while the screen is in view and has arrived. Frame time is
+ * shared by every backdrop, so the home screen and the previews move in step and none restarts from the
+ * same pose.
  */
 @Composable
 private fun rememberAmbientSeconds(): State<Double> {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Runs once the screen has come to rest, not while it is still sliding in (an entry resumes as soon
+    // as the host settles, which is before that): the moving frames stay cheap and nothing waits after.
+    val arrived = LocalScreenArrived.current
     val seconds = remember { mutableDoubleStateOf(System.nanoTime() / 1e9) }
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            // Asked on every resume: the setting may have changed while the screen was away.
+    LaunchedEffect(lifecycle, arrived) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Asked on every start: the setting may have changed while the screen was away.
             if (GestureDefaults.reducedMotion(context)) return@repeatOnLifecycle
-            while (true) seconds.doubleValue = withFrameNanos { it } / 1e9
+            snapshotFlow { arrived.value }.collectLatest { shown ->
+                if (shown) while (true) seconds.doubleValue = withFrameNanos { it } / 1e9
+            }
         }
     }
     return seconds

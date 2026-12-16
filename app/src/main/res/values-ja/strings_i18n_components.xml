@@ -10,6 +10,7 @@
     </plurals>
     <string name="cmp_paywall_more_credits">クレジット増量、長い書類、対応形式の追加。</string>
     <string name="cmp_paywall_ai_scan_credit">クレジットを使うのはAIスキャン、スキャンしたPDF(1ページ1)、書類エージェントだけです。</string>
+    <string name="cmp_paywall_ai_scan_credit_no_agent">クレジットを使うのはAIスキャンとスキャンPDF(1ページ1)だけ。</string>
     <string name="cmp_paywall_plan_active">このアカウントでプラン有効。</string>
     <string name="cmp_paywall_key_active_here">この端末でキー有効。</string>
     <plurals name="cmp_paywall_devices_used">
@@ -34,6 +35,9 @@
     <string name="cmp_paywall_feature_credits">毎月 %1$d AI クレジット</string>
     <plurals name="cmp_paywall_feature_pages">
         <item quantity="other">1つの書類で最大 %1$d ページ</item>
+    </plurals>
+    <plurals name="cmp_paywall_feature_ocr_day">
+        <item quantity="other">AIスキャン 1日最大%1$dページ</item>
     </plurals>
     <string name="cmp_paywall_feature_office">Word、PowerPoint、OpenDocument ファイル</string>
     <string name="cmp_paywall_feature_translation">翻訳</string>
@@ -64,9 +68,6 @@
 
     <!-- ui/components/PageRangeDialog.kt -->
     <string name="cmp_page_range_title">スキャンするページ？</string>
-    <plurals name="cmp_page_range_over_ceiling">
-        <item quantity="other">%1$s は %2$d ページ。このスキャンは最大 %3$d ページ。重要なページを選択。</item>
-    </plurals>
     <plurals name="cmp_page_range_intro">
         <item quantity="other">%1$s は全 %2$d ページ。ページごとにプランに計上されるため、範囲指定は少なく済みます。</item>
     </plurals>
@@ -80,14 +81,45 @@
     <plurals name="cmp_page_range_n_of_total">
         <item quantity="other">%1$d / %2$d ページ</item>
     </plurals>
-    <plurals name="cmp_page_range_required">
-        <item quantity="other">必須 — %1$d ページが対象</item>
-    </plurals>
-    <plurals name="cmp_page_range_leave_empty">
-        <item quantity="other">空欄で全 %1$d ページをスキャン</item>
-    </plurals>
     <string name="cmp_page_range_scan_count">%1$dページ</string>
-    <string name="cmp_page_range_scan_all">全部</string>
+    <string name="cmp_photo_picker_title">スキャンする写真は？</string>
+    <plurals name="cmp_page_picker_pdf_over">
+        <item quantity="other">このPDFは%1$dページ。最大%2$dページを選んでスキャン。</item>
+    </plurals>
+    <plurals name="cmp_page_picker_photos_over">
+        <item quantity="other">%1$d枚を選択中。最大%2$d枚を選んでスキャン。</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_daily">
+        <item quantity="other">今日のAIスキャン残り：%1$dページ</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_credits">
+        <item quantity="other">残りのクレジットで%1$dページ分</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_extraction">
+        <item quantity="other">データ抽出は一度に最大%1$dページ</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_trial">
+        <item quantity="other">今月のお試し残り：%1$dページ</item>
+    </plurals>
+    <plurals name="cmp_page_picker_credits">
+        <item quantity="other">%1$dクレジット使用</item>
+    </plurals>
+    <plurals name="cmp_page_picker_trial_cost">
+        <item quantity="other">お試し%1$dページ使用</item>
+    </plurals>
+    <string name="cmp_page_picker_clear">クリア</string>
+    <plurals name="cmp_page_picker_select_first">
+        <item quantity="other">最初の%1$d件</item>
+    </plurals>
+    <string name="cmp_page_picker_too_many_pieces">ページが飛び飛びすぎます。範囲でまとめてください</string>
+    <plurals name="cmp_photo_picker_n_of_total">
+        <item quantity="other">%1$d / %2$d枚</item>
+    </plurals>
+    <plurals name="cmp_photo_picker_pick_up_to">
+        <item quantity="other">最大%1$d枚まで選べます</item>
+    </plurals>
+    <string name="cmp_page_picker_page_label">%1$dページ</string>
+    <string name="cmp_photo_picker_photo_label">写真 %1$d</string>
 
     <!-- ui/components/TextDisplayComponents.kt -->
     <string name="cmp_stage_uploading">送信中…</string>
@@ -305,4 +337,6 @@
     <string name="pay_plan_yours">マイプラン</string>
     <string name="pay_plan_load_failed">プランを読み込めず。タップで再試行。</string>
     <string name="pay_plan_checking">プランを確認中…</string>
+    <string name="cmp_paywall_purchase_blocked">このアカウントでは購入できません。%1$s へご連絡ください。</string>
+    <string name="cmp_copy_email">コピー</string>
 </resources>

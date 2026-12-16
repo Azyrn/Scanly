@@ -111,6 +111,7 @@
     <string name="set_model_label">Modelo</string>
     <string name="set_model_hint">Igual à lista do provedor.</string>
     <string name="set_api_key_hint">Criptografada neste celular. O servidor do Scanly só a repassa para o Agente de documentos e Áudio para texto, e nunca a guarda.</string>
+    <string name="set_api_key_hint_audio_only">Criptografada no celular. O servidor do Scanly só a repassa para Áudio para texto e nunca a guarda.</string>
     <string name="set_header_name_label">Cabeçalho</string>
     <string name="set_header_name_hint">Cabeçalho que seu gateway espera.</string>
     <string name="set_auth_style_label">Enviar como</string>
@@ -138,4 +139,9 @@
     <string name="set_history_clear_message">Excluir todo o histórico? Esta ação não pode ser desfeita.</string>
     <string name="set_history_delete_all">Excluir</string>
     <string name="set_history_empty">Sem histórico</string>
+    <string name="set_auth_terms_agree">Ao continuar, você aceita os <annotation link="terms">Termos</annotation> e confirma ter lido a <annotation link="privacy">Política de privacidade</annotation>.</string>
+    <string name="set_terms_update_body">Para seguir no plano pago, leia e aceite os termos atuais.</string>
+    <string name="set_terms_update_agree">Ao tocar em Aceitar, você aceita os <annotation link="terms">Termos de serviço</annotation> e confirma ter lido a <annotation link="privacy">Privacidade</annotation>.</string>
+    <string name="set_terms_accept">Aceitar</string>
+    <string name="set_terms_later">Agora não</string>
 </resources>

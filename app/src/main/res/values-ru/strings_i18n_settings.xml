@@ -113,6 +113,7 @@
     <string name="set_model_label">Модель</string>
     <string name="set_model_hint">Точно как в списке провайдера.</string>
     <string name="set_api_key_hint">Зашифрован на телефоне. Сервер Scanly лишь передаёт его для Агента документов и Аудио в текст и не хранит.</string>
+    <string name="set_api_key_hint_audio_only">Зашифрован на телефоне. Сервер Scanly лишь передаёт его для Аудио в текст и не хранит.</string>
     <string name="set_header_name_label">Имя заголовка</string>
     <string name="set_header_name_hint">Заголовок, в котором шлюз ждёт ключ.</string>
     <string name="set_auth_style_label">Передача ключа</string>
@@ -140,4 +141,9 @@
     <string name="set_history_clear_message">Вы точно хотите удалить всю историю? Это действие нельзя отменить.</string>
     <string name="set_history_delete_all">Удалить</string>
     <string name="set_history_empty">Истории нет</string>
+    <string name="set_auth_terms_agree">Продолжая, вы принимаете <annotation link="terms">Условия</annotation> и ознакомлены с <annotation link="privacy">Политикой конфиденциальности</annotation>.</string>
+    <string name="set_terms_update_body">Чтобы сохранить платный тариф, прочитайте и примите условия.</string>
+    <string name="set_terms_update_agree">Нажимая «Принять», вы принимаете <annotation link="terms">Условия</annotation> и подтверждаете, что прочли <annotation link="privacy">Политику</annotation>.</string>
+    <string name="set_terms_accept">Принять</string>
+    <string name="set_terms_later">Позже</string>
 </resources>

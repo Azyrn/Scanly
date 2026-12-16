@@ -107,6 +107,7 @@
     <string name="set_model_label">模型</string>
     <string name="set_model_hint">请与服务商列出的名称完全一致。</string>
     <string name="set_api_key_hint">在本机加密保存。Scanly 服务器仅为文档助手和音频转文字转发，绝不保存。</string>
+    <string name="set_api_key_hint_audio_only">在本机加密保存。Scanly 服务器仅为音频转文字转发，绝不保存。</string>
     <string name="set_header_name_label">请求头名称</string>
     <string name="set_header_name_hint">你的网关要求密钥所在的请求头。</string>
     <string name="set_auth_style_label">密钥发送方式</string>
@@ -134,4 +135,9 @@
     <string name="set_history_clear_message">确定要删除所有历史记录吗？此操作无法撤销。</string>
     <string name="set_history_delete_all">全部删除</string>
     <string name="set_history_empty">暂无历史记录</string>
+    <string name="set_auth_terms_agree">继续即表示你同意<annotation link="terms">服务条款</annotation>，并确认已阅读<annotation link="privacy">隐私政策</annotation>。</string>
+    <string name="set_terms_update_body">要继续使用付费方案，请阅读并接受最新条款。</string>
+    <string name="set_terms_update_agree">点按“接受”即表示你同意<annotation link="terms">服务条款</annotation>，并确认已阅读<annotation link="privacy">隐私政策</annotation>。</string>
+    <string name="set_terms_accept">接受</string>
+    <string name="set_terms_later">以后再说</string>
 </resources>

@@ -33,6 +33,7 @@ class LocalWorker : AutoCloseable {
         createContext("/") { exchange ->
             val path = exchange.requestURI.path
             log += "${exchange.requestMethod} $path"
+            bodies += "${exchange.requestMethod} $path" to exchange.requestBody.use { it.readBytes().decodeToString() }
             val route = routes[path]
             val (status, body) = route?.let {
                 Thread.sleep(it.delayMs)
@@ -48,6 +49,9 @@ class LocalWorker : AutoCloseable {
 
     /** Every request received, as "METHOD /path", in arrival order. */
     val log = CopyOnWriteArrayList<String>()
+
+    /** Each request's body, next to its "METHOD /path", in arrival order. */
+    val bodies = CopyOnWriteArrayList<Pair<String, String>>()
 
     val baseUrl: String get() = "http://127.0.0.1:${server.address.port}/"
 

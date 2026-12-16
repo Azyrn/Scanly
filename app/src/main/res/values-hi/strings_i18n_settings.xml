@@ -101,6 +101,7 @@
     <string name="set_model_label">मॉडल</string>
     <string name="set_model_hint">बिल्कुल वैसा ही लिखें जैसा आपका प्रदाता दिखाता है।</string>
     <string name="set_api_key_hint">इस फ़ोन पर एन्क्रिप्टेड। Scanly सर्वर इसे सिर्फ़ दस्तावेज़ एजेंट और ऑडियो से टेक्स्ट के लिए भेजता है, कभी रखता नहीं।</string>
+    <string name="set_api_key_hint_audio_only">इस फ़ोन पर एन्क्रिप्टेड। Scanly सर्वर इसे सिर्फ़ ऑडियो से टेक्स्ट के लिए भेजता है, कभी रखता नहीं।</string>
     <string name="set_header_name_label">हेडर का नाम</string>
     <string name="set_header_name_hint">वह हेडर जिसमें आपका गेटवे की को उम्मीद करता है।</string>
     <string name="set_auth_style_label">की इस तरह भेजें</string>
@@ -124,4 +125,9 @@
     <string name="set_history_clear_message">क्या आप सारी हिस्ट्री हटाना चाहते हैं? यह काम वापस नहीं हो सकता।</string>
     <string name="set_history_delete_all">सब हटाएं</string>
     <string name="set_history_empty">हिस्ट्री खाली है</string>
+    <string name="set_auth_terms_agree">जारी रखकर आप <annotation link="terms">सेवा की शर्तों</annotation> से सहमत होते हैं और <annotation link="privacy">गोपनीयता नीति</annotation> पढ़ने की पुष्टि करते हैं।</string>
+    <string name="set_terms_update_body">सशुल्क प्लान जारी रखने के लिए मौजूदा शर्तें पढ़ें और स्वीकार करें।</string>
+    <string name="set_terms_update_agree">"स्वीकार करें" दबाकर आप <annotation link="terms">सेवा की शर्तों</annotation> से सहमत होते हैं और <annotation link="privacy">गोपनीयता नीति</annotation> पढ़ने की पुष्टि करते हैं।</string>
+    <string name="set_terms_accept">स्वीकार करें</string>
+    <string name="set_terms_later">अभी नहीं</string>
 </resources>

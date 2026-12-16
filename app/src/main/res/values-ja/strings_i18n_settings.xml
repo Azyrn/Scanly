@@ -107,6 +107,7 @@
     <string name="set_model_label">モデル</string>
     <string name="set_model_hint">プロバイダーの表記どおりに入力</string>
     <string name="set_api_key_hint">この端末で暗号化。Scanlyのサーバーはドキュメントエージェントと音声テキスト化用に中継するだけで保存しません。</string>
+    <string name="set_api_key_hint_audio_only">この端末で暗号化。Scanlyのサーバーは音声テキスト化用に中継するだけで保存しません。</string>
     <string name="set_header_name_label">ヘッダー名</string>
     <string name="set_header_name_hint">ゲートウェイがキーを受け取るヘッダーです。</string>
     <string name="set_auth_style_label">キーの送信方法</string>
@@ -134,4 +135,9 @@
     <string name="set_history_clear_message">すべての履歴を削除してもよろしいですか？この操作は元に戻せません。</string>
     <string name="set_history_delete_all">すべて削除</string>
     <string name="set_history_empty">履歴なし</string>
+    <string name="set_auth_terms_agree">続行すると、<annotation link="terms">利用規約</annotation>に同意し、<annotation link="privacy">プライバシーポリシー</annotation>を確認したものとみなされます。</string>
+    <string name="set_terms_update_body">有料プランを使い続けるには、最新の規約を読んで同意してください。</string>
+    <string name="set_terms_update_agree">「同意する」で、<annotation link="terms">利用規約</annotation>に同意し、<annotation link="privacy">プライバシーポリシー</annotation>を確認したものとみなされます。</string>
+    <string name="set_terms_accept">同意する</string>
+    <string name="set_terms_later">後で</string>
 </resources>

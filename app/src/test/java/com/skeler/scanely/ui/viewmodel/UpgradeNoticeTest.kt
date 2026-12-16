@@ -60,6 +60,12 @@ class UpgradeNoticeTest {
         assertNull(upgradeNotice(EnglishStrings.context(), "free", plans("free")))
     }
 
+    /** A refunded purchase blocks buying; the server would refuse the upgrade the notice points to. */
+    @Test
+    fun `a Pro subscriber who cannot buy again is not sent to upgrade`() {
+        assertNull(upgradeNotice(EnglishStrings.context(), "pro", plans("pro"), purchaseBlocked = true))
+    }
+
     @Test
     fun `a Max subscriber has no bigger plan to be warned about`() {
         assertNull(upgradeNotice(EnglishStrings.context(), "max", plans("max")))

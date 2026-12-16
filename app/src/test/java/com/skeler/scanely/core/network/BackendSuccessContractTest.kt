@@ -20,6 +20,19 @@ class BackendSuccessContractTest {
         assertEquals("free", me.plans.single().id)
         assertFalse(me.allowsDesign)
     }
+    @Test fun `me carries terms and purchase block, and an older server means neither applies`() {
+        val older = fixture<MeResponse>("me")
+        assertTrue(older.termsAccepted)
+        assertFalse(older.purchaseBlocked)
+        val blocked = json.decodeFromString<MeResponse>(
+            checkNotNull(javaClass.getResource("/backend/me.json")).readText().trimEnd().removeSuffix("}") +
+                ""","termsVersion":"2026-12-03","termsAccepted":false,"purchaseBlocked":true,"supportEmail":"help@example.test"}"""
+        )
+        assertEquals("2026-12-03", blocked.termsVersion)
+        assertFalse(blocked.termsAccepted)
+        assertTrue(blocked.purchaseBlocked)
+        assertEquals("help@example.test", blocked.supportEmail)
+    }
     @Test fun `OCR accepts populated and null extraction`() {
         val ocr = fixture<OcrResponse>("ocr")
         assertEquals("10", ocr.extraction!!.fields.single().value)
@@ -62,7 +75,7 @@ class BackendSuccessContractTest {
             "designCompile" to "POST v1/design/compile", "activateLicense" to "POST v1/license/activate",
             "licenseStatus" to "POST v1/license/status", "deactivateLicense" to "POST v1/license/deactivate",
             "myLicenses" to "POST v1/license/mine", "registerInstall" to "POST v1/license/install",
-            "refundConversion" to "POST v1/ocr/refund")
+            "refundConversion" to "POST v1/ocr/refund", "acceptTerms" to "POST v1/me/terms")
         for (method in ScanlyApi::class.java.declaredMethods) {
             val route = method.getAnnotation(GET::class.java)?.let { "GET ${it.value}" }
                 ?: method.getAnnotation(POST::class.java)?.let { "POST ${it.value}" }

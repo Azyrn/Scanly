@@ -111,6 +111,7 @@
     <string name="set_model_label">Modelo</string>
     <string name="set_model_hint">Como lo muestra tu proveedor.</string>
     <string name="set_api_key_hint">Cifrada en este móvil. El servidor de Scanly solo la reenvía para el Agente de documentos y Audio a texto, y nunca la guarda.</string>
+    <string name="set_api_key_hint_audio_only">Cifrada en este móvil. El servidor de Scanly solo la reenvía para Audio a texto, y nunca la guarda.</string>
     <string name="set_header_name_label">Encabezado</string>
     <string name="set_header_name_hint">Encabezado que espera tu gateway.</string>
     <string name="set_auth_style_label">Enviar clave como</string>
@@ -138,4 +139,9 @@
     <string name="set_history_clear_message">¿Seguro que quieres borrar todo el historial? No se puede deshacer.</string>
     <string name="set_history_delete_all">Borrar todo</string>
     <string name="set_history_empty">Sin historial</string>
+    <string name="set_auth_terms_agree">Al continuar, aceptas los <annotation link="terms">Términos de uso</annotation> y confirmas haber leído la <annotation link="privacy">Política de privacidad</annotation>.</string>
+    <string name="set_terms_update_body">Para seguir con tu plan de pago, lee y acepta los términos actuales.</string>
+    <string name="set_terms_update_agree">Al tocar Aceptar, aceptas los <annotation link="terms">Términos de uso</annotation> y confirmas haber leído la <annotation link="privacy">Política de privacidad</annotation>.</string>
+    <string name="set_terms_accept">Aceptar</string>
+    <string name="set_terms_later">Ahora no</string>
 </resources>

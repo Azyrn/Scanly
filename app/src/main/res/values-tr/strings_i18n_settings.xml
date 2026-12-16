@@ -109,6 +109,7 @@
     <string name="set_model_label">Model</string>
     <string name="set_model_hint">Sağlayıcınızdaki gibi tam yazın.</string>
     <string name="set_api_key_hint">Bu telefonda şifreli. Scanly sunucusu onu yalnızca Belge Ajanı ve Sesten metne için iletir, saklamaz.</string>
+    <string name="set_api_key_hint_audio_only">Bu telefonda şifreli. Scanly sunucusu onu yalnızca Sesten metne için iletir, saklamaz.</string>
     <string name="set_header_name_label">Başlık adı</string>
     <string name="set_header_name_hint">Ağ geçidinizin anahtarı beklediği başlık.</string>
     <string name="set_auth_style_label">Gönderim biçimi</string>
@@ -136,4 +137,9 @@
     <string name="set_history_clear_message">Tüm geçmişi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.</string>
     <string name="set_history_delete_all">Tümünü sil</string>
     <string name="set_history_empty">Geçmiş yok</string>
+    <string name="set_auth_terms_agree">Devam ederek <annotation link="terms">Hizmet şartlarını</annotation> kabul eder ve <annotation link="privacy">Gizlilik politikasını</annotation> okuduğunuzu onaylarsınız.</string>
+    <string name="set_terms_update_body">Ücretli planınıza devam etmek için güncel şartları okuyup kabul edin.</string>
+    <string name="set_terms_update_agree">Kabul et ile <annotation link="terms">Hizmet şartlarını</annotation> kabul eder, <annotation link="privacy">Gizlilik politikasını</annotation> okuduğunuzu onaylarsınız.</string>
+    <string name="set_terms_accept">Kabul et</string>
+    <string name="set_terms_later">Sonra</string>
 </resources>

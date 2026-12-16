@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.skeler.scanely.R
 import com.skeler.scanely.auth.domain.model.AuthUser
 import com.skeler.scanely.auth.domain.repository.AuthRepository
+import com.skeler.scanely.core.billing.EntitlementRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +42,8 @@ data class AuthUiState(
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val entitlementRepository: EntitlementRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -126,6 +128,8 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, info = null) }
             val result = block()
+            // Signing in under the "By continuing" notice is the acceptance; the server records which terms and when.
+            if (result.isSuccess) entitlementRepository.acceptTerms(version = null)
             _uiState.update {
                 it.copy(isLoading = false, error = result.exceptionOrNull()?.message)
             }

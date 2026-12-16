@@ -16,6 +16,7 @@
     </plurals>
     <string name="cmp_paywall_more_credits">Більше кредитів, довші документи, більше форматів.</string>
     <string name="cmp_paywall_ai_scan_credit">Кредити йдуть лише на AI-сканування, скановані PDF (1 за стор.) і Агент документів.</string>
+    <string name="cmp_paywall_ai_scan_credit_no_agent">Кредити йдуть лише на AI-сканування і скани PDF (1 за стор.).</string>
     <string name="cmp_paywall_plan_active">План активний на цьому акаунті.</string>
     <string name="cmp_paywall_key_active_here">Ключ діє на цьому пристрої.</string>
     <plurals name="cmp_paywall_devices_used">
@@ -49,6 +50,12 @@
         <item quantity="few">До %1$d сторінок в документі</item>
         <item quantity="many">До %1$d сторінок в документі</item>
         <item quantity="other">До %1$d сторінки в документі</item>
+    </plurals>
+    <plurals name="cmp_paywall_feature_ocr_day">
+        <item quantity="one">До %1$d стор. AI-скану на день</item>
+        <item quantity="few">До %1$d стор. AI-скану на день</item>
+        <item quantity="many">До %1$d стор. AI-скану на день</item>
+        <item quantity="other">До %1$d стор. AI-скану на день</item>
     </plurals>
     <string name="cmp_paywall_feature_office">Файли Word, PowerPoint і OpenDocument</string>
     <string name="cmp_paywall_feature_translation">Переклад</string>
@@ -85,12 +92,6 @@
 
     <!-- ui/components/PageRangeDialog.kt -->
     <string name="cmp_page_range_title">Які сторінки?</string>
-    <plurals name="cmp_page_range_over_ceiling">
-        <item quantity="one">%1$s має %2$d сторінку, але скан читає до %3$d. Виберіть потрібні.</item>
-        <item quantity="few">%1$s має %2$d сторінки, але скан читає до %3$d. Виберіть потрібні.</item>
-        <item quantity="many">%1$s має %2$d сторінок, але скан читає до %3$d. Виберіть потрібні.</item>
-        <item quantity="other">%1$s має %2$d сторінки, але скан читає до %3$d. Виберіть потрібні.</item>
-    </plurals>
     <plurals name="cmp_page_range_intro">
         <item quantity="one">%1$s: %2$d сторінка. Кожна сторінка рахується за планом, тож діапазон коштує менше.</item>
         <item quantity="few">%1$s: %2$d сторінки. Кожна сторінка рахується за планом, тож діапазон коштує менше.</item>
@@ -113,20 +114,78 @@
         <item quantity="many">%1$d з %2$d стор.</item>
         <item quantity="other">%1$d з %2$d стор.</item>
     </plurals>
-    <plurals name="cmp_page_range_required">
-        <item quantity="one">Обов\'язково: %1$d сторінка</item>
-        <item quantity="few">Обов\'язково: %1$d сторінки</item>
-        <item quantity="many">Обов\'язково: %1$d сторінок</item>
-        <item quantity="other">Обов\'язково: %1$d сторінки</item>
-    </plurals>
-    <plurals name="cmp_page_range_leave_empty">
-        <item quantity="one">Порожньо — %1$d сторінка</item>
-        <item quantity="few">Порожньо — всі %1$d сторінки</item>
-        <item quantity="many">Порожньо — всі %1$d сторінок</item>
-        <item quantity="other">Порожньо — всі %1$d сторінки</item>
-    </plurals>
     <string name="cmp_page_range_scan_count">Скан %1$d</string>
-    <string name="cmp_page_range_scan_all">Усі</string>
+    <string name="cmp_photo_picker_title">Які фото сканувати?</string>
+    <plurals name="cmp_page_picker_pdf_over">
+        <item quantity="one">У цьому PDF %1$d сторінка. Виберіть до %2$d для скану.</item>
+        <item quantity="few">У цьому PDF %1$d сторінки. Виберіть до %2$d для скану.</item>
+        <item quantity="many">У цьому PDF %1$d сторінок. Виберіть до %2$d для скану.</item>
+        <item quantity="other">У цьому PDF %1$d сторінки. Виберіть до %2$d для скану.</item>
+    </plurals>
+    <plurals name="cmp_page_picker_photos_over">
+        <item quantity="one">Вибрано %1$d фото. Залиште до %2$d для скану.</item>
+        <item quantity="few">Вибрано %1$d фото. Залиште до %2$d для скану.</item>
+        <item quantity="many">Вибрано %1$d фото. Залиште до %2$d для скану.</item>
+        <item quantity="other">Вибрано %1$d фото. Залиште до %2$d для скану.</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_daily">
+        <item quantity="one">Сьогодні лишилась %1$d стор. AI-скану.</item>
+        <item quantity="few">Сьогодні лишилось %1$d стор. AI-скану.</item>
+        <item quantity="many">Сьогодні лишилось %1$d стор. AI-скану.</item>
+        <item quantity="other">Сьогодні лишилось %1$d стор. AI-скану.</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_credits">
+        <item quantity="one">Кредитів вистачить на %1$d стор.</item>
+        <item quantity="few">Кредитів вистачить на %1$d стор.</item>
+        <item quantity="many">Кредитів вистачить на %1$d стор.</item>
+        <item quantity="other">Кредитів вистачить на %1$d стор.</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_extraction">
+        <item quantity="one">Видобування даних читає до %1$d стор. за раз.</item>
+        <item quantity="few">Видобування даних читає до %1$d стор. за раз.</item>
+        <item quantity="many">Видобування даних читає до %1$d стор. за раз.</item>
+        <item quantity="other">Видобування даних читає до %1$d стор. за раз.</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_trial">
+        <item quantity="one">Пробний доступ: лишилась %1$d стор.</item>
+        <item quantity="few">Пробний доступ: лишилось %1$d стор.</item>
+        <item quantity="many">Пробний доступ: лишилось %1$d стор.</item>
+        <item quantity="other">Пробний доступ: лишилось %1$d стор.</item>
+    </plurals>
+    <plurals name="cmp_page_picker_credits">
+        <item quantity="one">%1$d кредит</item>
+        <item quantity="few">%1$d кредити</item>
+        <item quantity="many">%1$d кредитів</item>
+        <item quantity="other">%1$d кредиту</item>
+    </plurals>
+    <plurals name="cmp_page_picker_trial_cost">
+        <item quantity="one">%1$d пробна стор.</item>
+        <item quantity="few">%1$d пробні стор.</item>
+        <item quantity="many">%1$d пробних стор.</item>
+        <item quantity="other">%1$d пробної стор.</item>
+    </plurals>
+    <string name="cmp_page_picker_clear">Зняти</string>
+    <plurals name="cmp_page_picker_select_first">
+        <item quantity="one">Перші %1$d</item>
+        <item quantity="few">Перші %1$d</item>
+        <item quantity="many">Перші %1$d</item>
+        <item quantity="other">Перші %1$d</item>
+    </plurals>
+    <string name="cmp_page_picker_too_many_pieces">Забагато окремих стор. Згрупуйте їх.</string>
+    <plurals name="cmp_photo_picker_n_of_total">
+        <item quantity="one">%1$d з %2$d фото</item>
+        <item quantity="few">%1$d з %2$d фото</item>
+        <item quantity="many">%1$d з %2$d фото</item>
+        <item quantity="other">%1$d з %2$d фото</item>
+    </plurals>
+    <plurals name="cmp_photo_picker_pick_up_to">
+        <item quantity="one">Виберіть до %1$d фото.</item>
+        <item quantity="few">Виберіть до %1$d фото.</item>
+        <item quantity="many">Виберіть до %1$d фото.</item>
+        <item quantity="other">Виберіть до %1$d фото.</item>
+    </plurals>
+    <string name="cmp_page_picker_page_label">Стор. %1$d</string>
+    <string name="cmp_photo_picker_photo_label">Фото %1$d</string>
 
     <!-- ui/components/TextDisplayComponents.kt -->
     <string name="cmp_stage_uploading">Надсилання…</string>
@@ -365,4 +424,6 @@
     <string name="pay_plan_yours">Ваш план</string>
     <string name="pay_plan_load_failed">Не вдалося завантажити. Торкніться.</string>
     <string name="pay_plan_checking">Перевіряємо план…</string>
+    <string name="cmp_paywall_purchase_blocked">Покупки для облікового запису недоступні. Пишіть на %1$s.</string>
+    <string name="cmp_copy_email">Копіювати</string>
 </resources>

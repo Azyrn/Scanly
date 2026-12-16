@@ -99,6 +99,7 @@
     <string name="set_model_label">모델</string>
     <string name="set_model_hint">제공자 목록과 똑같이 입력하세요.</string>
     <string name="set_api_key_hint">이 휴대폰에 암호화 저장. Scanly 서버는 문서 에이전트와 오디오 변환용으로 전달만 하고 보관하지 않습니다.</string>
+    <string name="set_api_key_hint_audio_only">이 휴대폰에 암호화 저장. Scanly 서버는 오디오 변환용으로 전달만 하고 보관하지 않습니다.</string>
     <string name="set_header_name_label">헤더 이름</string>
     <string name="set_header_name_hint">게이트웨이가 키를 기대하는 헤더예요.</string>
     <string name="set_auth_style_label">키 전송 방식</string>
@@ -122,4 +123,9 @@
     <string name="set_history_clear_message">모든 기록을 삭제할까요? 이 작업은 되돌릴 수 없어요.</string>
     <string name="set_history_delete_all">모두 삭제</string>
     <string name="set_history_empty">기록 없음</string>
+    <string name="set_auth_terms_agree">계속하면 <annotation link="terms">서비스 이용약관</annotation>에 동의하고 <annotation link="privacy">개인정보처리방침</annotation>을 확인한 것으로 간주됩니다.</string>
+    <string name="set_terms_update_body">유료 플랜을 계속 쓰려면 현재 약관을 읽고 동의하세요.</string>
+    <string name="set_terms_update_agree">\'동의\'를 누르면 <annotation link="terms">서비스 이용약관</annotation>에 동의하고 <annotation link="privacy">개인정보처리방침</annotation>을 확인한 것으로 간주됩니다.</string>
+    <string name="set_terms_accept">동의</string>
+    <string name="set_terms_later">나중에</string>
 </resources>

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -66,6 +67,7 @@ import com.skeler.scanely.R
 import com.skeler.scanely.auth.presentation.viewmodel.AuthMode
 import com.skeler.scanely.auth.presentation.viewmodel.AuthViewModel
 import com.skeler.scanely.navigation.LocalNavigator
+import com.skeler.scanely.ui.components.TermsNotice
 import com.skeler.scanely.ui.components.rememberSyncedTextFieldState
 import com.skeler.scanely.ui.components.secretSemantics
 
@@ -117,6 +119,8 @@ fun AuthScreen(
             )
         }
     ) { innerPadding ->
+        val scrollState = rememberScrollState()
+        val overscroll = rememberOverscrollEffect()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -124,7 +128,12 @@ fun AuthScreen(
                 .consumeWindowInsets(innerPadding)
                 // Before the scroll, so the viewport shrinks and a focused field can scroll into view.
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                // Fixed while everything fits: no stretch on drag. Scrolling stays enabled so a focused
+                // field still scrolls above the keyboard, and a large font can still reach the bottom.
+                .verticalScroll(
+                    state = scrollState,
+                    overscrollEffect = overscroll.takeIf { scrollState.maxValue > 0 }
+                )
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -159,7 +168,7 @@ fun AuthScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(24.dp))
 
             OutlinedTextField(
                 value = state.email,
@@ -305,7 +314,11 @@ fun AuthScreen(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
+
+            TermsNotice(modifier = Modifier.padding(horizontal = 12.dp))
+
+            Spacer(Modifier.height(20.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -335,7 +348,7 @@ fun AuthScreen(
                 }
             }
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(12.dp))
         }
     }
 }

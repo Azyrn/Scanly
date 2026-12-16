@@ -8,6 +8,7 @@
     </plurals>
     <string name="cmp_paywall_more_credits">더 많은 크레딧, 더 긴 문서, 더 많은 파일 형식을 쓸 수 있어요.</string>
     <string name="cmp_paywall_ai_scan_credit">크레딧은 AI 스캔, 스캔한 PDF(페이지당 1개), 문서 에이전트에만 써요.</string>
+    <string name="cmp_paywall_ai_scan_credit_no_agent">크레딧은 AI 스캔과 스캔한 PDF(페이지당 1개)에만 써요.</string>
     <string name="cmp_paywall_plan_active">이 계정에서 요금제가 활성화되어 있어요.</string>
     <string name="cmp_paywall_key_active_here">이 기기에서 키가 활성화되어 있어요.</string>
     <plurals name="cmp_paywall_devices_used">
@@ -32,6 +33,9 @@
     <string name="cmp_paywall_feature_credits">월 AI 크레딧 %1$d개</string>
     <plurals name="cmp_paywall_feature_pages">
         <item quantity="other">문서 하나에 최대 %1$d페이지</item>
+    </plurals>
+    <plurals name="cmp_paywall_feature_ocr_day">
+        <item quantity="other">AI 스캔 하루 최대 %1$d페이지</item>
     </plurals>
     <string name="cmp_paywall_feature_office">Word, PowerPoint, OpenDocument 파일</string>
     <string name="cmp_paywall_feature_translation">번역</string>
@@ -58,9 +62,6 @@
     </plurals>
     <string name="cmp_save_as">다른 이름</string>
     <string name="cmp_page_range_title">스캔할 페이지 선택</string>
-    <plurals name="cmp_page_range_over_ceiling">
-        <item quantity="other">%1$s 페이지 %2$d개 중 최대 %3$d페이지만 읽어요. 중요한 페이지를 고르세요.</item>
-    </plurals>
     <plurals name="cmp_page_range_intro">
         <item quantity="other">%1$s에는 페이지가 %2$d개 있어요. 스캔하는 페이지마다 요금제에서 차감되므로, 범위를 고르면 전체 파일보다 적게 들어요.</item>
     </plurals>
@@ -74,14 +75,45 @@
     <plurals name="cmp_page_range_n_of_total">
         <item quantity="other">%1$d/%2$d 페이지</item>
     </plurals>
-    <plurals name="cmp_page_range_required">
-        <item quantity="other">필수 — 이번 스캔은 %1$d페이지를 대상으로 해요</item>
-    </plurals>
-    <plurals name="cmp_page_range_leave_empty">
-        <item quantity="other">비워 두면 전체 %1$d페이지를 스캔해요</item>
-    </plurals>
     <string name="cmp_page_range_scan_count">%1$d장 스캔</string>
-    <string name="cmp_page_range_scan_all">모두 스캔</string>
+    <string name="cmp_photo_picker_title">어떤 사진을 스캔할까요?</string>
+    <plurals name="cmp_page_picker_pdf_over">
+        <item quantity="other">이 PDF는 %1$d페이지예요. 최대 %2$d페이지를 골라 스캔하세요.</item>
+    </plurals>
+    <plurals name="cmp_page_picker_photos_over">
+        <item quantity="other">사진 %1$d장을 골랐어요. 최대 %2$d장을 골라 스캔하세요.</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_daily">
+        <item quantity="other">오늘 남은 AI 스캔: %1$d페이지</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_credits">
+        <item quantity="other">남은 크레딧으로 %1$d페이지 가능</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_extraction">
+        <item quantity="other">데이터 추출은 한 번에 최대 %1$d페이지</item>
+    </plurals>
+    <plurals name="cmp_page_picker_reason_trial">
+        <item quantity="other">이번 달 남은 체험: %1$d페이지</item>
+    </plurals>
+    <plurals name="cmp_page_picker_credits">
+        <item quantity="other">크레딧 %1$d개 사용</item>
+    </plurals>
+    <plurals name="cmp_page_picker_trial_cost">
+        <item quantity="other">체험 %1$d페이지 사용</item>
+    </plurals>
+    <string name="cmp_page_picker_clear">지우기</string>
+    <plurals name="cmp_page_picker_select_first">
+        <item quantity="other">처음 %1$d개</item>
+    </plurals>
+    <string name="cmp_page_picker_too_many_pieces">떨어진 페이지가 너무 많아요. 범위로 묶어 주세요.</string>
+    <plurals name="cmp_photo_picker_n_of_total">
+        <item quantity="other">사진 %1$d/%2$d장</item>
+    </plurals>
+    <plurals name="cmp_photo_picker_pick_up_to">
+        <item quantity="other">최대 %1$d장까지 고르세요.</item>
+    </plurals>
+    <string name="cmp_page_picker_page_label">%1$d페이지</string>
+    <string name="cmp_photo_picker_photo_label">사진 %1$d</string>
     <string name="cmp_stage_uploading">업로드 중…</string>
     <string name="cmp_stage_processing">처리 중…</string>
     <string name="cmp_stage_generating">생성 중…</string>
@@ -257,4 +289,6 @@
     <string name="pay_plan_yours">내 요금제</string>
     <string name="pay_plan_load_failed">요금제를 불러올 수 없어요. 탭해서 재시도.</string>
     <string name="pay_plan_checking">요금제 확인 중…</string>
+    <string name="cmp_paywall_purchase_blocked">이 계정은 구매할 수 없습니다. %1$s(으)로 문의하세요.</string>
+    <string name="cmp_copy_email">이메일 복사</string>
 </resources>

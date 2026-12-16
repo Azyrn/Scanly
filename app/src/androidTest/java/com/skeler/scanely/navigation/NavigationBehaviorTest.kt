@@ -1,14 +1,24 @@
 package com.skeler.scanely.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -61,6 +71,120 @@ class NavigationBehaviorTest {
     }
 
     private fun routedEntries() = navController.screenStack().value.size
+
+    /** The real host's transitions ([navEnter], [navExit]) on a graph of stub screens. */
+    private fun setHostGraph(enter: EnterTransition = navEnter()) {
+        rule.setContent {
+            navController = rememberNavController()
+            NavHost(
+                navController = navController,
+                startDestination = Destination.Home,
+                enterTransition = { enter },
+                exitTransition = { navExit() },
+                popEnterTransition = { navEnter() },
+                popExitTransition = { navExit() }
+            ) {
+                composable<Destination.Home> { Screen(navController, it) { StubScreen("home") } }
+                composable<Destination.Settings> { Screen(navController, it) { StubScreen("settings") } }
+            }
+        }
+    }
+
+    /**
+     * NavHost 2.10.2 crashed when a back landed while it was still mid-transition (NavTransitions.kt):
+     * its transitions must be over within a few frames of a tap, the next tap must never catch it.
+     */
+    @Test
+    fun theHostSettlesWithinAFewFramesOfATap() {
+        setHostGraph()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("home-go").performClick()
+        var frames = 0
+        while (navController.currentBackStackEntry?.lifecycle?.currentState != Lifecycle.State.RESUMED ||
+            !navController.currentDestination!!.hasRoute(Destination.Settings::class)
+        ) {
+            rule.mainClock.advanceTimeByFrame()
+            assertTrue("host still mid-transition after $frames frames", ++frames < MAX_SETTLE_FRAMES)
+        }
+        rule.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun backWaitsForSettingsEvenWhenThePushTakesOver400ms() {
+        setHostGraph(enter = fadeIn(tween(1000)))
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("home-go").performClick()
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithTag("settings-back").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.runOnIdle {
+            assertTrue(navController.currentDestination!!.hasRoute(Destination.Settings::class))
+            assertEquals(Lifecycle.State.STARTED, navController.currentBackStackEntry!!.lifecycle.currentState)
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertTrue(navController.currentDestination!!.hasRoute(Destination.Home::class))
+    }
+
+    @Test
+    fun aBackTappedWhileAPushLandsReturnsHome() {
+        setHostGraph()
+        repeat(5) {
+            rule.mainClock.autoAdvance = false
+            rule.onNodeWithTag("home-go").performClick()
+            repeat(2) { rule.mainClock.advanceTimeByFrame() }
+            rule.onNodeWithTag("settings-back").performClick()
+            rule.mainClock.autoAdvance = true
+            rule.waitForIdle()
+            assertTrue(navController.currentDestination!!.hasRoute(Destination.Home::class))
+        }
+    }
+
+    /** A popped screen must stop taking touches as soon as the screen it uncovered has arrived. */
+    @Test
+    fun aTapLandsAsSoonAsTheScreenReturnedToHasArrived() {
+        lateinit var homeArrived: State<Boolean>
+        rule.setContent {
+            navController = rememberNavController()
+            NavHost(
+                navController = navController,
+                startDestination = Destination.Home,
+                enterTransition = { navEnter() },
+                exitTransition = { navExit() },
+                popEnterTransition = { navEnter() },
+                popExitTransition = { navExit() }
+            ) {
+                composable<Destination.Home> {
+                    Screen(navController, it) {
+                        homeArrived = LocalScreenArrived.current
+                        val navigator = LocalNavigator.current
+                        // Full width like Home's cards: the screen a pop leaves lingers on the right.
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .testTag("home-area")
+                                .clickable { navigator.go(Destination.Settings) }
+                        )
+                    }
+                }
+                composable<Destination.Settings> { Screen(navController, it) { StubScreen("settings") } }
+            }
+        }
+        rule.onNodeWithTag("home-area").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("settings-back").performClick()
+
+        rule.mainClock.autoAdvance = false
+        var frames = 0
+        while (!homeArrived.value && frames++ < 120) rule.mainClock.advanceTimeByFrame()
+        assertTrue("Home never arrived", homeArrived.value)
+        rule.onNodeWithTag("home-area").performTouchInput { click(Offset(width * 0.85f, centerY)) }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        assertTrue(navController.currentDestination!!.hasRoute(Destination.Settings::class))
+    }
 
     @Test
     fun twoClicksInOneFrameNavigateOnce() {
@@ -215,3 +339,5 @@ private fun StubScreen(name: String) {
         )
     }
 }
+
+private const val MAX_SETTLE_FRAMES = 10

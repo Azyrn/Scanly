@@ -34,6 +34,14 @@ interface ScanlyApi {
     suspend fun deleteAccount()
 
     /**
+     * Records that this account accepted the current terms. [AcceptTermsRequest.version] is the
+     * version the app showed, or null when the site's live terms were linked (sign-in); the server
+     * refuses a version that is no longer current.
+     */
+    @POST("v1/me/terms")
+    suspend fun acceptTerms(@Body request: AcceptTermsRequest)
+
+    /**
      * OCRs one file. The raw bytes go up as multipart; the server decides what they cost.
      *
      * [idempotencyKey] is one UUID per scan, reused across retries, so a retry after a timeout
@@ -256,6 +264,12 @@ data class MeResponse(
     val rewardsRemainingToday: Int = 0,
     val pagesPerMonth: Int,
     val maxPagesPerDoc: Int,
+    /**
+     * AI Scan's own day limit in physical pages, and what is left of it today with ad pages. Null
+     * from a server that predates it, which then has no such limit to show.
+     */
+    val ocrPagesPerDay: Int? = null,
+    val ocrPagesRemainingDay: Int? = null,
     val maxUploadBytes: Long,
     val allowsOffice: Boolean,
     val allowsTranslation: Boolean,
@@ -293,8 +307,17 @@ data class MeResponse(
      * paid plan. The server counts and refuses them; this is only what the app tells the user.
      */
     val trials: TrialsDto? = null,
-    val plans: List<PlanDto> = emptyList()
+    val plans: List<PlanDto> = emptyList(),
+    /** The terms paid actions need, and whether this account accepted them; the server enforces it. */
+    val termsVersion: String? = null,
+    val termsAccepted: Boolean = true,
+    /** A refunded or charged-back account cannot buy again; the paywall names [supportEmail] instead. */
+    val purchaseBlocked: Boolean = false,
+    val supportEmail: String? = null
 )
+
+@Serializable
+data class AcceptTermsRequest(val version: String? = null)
 
 @Serializable
 data class TrialsDto(
@@ -328,6 +351,8 @@ data class PlanDto(
     val priceUsd: Double,
     val pagesPerMonth: Int,
     val maxPagesPerDoc: Int,
+    /** AI Scan pages a day on this plan; null from a server that predates the limit. */
+    val ocrPagesPerDay: Int? = null,
     val allowsOffice: Boolean,
     val allowsTranslation: Boolean,
     val allowsExtraction: Boolean = false,

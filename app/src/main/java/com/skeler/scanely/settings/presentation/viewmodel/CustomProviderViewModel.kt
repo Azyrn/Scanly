@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skeler.scanely.R
+import com.skeler.scanely.core.ai.FeatureSwitches
 import com.skeler.scanely.core.ai.OwnKeySlot
 import com.skeler.scanely.core.ai.custom.ConnectionFailure
 import com.skeler.scanely.core.ai.custom.ConnectionTestResult
@@ -31,6 +32,8 @@ import javax.inject.Inject
 
 data class CustomProviderUiState(
     val isPro: Boolean = false,
+    /** Document Agent is offered (FeatureSwitches.documentAgentOffered); while it is not, its row is left out. */
+    val agentOffered: Boolean = false,
     val own: OwnKeys = OwnKeys(),
     /** True while the add-key form is open: no key yet, "Add a key", or "Change" on one. */
     val isEditing: Boolean = false,
@@ -73,7 +76,8 @@ class CustomProviderViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val settings: EndpointSettings,
     private val tester: CustomProviderTester,
-    proEntitlementGate: ProEntitlementGate
+    proEntitlementGate: ProEntitlementGate,
+    featureSwitches: FeatureSwitches
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CustomProviderUiState())
@@ -93,6 +97,10 @@ class CustomProviderViewModel @Inject constructor(
         viewModelScope.launch {
             proEntitlementGate.isPro.collect { isPro -> _state.update { it.copy(isPro = isPro) } }
         }
+        viewModelScope.launch {
+            featureSwitches.documentAgentOffered.collect { on -> _state.update { it.copy(agentOffered = on) } }
+        }
+        viewModelScope.launch { featureSwitches.refresh() }
     }
 
     /**

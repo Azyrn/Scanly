@@ -113,6 +113,7 @@
     <string name="set_model_label">Модель</string>
     <string name="set_model_hint">Точна назва, як у провайдера.</string>
     <string name="set_api_key_hint">Зашифрований на телефоні. Сервер Scanly лише передає його для Агента документів і Аудіо в текст і не зберігає.</string>
+    <string name="set_api_key_hint_audio_only">Зашифрований на телефоні. Сервер Scanly лише передає його для Аудіо в текст і не зберігає.</string>
     <string name="set_header_name_label">Заголовок</string>
     <string name="set_header_name_hint">Заголовок, у якому ваш шлюз очікує ключ.</string>
     <string name="set_auth_style_label">Передавати як</string>
@@ -140,4 +141,9 @@
     <string name="set_history_clear_message">Ви впевнені, що хочете видалити всю історію? Цю дію не можна скасувати.</string>
     <string name="set_history_delete_all">Стерти все</string>
     <string name="set_history_empty">Історії немає</string>
+    <string name="set_auth_terms_agree">Продовжуючи, ви приймаєте <annotation link="terms">Умови</annotation> та ознайомлені з <annotation link="privacy">Політикою конфіденційності</annotation>.</string>
+    <string name="set_terms_update_body">Щоб зберегти платний план, прочитайте й прийміть умови.</string>
+    <string name="set_terms_update_agree">Натискаючи «Згода», ви приймаєте <annotation link="terms">Умови</annotation> і підтверджуєте, що прочитали <annotation link="privacy">Політику</annotation>.</string>
+    <string name="set_terms_accept">Згода</string>
+    <string name="set_terms_later">Не зараз</string>
 </resources>

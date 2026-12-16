@@ -14,10 +14,13 @@ import com.skeler.scanely.core.ai.AiRunInfo
 import com.skeler.scanely.core.ai.AiStage
 import com.skeler.scanely.core.ai.FeatureSwitches
 import com.skeler.scanely.core.ai.GenerativeAiService
+import com.skeler.scanely.core.ai.OPT_IN_FEATURES
 import com.skeler.scanely.core.ai.PhotoBundler
+import com.skeler.scanely.core.ai.ScanAllowance
 import com.skeler.scanely.core.ai.ScanExtraction
 import com.skeler.scanely.core.ai.isOffered
 import com.skeler.scanely.core.billing.EntitlementRepository
+import com.skeler.scanely.core.network.MeResponse
 import com.skeler.scanely.core.ocr.PdfRendererHelper
 import com.skeler.scanely.history.data.HistoryManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,7 +45,7 @@ import javax.inject.Inject
 private const val TAG = "AiScanViewModel"
 
 /** Free plan limits, used until `/v1/me` has answered; see worker/src/plans.ts. */
-private const val FREE_PAGES_PER_DOC = 3
+private const val FREE_PAGES_PER_DOC = ScanAllowance.FREE_PAGES_PER_DOC
 private const val FREE_UPLOAD_BYTES = 5L * 1024 * 1024
 
 data class AiScanState(
@@ -87,6 +90,9 @@ class AiScanViewModel @Inject constructor(
     private val photoBundler: PhotoBundler
 ) : ViewModel() {
 
+    /** The last `/v1/me` answer: limits and balances for the page and photo pickers. */
+    val entitlement: StateFlow<MeResponse?> = entitlementRepository.entitlement
+
     /**
      * Photos one AI scan takes: the plan's per-document page limit, since the photos travel as one
      * PDF. The Free limit until `/v1/me` has answered; the server enforces the real one either way.
@@ -99,7 +105,7 @@ class AiScanViewModel @Inject constructor(
             entitlementRepository.entitlement.value?.maxPagesPerDoc ?: FREE_PAGES_PER_DOC
         )
 
-    private val _offeredFeatures = MutableStateFlow(AiFeature.entries.toSet())
+    private val _offeredFeatures = MutableStateFlow(AiFeature.entries.toSet() - OPT_IN_FEATURES)
 
     /** AI features whose entry points show: not switched off server-side, or served by a custom endpoint. */
     val offeredFeatures: StateFlow<Set<AiFeature>> = _offeredFeatures.asStateFlow()

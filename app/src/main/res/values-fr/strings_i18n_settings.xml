@@ -111,6 +111,7 @@
     <string name="set_model_label">Modèle</string>
     <string name="set_model_hint">Orthographe exacte du fournisseur.</string>
     <string name="set_api_key_hint">Chiffrée sur ce téléphone. Le serveur Scanly la transmet seulement pour l\'Agent de documents et Audio en texte, sans la garder.</string>
+    <string name="set_api_key_hint_audio_only">Chiffrée sur ce téléphone. Le serveur Scanly ne la transmet que pour Audio en texte, sans la garder.</string>
     <string name="set_header_name_label">Nom en-tête</string>
     <string name="set_header_name_hint">L\'en-tête attendu par votre passerelle.</string>
     <string name="set_auth_style_label">Envoi de la clé</string>
@@ -138,4 +139,9 @@
     <string name="set_history_clear_message">Voulez-vous vraiment supprimer tout l\'historique ? Cette action est irréversible.</string>
     <string name="set_history_delete_all">Supprimer</string>
     <string name="set_history_empty">Historique vide</string>
+    <string name="set_auth_terms_agree">En continuant, vous acceptez les <annotation link="terms">Conditions</annotation> et avez lu la <annotation link="privacy">Politique de confidentialité</annotation>.</string>
+    <string name="set_terms_update_body">Pour garder votre forfait payant, lisez et acceptez les conditions.</string>
+    <string name="set_terms_update_agree">En touchant Accepter, vous acceptez les <annotation link="terms">Conditions</annotation> et avez lu la <annotation link="privacy">Confidentialité</annotation>.</string>
+    <string name="set_terms_accept">Accepter</string>
+    <string name="set_terms_later">Plus tard</string>
 </resources>

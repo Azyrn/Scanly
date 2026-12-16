@@ -17,7 +17,7 @@ interface OpenFoodFactsApi {
         const val BASE_URL = "https://world.openfoodfacts.org/"
 
         // Open Food Facts asks for AppName/Version (contact) so clients aren't taken for bots.
-        val USER_AGENT = "Scanly/${BuildConfig.VERSION_NAME} (https://github.com/Azyrn/scanly-app)"
+        val USER_AGENT = "Scanly/${BuildConfig.VERSION_NAME} (https://github.com/Azyrn/Scanly)"
 
         // Only mapped fields — ~20x smaller payloads.
         const val FIELDS =

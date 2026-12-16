@@ -102,7 +102,7 @@ import com.skeler.scanely.ui.components.SettingsListSection
 import com.skeler.scanely.ui.viewmodel.PaywallViewModel
 import com.skeler.scanely.ui.viewmodel.planRow
 
-private const val DEVELOPER_URL = "https://github.com/Azyrn/scanly-app"
+private const val DEVELOPER_URL = "https://github.com/Azyrn/Scanly"
 private const val DEVELOPER_AVATAR_URL = "https://github.com/Azyrn.png"
 private const val TELEGRAM_URL = "https://telegram.me/ScanlyOCR"
 

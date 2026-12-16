@@ -14,7 +14,7 @@ import okhttp3.Request
 private const val TAG = "ReleaseNotes"
 
 /** Release notes come from this public repo's GitHub Releases, tagged `v<versionName>`. */
-const val RELEASES_REPO = "Azyrn/scanly-app"
+const val RELEASES_REPO = "Azyrn/Scanly"
 
 private const val MAX_RELEASES = 5
 private const val MAX_BODY_CHARS = 4_000

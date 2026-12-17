@@ -138,12 +138,8 @@ internal class PayloadFactory @Inject constructor(
         private const val TEXT_MIME_TYPE = "text/plain"
 
         val OFFICE_MIME_TYPES = setOf(
-            "application/msword",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/vnd.ms-powerpoint",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "application/vnd.oasis.opendocument.text",
-            "application/vnd.oasis.opendocument.presentation"
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
         )
 
         // Client memory ceiling, not an entitlement. Per-plan limits still come from /v1/me.

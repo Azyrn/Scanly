@@ -34,7 +34,7 @@ data class ScanAllowance(
 
         private fun creditsPerPage(me: MeResponse?, extraction: Boolean, trial: Boolean): Int = when {
             trial -> 0
-            extraction -> me?.extractionPageCost?.coerceAtLeast(1) ?: 1
+            extraction -> me?.extractionPageCost?.coerceAtLeast(1) ?: 2
             else -> 1
         }
 

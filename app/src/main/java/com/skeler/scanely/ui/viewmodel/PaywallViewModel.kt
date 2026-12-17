@@ -58,7 +58,7 @@ data class PaywallState(
     /** Structured extraction: whether this plan has it, and which document kinds it offers. */
     val allowsExtraction: Boolean = false,
     val extractionPresets: List<ExtractionPresetDto> = emptyList(),
-    val extractionPageCost: Int = 1,
+    val extractionPageCost: Int = 2,
     /** Free pages of extraction left this month on a plan without it; 0 when there are none. */
     val extractionTrialPages: Int = 0,
     /**
@@ -150,7 +150,7 @@ class PaywallViewModel @Inject internal constructor(
             error = status.error.takeIf { entitlement == null },
             allowsExtraction = entitlement?.allowsExtraction == true,
             extractionPresets = entitlement?.extractionPresets.orEmpty(),
-            extractionPageCost = entitlement?.extractionPageCost ?: 1,
+            extractionPageCost = entitlement?.extractionPageCost ?: 2,
             extractionTrialPages = entitlement?.trials?.extractionPages?.remaining ?: 0,
             assistantMessagesLeft = entitlement?.trials?.assistantMessages?.remaining,
             assistantFilesLeft = entitlement?.trials?.assistantFiles?.remaining,

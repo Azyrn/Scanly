@@ -276,4 +276,8 @@
     <string name="pay_upgrade_notice">Daha büyük plan için %1$s/upgrade adresine gidip buradaki hesapla oturum açın; mevcut planınız değişir. Fiyatlar sayfasından başka plan almak, bu abonelikle birlikte ikinci bir abonelik başlatır.</string>
     <string name="chat_own_model_local">Uç noktanız bu telefonun ağında ya da http kullanıyor. Belgeler Scanly sunucusunda hazırlanır, internette bir https adresi gerekir. Hiçbir şey gönderilmedi.</string>
     <string name="chat_own_model_needs_agent">Belge Ajanı şu an kapalı, bu yüzden modelinizi kullanamaz. Scanly AI için Ayarlar\'da uç noktanızı kapatın.</string>
+    <string name="scr_transcribe_own_cost">Kendi API anahtarınız · 0 Scanly kredisi. Sağlayıcınız ücret alabilir.</string>
+    <string name="scr_transcribe_rate">İşlenen her 3 dakika için 1 kredi, yukarı yuvarlanır.</string>
+    <string name="scr_transcribe_estimate">Tahmini maliyet %1$s. Kesin ücret işlenen ses süresine bağlıdır.</string>
+    <string name="scr_transcribe_passes">Otomatik algılama biçimlendirme için sesi iki kez işleyebilir. Tek geçiş için bir dil seçin.</string>
 </resources>

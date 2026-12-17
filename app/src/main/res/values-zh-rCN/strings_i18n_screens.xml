@@ -261,4 +261,8 @@
     <string name="pay_upgrade_notice">如需升级到更高套餐，请前往 %1$s/upgrade，并使用你在此处使用的同一账户登录：这将更改你现有的套餐。在定价页面购买其他套餐会开启第二个订阅，并与此订阅一同计费。</string>
     <string name="chat_own_model_local">你的接口在本机网络上或使用 http。文档智能体在 Scanly 服务器上运行，需要互联网上的 https 地址。未发送任何内容。</string>
     <string name="chat_own_model_needs_agent">文档智能体目前已关闭，无法使用你的模型。请在设置中关闭你的接口以使用 Scanly AI。</string>
+    <string name="scr_transcribe_own_cost">使用自己的 API 密钥 · 消耗 0 点 Scanly 点数。提供商可能收费。</string>
+    <string name="scr_transcribe_rate">每处理 3 分钟 1 点，不足按 3 分钟计。</string>
+    <string name="scr_transcribe_estimate">预计费用为 %1$s。实际费用取决于处理的音频时长。</string>
+    <string name="scr_transcribe_passes">自动检测可能为格式化而处理两次音频。选择语言后只处理一次。</string>
 </resources>

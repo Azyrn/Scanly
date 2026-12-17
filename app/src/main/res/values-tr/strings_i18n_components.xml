@@ -11,8 +11,8 @@
         <item quantity="other">Bu ay %2$d kredinizden %1$d kaldı. Daha fazlası için yükseltin.</item>
     </plurals>
     <string name="cmp_paywall_more_credits">Daha fazla kredi, uzun belge ve dosya biçimi.</string>
-    <string name="cmp_paywall_ai_scan_credit">Yalnızca AI Tarama, taranmış PDF\'ler (sayfa başı 1 kredi) ve Belge Ajanı kredi kullanır.</string>
-    <string name="cmp_paywall_ai_scan_credit_no_agent">Yalnızca AI Tarama ve taranmış PDF\'ler (sayfa başı 1) kredi kullanır.</string>
+    <string name="cmp_paywall_ai_scan_credit">AI Scan · Sayfa başına 1 kredi. Ses · İşlenen her 3 dakika için 1 kredi. Veri çıkarma · Sayfa başına 2 kredi, en fazla 8 sayfa</string>
+    <string name="cmp_paywall_ai_scan_credit_no_agent">AI Scan · Sayfa başına 1 kredi. Ses · İşlenen her 3 dakika için 1 kredi. Veri çıkarma · Sayfa başına 2 kredi, en fazla 8 sayfa</string>
     <string name="cmp_paywall_plan_active">Planınız bu hesapta etkin.</string>
     <string name="cmp_paywall_key_active_here">Anahtarınız bu cihazda etkin.</string>
     <plurals name="cmp_paywall_devices_used">
@@ -45,9 +45,9 @@
         <item quantity="one">Günde %1$d AI tarama sayfası</item>
         <item quantity="other">Günde %1$d AI tarama sayfası</item>
     </plurals>
-    <string name="cmp_paywall_feature_office">Word, PowerPoint ve OpenDocument dosyaları</string>
+    <string name="cmp_paywall_feature_office">Word ve PowerPoint</string>
     <string name="cmp_paywall_feature_translation">Çeviri</string>
-    <string name="cmp_paywall_feature_extraction">Fişlerden, faturalardan ve kartlardan veri çıkarma</string>
+    <string name="cmp_paywall_feature_extraction">Veri çıkarma · Sayfa başına 2 kredi, en fazla 8 sayfa</string>
     <string name="cmp_paywall_feature_sign">PDF\'leri imzalayın, imzaları doğrulayın</string>
     <string name="cmp_paywall_feature_edit">PDF\'te metin düzenle, sıkıştır, parola koy</string>
     <string name="cmp_paywall_feature_ai_provider">Kendi AI sağlayıcınızı bağlayın</string>

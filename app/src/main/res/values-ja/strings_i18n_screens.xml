@@ -261,4 +261,8 @@
     <string name="pay_upgrade_notice">上位プランには %1$s/upgrade で、同じアカウントでサインインしてください。現在のプランが変わります。料金ページで別のプランを購入すると、2つ目のサブスクリプションが開始され、こちらと並行して請求されます。</string>
     <string name="chat_own_model_local">エンドポイントがこの端末のネットワーク上か http です。書類エージェントは Scanly のサーバーで動くため、インターネット上の https アドレスが必要です。送信していません。</string>
     <string name="chat_own_model_needs_agent">書類エージェントは現在オフのため、ご自分のモデルは使えません。Scanly AI を使うには設定でエンドポイントをオフにしてください。</string>
+    <string name="scr_transcribe_own_cost">自分の API キー · 0 クレジット。プロバイダが課金する場合あり。</string>
+    <string name="scr_transcribe_rate">処理 3 分ごとに 1 クレジット（切り上げ）。</string>
+    <string name="scr_transcribe_estimate">見積もりは %1$s です。実際の料金は音声の処理時間で決まります。</string>
+    <string name="scr_transcribe_passes">自動では整形のため音声を 2 回処理することがあります。言語を選ぶと 1 回です。</string>
 </resources>

@@ -336,4 +336,8 @@
     <string name="pay_upgrade_notice">للانتقال إلى خطة أكبر، توجّه إلى %1$s/upgrade وسجّل الدخول بالحساب نفسه الذي تستخدمه هنا: سيؤدي ذلك إلى تغيير خطتك الحالية. شراء خطة أخرى من صفحة الأسعار يبدأ اشتراكًا ثانيًا يُحصَّل بالتوازي مع هذا الاشتراك.</string>
     <string name="chat_own_model_local">نقطة الاتصال على شبكة هذا الهاتف أو تستخدم http. يعمل وكيل المستندات على خادم Scanly، لذا يحتاج عنوان https على الإنترنت. لم يُرسل شيء.</string>
     <string name="chat_own_model_needs_agent">وكيل المستندات متوقف الآن، لذا لا يمكنه استخدام نموذجك. أوقف نقطة الاتصال في الإعدادات لاستخدام Scanly AI.</string>
+    <string name="scr_transcribe_own_cost">مفتاحك الخاص · 0 من أرصدة Scanly. قد يفرض مزودك رسوماً.</string>
+    <string name="scr_transcribe_rate">رصيد واحد لكل 3 دقائق معالجة، مع التقريب للأعلى.</string>
+    <string name="scr_transcribe_estimate">التكلفة التقديرية %1$s. تعتمد التكلفة النهائية على مدة الصوت المعالج.</string>
+    <string name="scr_transcribe_passes">قد يعالج الكشف التلقائي الصوت مرتين للتنسيق. اختر لغة لمعالجته مرة واحدة.</string>
 </resources>

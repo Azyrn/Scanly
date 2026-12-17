@@ -276,4 +276,8 @@
     <string name="pay_upgrade_notice">Für einen größeren Tarif öffne %1$s/upgrade und melde dich mit demselben Konto an – so ändert sich dein Tarif. Ein weiterer Kauf auf der Preisseite startet ein zweites Abo.</string>
     <string name="chat_own_model_local">Dein Endpunkt liegt im Netz dieses Geräts oder nutzt http. Dokumente laufen auf Scanlys Server und brauchen eine https-Adresse im Internet. Nichts gesendet.</string>
     <string name="chat_own_model_needs_agent">Der Dokument-Agent ist gerade aus und kann dein Modell nicht nutzen. Schalte den Endpunkt aus, um Scanly AI zu nutzen.</string>
+    <string name="scr_transcribe_own_cost">Dein API-Key · 0 Scanly-Credits. Anbieter kann abrechnen.</string>
+    <string name="scr_transcribe_rate">1 Credit je 3 Min. Audio, aufgerundet.</string>
+    <string name="scr_transcribe_estimate">Geschätzt: %1$s. Endkosten hängen von der Audiodauer ab.</string>
+    <string name="scr_transcribe_passes">Auto kann Audio zum Formatieren zweimal verarbeiten. Mit Sprache nur einmal.</string>
 </resources>

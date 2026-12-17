@@ -19,8 +19,8 @@
         <item quantity="other">بقي لديك %1$d من أصل %2$d رصيد هذا الشهر. رقِّ اشتراكك للمزيد.</item>
     </plurals>
     <string name="cmp_paywall_more_credits">أرصدة أكثر، ومستندات أطول، وصيغ ملفات أكثر.</string>
-    <string name="cmp_paywall_ai_scan_credit">الرصيد للمسح بالذكاء الاصطناعي وملفات PDF الممسوحة (رصيد لكل صفحة) ووكيل المستندات فقط.</string>
-    <string name="cmp_paywall_ai_scan_credit_no_agent">الرصيد للمسح بالذكاء الاصطناعي وPDF الممسوحة فقط (رصيد لكل صفحة).</string>
+    <string name="cmp_paywall_ai_scan_credit">المسح الذكي · رصيد واحد لكل صفحة. الصوت · رصيد واحد لكل 3 دقائق معالجة. استخراج البيانات · رصيدان لكل صفحة، حتى 8 صفحات</string>
+    <string name="cmp_paywall_ai_scan_credit_no_agent">المسح الذكي · رصيد واحد لكل صفحة. الصوت · رصيد واحد لكل 3 دقائق معالجة. استخراج البيانات · رصيدان لكل صفحة، حتى 8 صفحات</string>
     <string name="cmp_paywall_plan_active">خطتك مفعّلة على هذا الحساب.</string>
     <string name="cmp_paywall_key_active_here">مفتاحك مفعّل على هذا الجهاز.</string>
     <plurals name="cmp_paywall_devices_used">
@@ -69,9 +69,9 @@
         <item quantity="many">حتى %1$d صفحة مسح ذكي يوميًا</item>
         <item quantity="other">حتى %1$d صفحة مسح ذكي يوميًا</item>
     </plurals>
-    <string name="cmp_paywall_feature_office">ملفات Word وPowerPoint وOpenDocument</string>
+    <string name="cmp_paywall_feature_office">ملفات Word وPowerPoint</string>
     <string name="cmp_paywall_feature_translation">الترجمة</string>
-    <string name="cmp_paywall_feature_extraction">استخراج البيانات من الإيصالات والفواتير والبطاقات</string>
+    <string name="cmp_paywall_feature_extraction">استخراج البيانات · رصيدان لكل صفحة، حتى 8 صفحات</string>
     <string name="cmp_paywall_feature_sign">توقيع ملفات PDF والتحقق من التوقيعات الرقمية</string>
     <string name="cmp_paywall_feature_edit">تحرير النص وضغط ملفات PDF وحمايتها بكلمة مرور</string>
     <string name="cmp_paywall_feature_ai_provider">ربط مزوّد الذكاء الاصطناعي الخاص بك</string>

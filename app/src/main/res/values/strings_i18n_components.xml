@@ -11,8 +11,8 @@
         <item quantity="other">You have %1$d of %2$d credits left this month. Upgrade for more.</item>
     </plurals>
     <string name="cmp_paywall_more_credits">More credits, longer documents, and more file formats.</string>
-    <string name="cmp_paywall_ai_scan_credit">Only AI Scan, scanned PDFs (1 credit per page) and Document Agent use credits.</string>
-    <string name="cmp_paywall_ai_scan_credit_no_agent">Only AI Scan and scanned PDFs (1 credit per page) use credits.</string>
+    <string name="cmp_paywall_ai_scan_credit">AI Scan · 1 credit per page. Audio · 1 credit per 3 minutes processed. Data extraction · 2 credits per page, up to 8 pages</string>
+    <string name="cmp_paywall_ai_scan_credit_no_agent">AI Scan · 1 credit per page. Audio · 1 credit per 3 minutes processed. Data extraction · 2 credits per page, up to 8 pages</string>
     <string name="cmp_paywall_plan_active">Your plan is active on this account.</string>
     <string name="cmp_paywall_key_active_here">Your key is active on this device.</string>
     <plurals name="cmp_paywall_devices_used">
@@ -45,9 +45,9 @@
         <item quantity="one">Up to %1$d AI Scan page a day</item>
         <item quantity="other">Up to %1$d AI Scan pages a day</item>
     </plurals>
-    <string name="cmp_paywall_feature_office">Word, PowerPoint and OpenDocument files</string>
+    <string name="cmp_paywall_feature_office">Word and PowerPoint files</string>
     <string name="cmp_paywall_feature_translation">Translation</string>
-    <string name="cmp_paywall_feature_extraction">Data extraction from receipts, invoices and cards</string>
+    <string name="cmp_paywall_feature_extraction">Data extraction · 2 credits per page, up to 8 pages</string>
     <string name="cmp_paywall_feature_sign">Sign PDFs and verify digital signatures</string>
     <string name="cmp_paywall_feature_edit">Edit text, compress and password-protect PDFs</string>
     <string name="cmp_paywall_feature_ai_provider">Connect your own AI provider</string>

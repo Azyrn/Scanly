@@ -301,7 +301,7 @@ data class MeResponse(
     /** Served rather than compiled in, so a new preset ships without an app release. */
     val extractionPresets: List<ExtractionPresetDto> = emptyList(),
     /** Pages one extracted page costs, since annotation is billed above the plain rate. */
-    val extractionPageCost: Int = 1,
+    val extractionPageCost: Int = 2,
     /**
      * Monthly tastes of the tools this plan does not include, with what is left of each; null on a
      * paid plan. The server counts and refuses them; this is only what the app tells the user.

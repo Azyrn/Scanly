@@ -71,7 +71,8 @@ class TranscribePickRaceTest {
         val entitlements = mock(EntitlementRepository::class.java) { call ->
             if (call.method.name == "getEntitlement") MutableStateFlow(null) else null
         }
-        return TranscribeViewModel(context, runner, recorder, preparer, prefs, store, entitlements)
+        val ai = mock(com.skeler.scanely.core.ai.GenerativeAiService::class.java) { false }
+        return TranscribeViewModel(context, ai, runner, recorder, preparer, prefs, store, entitlements)
     }
 
     private fun pendingSource(vm: TranscribeViewModel): TranscriptionRunner.Source.Picked? {

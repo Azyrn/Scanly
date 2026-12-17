@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skeler.scanely.R
+import com.skeler.scanely.core.ai.AiFeature
+import com.skeler.scanely.core.ai.GenerativeAiService
 import com.skeler.scanely.core.billing.EntitlementRepository
 import com.skeler.scanely.core.common.UriNames
 import com.skeler.scanely.core.transcribe.AudioPreparer
@@ -36,6 +38,7 @@ data class PendingAudio(
     val source: TranscriptionRunner.Source,
     val durationMs: Long,
     /** False while the file is being probed; [durationMs] is 0 until then. */
+    val ownKey: Boolean = false,
     val probed: Boolean = true
 )
 
@@ -50,6 +53,7 @@ data class TranscribeUiState(
     val job: TranscriptionRunner.State = TranscriptionRunner.State.Idle,
     val recent: List<TranscriptSummary> = emptyList(),
     val maxAudioMinutes: Int = 10,
+    val secondsPerCredit: Int = 180,
 ) {
     val options: TranscribeOptions
         // Speakers, number formatting and filler removal are always on: they are what a transcript
@@ -68,6 +72,7 @@ internal val TRANSCRIBE_LANGUAGES_FALLBACK = listOf(
 @HiltViewModel
 class TranscribeViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
+    private val ai: GenerativeAiService,
     private val runner: TranscriptionRunner,
     private val recorder: AudioRecorder,
     private val preparer: AudioPreparer,
@@ -98,6 +103,7 @@ class TranscribeViewModel @Inject constructor(
             job = job,
             recent = recent,
             maxAudioMinutes = me?.maxAudioMinutes ?: 10,
+            secondsPerCredit = me?.transcribeSecondsPerCredit ?: 180,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranscribeUiState())
 
@@ -119,9 +125,10 @@ class TranscribeViewModel @Inject constructor(
             local.value = LocalState(pending = PendingAudio(source, 0, probed = false))
             try {
                 val probe = preparer.probe(uri)
+                val ownKey = ai.usesCustomProvider(AiFeature.TRANSCRIBE)
                 local.update {
                     if (it.pending?.source == source) {
-                        it.copy(pending = PendingAudio(source, probe.durationMs))
+                        it.copy(pending = PendingAudio(source, probe.durationMs, ownKey))
                     } else {
                         it
                     }
@@ -158,7 +165,10 @@ class TranscribeViewModel @Inject constructor(
             R.string.cmp_transcribe_recording_title,
             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date())
         )
-        local.value = LocalState(pending = PendingAudio(TranscriptionRunner.Source.Recorded(file, title), elapsed))
+        val ownKey = ai.usesCustomProvider(AiFeature.TRANSCRIBE)
+        local.value = LocalState(
+            pending = PendingAudio(TranscriptionRunner.Source.Recorded(file, title), elapsed, ownKey)
+        )
     }
 
     fun clearPending() {

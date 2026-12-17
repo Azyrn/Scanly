@@ -17,6 +17,12 @@ data class TranscribeOptions(
     /** Provider passes this request will be billed for. Mirrors `routes/transcribe.ts`. */
     val passes: Int get() = if (language == null && formatNumbers) 2 else 1
 
+    fun estimatedCredits(durationMs: Long, secondsPerCredit: Int, ownKey: Boolean): Int {
+        if (ownKey) return 0
+        val unitMs = (secondsPerCredit.takeIf { it > 0 } ?: 180) * 1000L
+        return ((durationMs * passes + unitMs - 1) / unitMs).toInt().coerceAtLeast(1)
+    }
+
     companion object {
         /** xAI's limits on key-term biasing, enforced server-side too. */
         const val MAX_KEY_TERMS = 100

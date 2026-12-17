@@ -18,15 +18,14 @@ import androidx.compose.runtime.setValue
  */
 const val MAX_AI_FILES = 3
 
-/** Everything the AI document flow accepts: PDF, Office formats OCR reads natively, plain text. */
+/**
+ * Everything the AI document flow accepts: PDF, .docx, .pptx and plain text. The server refuses
+ * .doc, .ppt and OpenDocument, which Mistral bills only after converting them (worker/src/pages.ts).
+ */
 val AI_DOCUMENT_MIME_TYPES = arrayOf(
     "application/pdf",
-    "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.ms-powerpoint",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    "application/vnd.oasis.opendocument.text",
-    "application/vnd.oasis.opendocument.presentation",
     "text/plain"
 )
 

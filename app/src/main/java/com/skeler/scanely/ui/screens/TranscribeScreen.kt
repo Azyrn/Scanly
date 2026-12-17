@@ -629,6 +629,27 @@ private fun PendingPanel(state: TranscribeUiState, onTranscribe: () -> Unit, onR
                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.pe_remove))
                 }
             }
+            if (pending.probed) {
+                val estimate = state.options.estimatedCredits(
+                    pending.durationMs,
+                    state.secondsPerCredit,
+                    pending.ownKey
+                )
+                Text(
+                    when {
+                        pending.ownKey -> stringResource(R.string.scr_transcribe_own_cost)
+                        pending.durationMs <= 0 -> stringResource(R.string.scr_transcribe_rate)
+                        else -> stringResource(
+                            R.string.scr_transcribe_estimate,
+                            pluralStringResource(R.plurals.scr_transcript_credits, estimate, estimate)
+                        )
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                if (!pending.ownKey && state.options.passes > 1) {
+                    Text(stringResource(R.string.scr_transcribe_passes), style = MaterialTheme.typography.bodySmall)
+                }
+            }
             Button(
                 onClick = onTranscribe,
                 enabled = pending.probed,

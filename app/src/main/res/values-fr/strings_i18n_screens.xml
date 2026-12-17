@@ -291,4 +291,8 @@
     <string name="pay_upgrade_notice">Pour passer à un forfait supérieur, allez sur %1$s/upgrade avec le même compte : votre forfait change. Un autre forfait sur la page tarifaire ouvre un second abonnement, facturé en parallèle.</string>
     <string name="chat_own_model_local">Votre endpoint est sur le réseau du téléphone ou en http. Les documents se font sur le serveur Scanly : il faut une adresse https sur internet. Rien envoyé.</string>
     <string name="chat_own_model_needs_agent">L\'Agent de documents est désactivé pour l\'instant et ne peut pas utiliser votre modèle. Coupez l\'endpoint dans Réglages pour Scanly AI.</string>
+    <string name="scr_transcribe_own_cost">Votre clé API · 0 crédit Scanly. Votre fournisseur peut facturer.</string>
+    <string name="scr_transcribe_rate">1 crédit / 3 min traitées, arrondi au-dessus.</string>
+    <string name="scr_transcribe_estimate">Coût estimé de %1$s. Le coût final dépend de la durée audio traitée.</string>
+    <string name="scr_transcribe_passes">Auto peut traiter l’audio deux fois. Choisissez une langue pour un passage.</string>
 </resources>

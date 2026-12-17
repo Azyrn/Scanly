@@ -291,4 +291,8 @@
     <string name="pay_upgrade_notice">Para cambiar a un plan superior, ve a %1$s/upgrade e inicia sesión con esta misma cuenta: se cambia el plan actual. Comprar otro en la página de precios crea una segunda suscripción, cobrada aparte.</string>
     <string name="chat_own_model_local">Tu endpoint está en la red de este teléfono o usa http. Los documentos se crean en el servidor de Scanly y necesitan una dirección https en internet. No se envió nada.</string>
     <string name="chat_own_model_needs_agent">El Agente de documentos está apagado, así que no puede usar tu modelo. Desactiva tu endpoint en Ajustes para usar Scanly AI.</string>
+    <string name="scr_transcribe_own_cost">Tu clave API · 0 créditos de Scanly. Tu proveedor puede cobrarte.</string>
+    <string name="scr_transcribe_rate">1 crédito por 3 min procesados, redondeado.</string>
+    <string name="scr_transcribe_estimate">Coste estimado: %1$s. El final depende del audio procesado.</string>
+    <string name="scr_transcribe_passes">Auto puede procesar el audio dos veces. Elige un idioma para una pasada.</string>
 </resources>

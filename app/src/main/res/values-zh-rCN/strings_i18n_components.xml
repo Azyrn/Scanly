@@ -9,8 +9,8 @@
         <item quantity="other">本月你还剩 %1$d / %2$d 积分。升级可获得更多积分。</item>
     </plurals>
     <string name="cmp_paywall_more_credits">更多积分、更长的文档，以及更多文件格式。</string>
-    <string name="cmp_paywall_ai_scan_credit">仅 AI 扫描、扫描版 PDF(每页 1 积分)和文档智能体消耗积分。</string>
-    <string name="cmp_paywall_ai_scan_credit_no_agent">仅 AI 扫描和扫描版 PDF(每页 1 积分)消耗积分。</string>
+    <string name="cmp_paywall_ai_scan_credit">AI Scan · 每页 1 点。音频 · 每处理 3 分钟 1 点。 数据提取 · 每页 2 点，最多 8 页</string>
+    <string name="cmp_paywall_ai_scan_credit_no_agent">AI Scan · 每页 1 点。音频 · 每处理 3 分钟 1 点。 数据提取 · 每页 2 点，最多 8 页</string>
     <string name="cmp_paywall_plan_active">你的套餐已在此账户上生效。</string>
     <string name="cmp_paywall_key_active_here">你的密钥已在此设备上激活。</string>
     <plurals name="cmp_paywall_devices_used">
@@ -39,9 +39,9 @@
     <plurals name="cmp_paywall_feature_ocr_day">
         <item quantity="other">AI 扫描每天最多 %1$d 页</item>
     </plurals>
-    <string name="cmp_paywall_feature_office">Word、PowerPoint 和 OpenDocument 文件</string>
+    <string name="cmp_paywall_feature_office">Word 和 PowerPoint 文件</string>
     <string name="cmp_paywall_feature_translation">翻译</string>
-    <string name="cmp_paywall_feature_extraction">从收据、发票和卡片中提取数据</string>
+    <string name="cmp_paywall_feature_extraction">数据提取 · 每页 2 点，最多 8 页</string>
     <string name="cmp_paywall_feature_sign">签署 PDF 并验证数字签名</string>
     <string name="cmp_paywall_feature_edit">编辑文字、压缩 PDF 并设置密码保护</string>
     <string name="cmp_paywall_feature_ai_provider">连接你自己的 AI 服务商</string>

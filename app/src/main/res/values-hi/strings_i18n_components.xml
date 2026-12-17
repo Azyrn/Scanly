@@ -9,8 +9,8 @@
         <item quantity="other">इस महीने आपके %2$d में से %1$d क्रेडिट बचे हैं। ज़्यादा के लिए अपग्रेड करें।</item>
     </plurals>
     <string name="cmp_paywall_more_credits">ज़्यादा क्रेडिट, लंबे दस्तावेज़ और ज़्यादा फ़ाइल फ़ॉर्मैट।</string>
-    <string name="cmp_paywall_ai_scan_credit">क्रेडिट सिर्फ़ AI स्कैन, स्कैन की गई PDF (हर पेज 1) और डॉक्यूमेंट एजेंट में लगते हैं।</string>
-    <string name="cmp_paywall_ai_scan_credit_no_agent">क्रेडिट सिर्फ़ AI स्कैन और स्कैन की गई PDF (हर पेज 1) में लगते हैं।</string>
+    <string name="cmp_paywall_ai_scan_credit">AI Scan · हर पेज का 1 क्रेडिट। ऑडियो · हर 3 मिनट की प्रोसेसिंग का 1 क्रेडिट। डेटा एक्सट्रैक्शन · हर पेज के 2 क्रेडिट, अधिकतम 8 पेज</string>
+    <string name="cmp_paywall_ai_scan_credit_no_agent">AI Scan · हर पेज का 1 क्रेडिट। ऑडियो · हर 3 मिनट की प्रोसेसिंग का 1 क्रेडिट। डेटा एक्सट्रैक्शन · हर पेज के 2 क्रेडिट, अधिकतम 8 पेज</string>
     <string name="cmp_paywall_plan_active">इस अकाउंट पर आपका प्लान सक्रिय है।</string>
     <string name="cmp_paywall_key_active_here">इस डिवाइस पर आपकी की सक्रिय है।</string>
     <plurals name="cmp_paywall_devices_used">
@@ -43,9 +43,9 @@
         <item quantity="one">हर दिन %1$d AI स्कैन पेज तक</item>
         <item quantity="other">हर दिन %1$d AI स्कैन पेज तक</item>
     </plurals>
-    <string name="cmp_paywall_feature_office">Word, PowerPoint और OpenDocument फ़ाइलें</string>
+    <string name="cmp_paywall_feature_office">Word और PowerPoint फ़ाइलें</string>
     <string name="cmp_paywall_feature_translation">अनुवाद</string>
-    <string name="cmp_paywall_feature_extraction">रसीदों, इनवॉइस और कार्ड से डेटा निकालना</string>
+    <string name="cmp_paywall_feature_extraction">डेटा एक्सट्रैक्शन · हर पेज के 2 क्रेडिट, अधिकतम 8 पेज</string>
     <string name="cmp_paywall_feature_sign">PDF साइन करें और डिजिटल सिग्नेचर जांचें</string>
     <string name="cmp_paywall_feature_edit">टेक्स्ट एडिट करें, PDF कंप्रेस करें और पासवर्ड लगाएं</string>
     <string name="cmp_paywall_feature_ai_provider">अपना AI प्रदाता जोड़ें</string>

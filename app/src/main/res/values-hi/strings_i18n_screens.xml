@@ -265,4 +265,8 @@
     <string name="pay_upgrade_notice">बड़े प्लान पर जाने के लिए %1$s/upgrade पर जाएं और उसी अकाउंट से साइन इन करें जो यहाँ इस्तेमाल करते हैं: इससे आपका मौजूदा प्लान बदल जाता है। प्राइसिंग पेज से कोई दूसरा प्लान खरीदने पर दूसरा सब्सक्रिप्शन शुरू होगा, जिसका बिल इसके साथ आएगा।</string>
     <string name="chat_own_model_local">आपका एंडपॉइंट इसी फ़ोन के नेटवर्क पर है या http है। दस्तावेज़ Scanly के सर्वर पर बनते हैं, इसलिए इंटरनेट पर https पता चाहिए। कुछ नहीं भेजा।</string>
     <string name="chat_own_model_needs_agent">डॉक्यूमेंट एजेंट अभी बंद है, इसलिए आपके मॉडल से नहीं चल सकता। Scanly AI के लिए सेटिंग्स में एंडपॉइंट बंद करें।</string>
+    <string name="scr_transcribe_own_cost">आपकी API कुंजी · 0 Scanly क्रेडिट। आपका प्रदाता शुल्क ले सकता है।</string>
+    <string name="scr_transcribe_rate">हर 3 मिनट या उससे कम की प्रोसेसिंग का 1 क्रेडिट।</string>
+    <string name="scr_transcribe_estimate">अनुमानित लागत %1$s है। अंतिम लागत प्रोसेस हुए ऑडियो की अवधि पर निर्भर है।</string>
+    <string name="scr_transcribe_passes">ऑटो मोड फ़ॉर्मैटिंग के लिए ऑडियो दो बार प्रोसेस कर सकता है। एक बार के लिए भाषा चुनें।</string>
 </resources>

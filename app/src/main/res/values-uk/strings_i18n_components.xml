@@ -15,8 +15,8 @@
         <item quantity="other">Лишилося %1$d з %2$d кредиту цього місяця. Оновіть план.</item>
     </plurals>
     <string name="cmp_paywall_more_credits">Більше кредитів, довші документи, більше форматів.</string>
-    <string name="cmp_paywall_ai_scan_credit">Кредити йдуть лише на AI-сканування, скановані PDF (1 за стор.) і Агент документів.</string>
-    <string name="cmp_paywall_ai_scan_credit_no_agent">Кредити йдуть лише на AI-сканування і скани PDF (1 за стор.).</string>
+    <string name="cmp_paywall_ai_scan_credit">AI Scan · 1 кредит за сторінку. Аудіо · 1 кредит за 3 хвилини обробки. Видобування даних · 2 кредити за сторінку, до 8 сторінок</string>
+    <string name="cmp_paywall_ai_scan_credit_no_agent">AI Scan · 1 кредит за сторінку. Аудіо · 1 кредит за 3 хвилини обробки. Видобування даних · 2 кредити за сторінку, до 8 сторінок</string>
     <string name="cmp_paywall_plan_active">План активний на цьому акаунті.</string>
     <string name="cmp_paywall_key_active_here">Ключ діє на цьому пристрої.</string>
     <plurals name="cmp_paywall_devices_used">
@@ -57,9 +57,9 @@
         <item quantity="many">До %1$d стор. AI-скану на день</item>
         <item quantity="other">До %1$d стор. AI-скану на день</item>
     </plurals>
-    <string name="cmp_paywall_feature_office">Файли Word, PowerPoint і OpenDocument</string>
+    <string name="cmp_paywall_feature_office">Файли Word і PowerPoint</string>
     <string name="cmp_paywall_feature_translation">Переклад</string>
-    <string name="cmp_paywall_feature_extraction">Витягування даних із чеків, рахунків і карток</string>
+    <string name="cmp_paywall_feature_extraction">Видобування даних · 2 кредити за сторінку, до 8 сторінок</string>
     <string name="cmp_paywall_feature_sign">Підпис PDF і перевірка підписів</string>
     <string name="cmp_paywall_feature_edit">Редагуйте текст, стискайте й захищайте PDF</string>
     <string name="cmp_paywall_feature_ai_provider">Власний провайдер ШІ</string>

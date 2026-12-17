@@ -306,4 +306,8 @@
     <string name="pay_upgrade_notice">Чтобы перейти на тариф выше, откройте %1$s/upgrade и войдите тем же аккаунтом: тариф изменится. Покупка тарифа на странице цен создаст вторую подписку.</string>
     <string name="chat_own_model_local">Эндпоинт в сети телефона или на http. Документы делает сервер Scanly, нужен https-адрес в интернете. Ничего не отправлено.</string>
     <string name="chat_own_model_needs_agent">Агент документов сейчас выключен и не может работать на вашей модели. Отключите эндпоинт в настройках, чтобы работал Scanly AI.</string>
+    <string name="scr_transcribe_own_cost">Ваш API-ключ · 0 кредитов. Поставщик может взять плату.</string>
+    <string name="scr_transcribe_rate">1 кредит за 3 мин обработки, с округлением.</string>
+    <string name="scr_transcribe_estimate">Оценка: %1$s. Итог зависит от обработанного аудио.</string>
+    <string name="scr_transcribe_passes">Авто может обработать аудио дважды. Выберите язык для одного прохода.</string>
 </resources>

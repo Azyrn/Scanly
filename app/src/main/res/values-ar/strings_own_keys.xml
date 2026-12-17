@@ -5,7 +5,7 @@
     <string name="ok_provider_other">آخر</string>
     <string name="ok_key_label">مفتاح API لـ %1$s</string>
     <string name="ok_get_key">احصل على مفتاح %1$s</string>
-    <string name="ok_other_hint">أي عنوان متوافق مع OpenAI أو Anthropic أو Gemini، بما فيها Ollama أو LM Studio على شبكتك.</string>
+    <string name="ok_other_hint">أي عنوان متوافق مع OpenAI أو Anthropic أو Gemini يبدأ بـ https://.</string>
     <string name="ok_model_hint">يُختبر كل نموذج من جديد عند اختياره.</string>
     <string name="ok_features_title">ما يستطيع هذا المفتاح تشغيله</string>
     <string name="ok_feature_scan">المسح بالذكاء والترجمة</string>
@@ -30,8 +30,6 @@
     <string name="ok_audio_no_speech">لا يملك هذا المفتاح تحويل كلام يستخدمه Scanly، فيُستخدم رصيد Scanly.</string>
     <string name="ok_locked">المفاتيح السابقة بلا بيانات حساب ومقفلة. أدخلها مجددًا لاستخدامها مع هذا الحساب.</string>
     <string name="ok_key_route">محفوظ مشفرًا على هذا الهاتف. الطلبات المباشرة ترسل مفتاحك إلى مزوّدك. ميزات الخادم تطلب إذنًا منفصلًا.</string>
-    <string name="ok_http_warning">يرسل HTTP المحلي مفتاحك ومستنداتك دون تشفير. للمزوّدين العامّين استخدم HTTPS.</string>
-    <string name="ok_local_only">لا تصل ميزات الخادم إلى مزوّد محلي. استخدم مزوّد HTTPS عامًا لهذه الميزات.</string>
     <string name="ok_consent_required">تحتاج هذه الميزة إلى إذنك. افتح الإعدادات ← مزوّد مخصص وراجع ما ترسله.</string>
     <string name="ok_consent_notice">في %1$s، يمر مفتاح API والمحتوى عبر خادم Scanly للوصول إلى %2$s. هل تسمح بذلك للطلبات القادمة بهذا المفتاح؟</string>
     <string name="ok_consent_allow">سماح</string>

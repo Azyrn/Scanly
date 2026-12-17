@@ -12,7 +12,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 internal object EndpointUrl {
 
     /**
-     * Null when [raw] cannot be made into an absolute http(s) URL.
+     * Null when [raw] cannot be made into an absolute https URL. Keys only ever travel over TLS.
      *
      * [model] is only consulted for [ProviderProtocol.GEMINI], whose native API addresses the
      * model in the path rather than the body.
@@ -25,8 +25,6 @@ internal object EndpointUrl {
         val trimmed = raw.trim().trimEnd('/')
         if (trimmed.isEmpty()) return null
 
-        // A bare host defaults to https; localhost is the one place plain http is the norm, and
-        // guessing https there would fail every self-hosted setup.
         val url = parseUrl(trimmed) ?: return null
         return when (protocol) {
             ProviderProtocol.OPENAI -> v1Url(url, "chat/completions")
@@ -36,9 +34,8 @@ internal object EndpointUrl {
     }
 
     private fun parseUrl(trimmed: String): HttpUrl? {
-        val scheme = if (looksLocal(trimmed)) "http" else "https"
-        val absolute = if (HAS_SCHEME.containsMatchIn(trimmed)) trimmed else "$scheme://$trimmed"
-        val url = absolute.toHttpUrlOrNull() ?: return null
+        val absolute = if (HAS_SCHEME.containsMatchIn(trimmed)) trimmed else "https://$trimmed"
+        val url = absolute.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return null
         if (url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null) return null
 
         return url
@@ -65,6 +62,8 @@ internal object EndpointUrl {
         val base = path.replace(geminiSuffix, "")
         return url.newBuilder().encodedPath("$base/v1beta/openai/chat/completions").build().toString()
     }
+
+    fun isPlainHttp(raw: String): Boolean = raw.trim().startsWith("http://", ignoreCase = true)
 
     fun hostOf(url: String): String = url.toHttpUrlOrNull()?.host.orEmpty()
 

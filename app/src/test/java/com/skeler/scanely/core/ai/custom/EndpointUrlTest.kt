@@ -65,20 +65,17 @@ class EndpointUrlTest {
     }
 
     @Test
-    fun `a self-hosted server on localhost defaults to http, not https`() {
-        // Guessing https here would fail every Ollama and LM Studio setup.
-        assertEquals(
-            "http://localhost:11434/v1/chat/completions",
-            EndpointUrl.normalize("localhost:11434/v1")
-        )
+    fun `a bare host always becomes https, a local one too`() {
+        assertEquals("https://localhost:11434/v1/chat/completions", EndpointUrl.normalize("localhost:11434/v1"))
+        assertEquals("https://192.168.1.50:8000/v1/chat/completions", EndpointUrl.normalize("192.168.1.50:8000/v1"))
     }
 
     @Test
-    fun `a private LAN address also defaults to http`() {
-        assertEquals(
-            "http://192.168.1.50:8000/v1/chat/completions",
-            EndpointUrl.normalize("192.168.1.50:8000/v1")
-        )
+    fun `a plain http address is refused, never sent`() {
+        assertNull(EndpointUrl.normalize("http://localhost:11434/v1"))
+        assertNull(EndpointUrl.normalize("http://192.168.1.50:8000/v1"))
+        assertNull(EndpointUrl.normalize("HTTP://api.groq.com/openai/v1"))
+        assertTrue(EndpointUrl.isPlainHttp(" http://api.groq.com/openai/v1"))
     }
 
     @Test
@@ -88,7 +85,7 @@ class EndpointUrlTest {
 
     @Test
     fun `only loopback and RFC1918 ranges count as local`() {
-        assertEquals("http://[::1]:11434/v1/chat/completions", EndpointUrl.normalize("[::1]:11434/v1"))
+        assertEquals("https://[::1]:11434/v1/chat/completions", EndpointUrl.normalize("[::1]:11434/v1"))
         assertTrue(EndpointUrl.looksLocal("localhost:11434"))
         assertTrue(EndpointUrl.looksLocal("127.0.0.1"))
         assertTrue(EndpointUrl.looksLocal("10.0.2.2"))

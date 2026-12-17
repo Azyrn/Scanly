@@ -14,7 +14,7 @@ enum class ProviderProtocol(
 ) {
     OPENAI(
         label = "OpenAI-compatible",
-        hint = "Groq, OpenAI, OpenRouter, NVIDIA NIM, Together, Fireworks, vLLM, Ollama, LM Studio",
+        hint = "Groq, OpenAI, OpenRouter, NVIDIA NIM, Together, Fireworks",
         defaultAuth = AuthStyle.BEARER
     ),
     ANTHROPIC(

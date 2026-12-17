@@ -30,9 +30,10 @@ class ConnectionDiagnosisTest {
     }
 
     @Test
-    fun `a self-hosted localhost endpoint passes validation`() {
-        assertNull(ConnectionDiagnosis.validate("http://localhost:11434/v1", KEY, MODEL))
-        assertNull(ConnectionDiagnosis.validate("192.168.1.50:8000/v1", KEY, MODEL))
+    fun `a plain http address asks for https before anything else`() {
+        assertEquals(ConnectionFailure.RequiresHttps, ConnectionDiagnosis.validate("http://localhost:11434/v1", KEY, MODEL))
+        assertEquals(ConnectionFailure.RequiresHttps, ConnectionDiagnosis.validate("http://api.groq.com/v1", "", ""))
+        assertTrue(ConnectionFailure.RequiresHttps.message.contains("https://"))
     }
 
     @Test

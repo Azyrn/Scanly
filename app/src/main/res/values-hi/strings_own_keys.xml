@@ -5,7 +5,7 @@
     <string name="ok_provider_other">अन्य</string>
     <string name="ok_key_label">%1$s API कुंजी</string>
     <string name="ok_get_key">%1$s कुंजी पाएँ</string>
-    <string name="ok_other_hint">कोई भी OpenAI-संगत, Anthropic या Gemini पता, आपके नेटवर्क का Ollama या LM Studio भी।</string>
+    <string name="ok_other_hint">https:// से शुरू होने वाला कोई भी OpenAI-संगत, Anthropic या Gemini पता।</string>
     <string name="ok_model_hint">हर मॉडल चुनने पर फिर से जाँचा जाता है।</string>
     <string name="ok_features_title">यह कुंजी क्या चला सकती है</string>
     <string name="ok_feature_scan">AI स्कैन और अनुवाद</string>
@@ -30,8 +30,6 @@
     <string name="ok_audio_no_speech">इस कुंजी में Scanly के लिए स्पीच-टू-टेक्स्ट नहीं, इसलिए Scanly क्रेडिट।</string>
     <string name="ok_locked">पिछली कुंजियों में खाता जानकारी नहीं है, वे लॉक हैं। इस खाते में उपयोग के लिए उन्हें फिर दर्ज करें।</string>
     <string name="ok_key_route">इस फ़ोन पर एन्क्रिप्टेड। सीधे अनुरोध आपकी कुंजी आपके प्रोवाइडर को भेजते हैं। सर्वर सुविधाएं अलग से पूछती हैं।</string>
-    <string name="ok_http_warning">लोकल HTTP आपकी कुंजी और दस्तावेज़ बिना एन्क्रिप्शन भेजता है। सार्वजनिक प्रोवाइडर के लिए HTTPS चुनें।</string>
-    <string name="ok_local_only">सर्वर सुविधाएं लोकल प्रोवाइडर तक नहीं पहुंचतीं। इनके लिए सार्वजनिक HTTPS प्रोवाइडर चुनें।</string>
     <string name="ok_consent_required">इस सुविधा को आपकी अनुमति चाहिए। सेटिंग्स → कस्टम प्रोवाइडर खोलें और देखें यह क्या भेजती है।</string>
     <string name="ok_consent_notice">%1$s के लिए आपकी API कुंजी और सामग्री Scanly सर्वर से होकर %2$s तक जाती है। इस कुंजी से आगे के अनुरोधों के लिए अनुमति दें?</string>
     <string name="ok_consent_allow">अनुमति दें</string>

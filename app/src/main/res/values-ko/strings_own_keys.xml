@@ -5,7 +5,7 @@
     <string name="ok_provider_other">기타</string>
     <string name="ok_key_label">%1$s API 키</string>
     <string name="ok_get_key">%1$s 키 받기</string>
-    <string name="ok_other_hint">OpenAI 호환, Anthropic, Gemini 주소 모두 가능. 네트워크의 Ollama, LM Studio 포함.</string>
+    <string name="ok_other_hint">https://로 시작하는 OpenAI 호환, Anthropic, Gemini 주소 모두 가능.</string>
     <string name="ok_model_hint">모델을 고를 때마다 다시 테스트합니다.</string>
     <string name="ok_features_title">이 키로 실행 가능한 기능</string>
     <string name="ok_feature_scan">AI 스캔 및 번역</string>
@@ -30,8 +30,6 @@
     <string name="ok_audio_no_speech">Scanly가 쓸 음성 인식이 없는 키라 Scanly 크레딧 사용.</string>
     <string name="ok_locked">이전 키에는 계정 정보가 없어 잠겨 있습니다. 이 계정에서 쓰려면 다시 입력하세요.</string>
     <string name="ok_key_route">이 휴대폰에 암호화해 저장됩니다. 직접 요청은 키를 제공자에게 보냅니다. 서버 기능은 따로 묻습니다.</string>
-    <string name="ok_http_warning">로컬 HTTP는 키와 문서를 암호화 없이 보냅니다. 공개 제공자는 HTTPS로 바꾸세요.</string>
-    <string name="ok_local_only">서버 기능은 로컬 제공자에 접근할 수 없습니다. 공개 HTTPS 제공자를 사용하세요.</string>
     <string name="ok_consent_required">이 기능은 권한이 필요합니다. 설정 → 사용자 지정 제공자에서 전송 내용을 확인하세요.</string>
     <string name="ok_consent_notice">%1$s에서는 API 키와 콘텐츠가 Scanly 서버를 거쳐 %2$s(으)로 전달됩니다. 이 키로 앞으로 허용할까요?</string>
     <string name="ok_consent_allow">허용</string>

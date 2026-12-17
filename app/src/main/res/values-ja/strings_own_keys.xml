@@ -5,7 +5,7 @@
     <string name="ok_provider_other">その他</string>
     <string name="ok_key_label">%1$s APIキー</string>
     <string name="ok_get_key">%1$sのキーを取得</string>
-    <string name="ok_other_hint">OpenAI互換・Anthropic・Geminiの任意のアドレス。ネットワーク上のOllamaやLM Studioも可。</string>
+    <string name="ok_other_hint">https://で始まるOpenAI互換・Anthropic・Geminiの任意のアドレス。</string>
     <string name="ok_model_hint">モデルを選ぶたびに再テストします。</string>
     <string name="ok_features_title">このキーで実行できること</string>
     <string name="ok_feature_scan">AIスキャンと翻訳</string>
@@ -30,8 +30,6 @@
     <string name="ok_audio_no_speech">Scanlyが使える音声認識がないキーのためScanlyクレジット。</string>
     <string name="ok_locked">以前のキーにはアカウント情報がなくロックされています。このアカウントで使うには再入力してください。</string>
     <string name="ok_key_route">この端末に暗号化して保存。直接リクエストはキーをプロバイダーに送信します。サーバー機能は別途確認します。</string>
-    <string name="ok_http_warning">ローカルHTTPはキーと文書を暗号化せず送信します。公開プロバイダーはHTTPSにしてください。</string>
-    <string name="ok_local_only">サーバー機能はローカルプロバイダーに届きません。公開HTTPSプロバイダーを使ってください。</string>
     <string name="ok_consent_required">この機能には許可が必要です。設定 → 独自プロバイダーで送信内容を確認してください。</string>
     <string name="ok_consent_notice">%1$sでは、APIキーと内容がScanlyのサーバーを経由して%2$sに送られます。このキーで今後も許可しますか？</string>
     <string name="ok_consent_allow">許可</string>

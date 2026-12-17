@@ -58,8 +58,7 @@ sealed interface ConnectionFailure {
     }
 
     data object RequiresHttps : ConnectionFailure {
-        override val message =
-            "Switch to HTTPS for a public provider. HTTP is only available on a direct local connection."
+        override val message = "Use an address that starts with https://. Scanly sends keys only over HTTPS."
     }
 
     data object Redirect : ConnectionFailure {

@@ -1,6 +1,6 @@
 package com.skeler.scanely.core.ai.custom
 
-import com.skeler.scanely.core.di.PublicHttpException
+import com.skeler.scanely.core.di.PlainHttpException
 import com.skeler.scanely.core.network.LenientJson
 import com.skeler.scanely.core.network.TolerantJson
 import kotlinx.serialization.SerializationException
@@ -31,6 +31,7 @@ internal object ConnectionDiagnosis {
     ): ConnectionFailure? {
         val trimmedUrl = rawUrl.trim()
         if (trimmedUrl.isEmpty()) return ConnectionFailure.EmptyUrl
+        if (EndpointUrl.isPlainHttp(trimmedUrl)) return ConnectionFailure.RequiresHttps
         if (EndpointUrl.normalize(trimmedUrl, protocol, model.trim()) == null) {
             return ConnectionFailure.MalformedUrl(trimmedUrl)
         }
@@ -47,7 +48,7 @@ internal object ConnectionDiagnosis {
         is SocketTimeoutException, is InterruptedIOException -> ConnectionFailure.Timeout(host)
         is ConnectException, is NoRouteToHostException -> ConnectionFailure.Unreachable(host)
         is SSLException -> ConnectionFailure.NetworkError(host, "The secure connection failed.")
-        is PublicHttpException -> ConnectionFailure.RequiresHttps
+        is PlainHttpException -> ConnectionFailure.RequiresHttps
         else -> ConnectionFailure.NetworkError(host, null)
     }
 

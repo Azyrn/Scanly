@@ -86,6 +86,7 @@ class CustomProviderViewModel @Inject constructor(
 
     private var testJob: Job? = null
     private var owner: String? = null
+    private var loaded = false
 
     init {
         viewModelScope.launch {
@@ -95,11 +96,14 @@ class CustomProviderViewModel @Inject constructor(
                     owner = account.uid
                     closeForm()
                 }
+                // With no key yet, the screen opens straight on the form, signed in or not.
+                val opening = !loaded || changed
+                loaded = true
                 _state.update {
                     it.copy(
                         own = account.own,
                         needsReentry = account.needsReentry,
-                        isEditing = it.isEditing || (changed && account.own.keys.isEmpty())
+                        isEditing = it.isEditing || (opening && account.own.keys.isEmpty())
                     )
                 }
             }
@@ -253,6 +257,11 @@ class CustomProviderViewModel @Inject constructor(
 
     private fun write(done: Int? = null, transform: (OwnKeys) -> OwnKeys) {
         val uid = owner
+        // Keys belong to an account; a licence-key Pro user can reach the form signed out.
+        if (uid == null) {
+            _state.update { it.copy(message = context.getString(R.string.auth_err_sign_in_first)) }
+            return
+        }
         viewModelScope.launch {
             val message = try {
                 settings.update(uid, transform)

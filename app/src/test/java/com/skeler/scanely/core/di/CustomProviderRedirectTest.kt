@@ -2,15 +2,16 @@ package com.skeler.scanely.core.di
 
 import com.skeler.scanely.core.ai.custom.AuthStyle
 import com.skeler.scanely.core.network.BackendAuthInterceptor
+import com.skeler.scanely.testing.TestTls
 import com.sun.net.httpserver.HttpServer
 import dagger.Lazy
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import okhttp3.Interceptor
 import okhttp3.MultipartBody
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito.mock
 import retrofit2.HttpException
@@ -21,7 +22,7 @@ class CustomProviderRedirectTest {
     private val seen = ConcurrentHashMap.newKeySet<String>()
 
     private fun server(name: String, answer: (com.sun.net.httpserver.HttpExchange) -> Unit) =
-        HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        TestTls.server().apply {
             createContext("/") { exchange ->
                 seen.add(name + exchange.requestURI.path)
                 answer(exchange)
@@ -38,7 +39,7 @@ class CustomProviderRedirectTest {
     private val endpoint = server("endpoint") { exchange ->
         if (exchange.requestURI.path == "/v1/final") return@server ok(exchange)
         val target = if (exchange.requestURI.path == "/v1/away") {
-            "http://127.0.0.1:${elsewhere.address.port}/v1/final"
+            "https://127.0.0.1:${elsewhere.address.port}/v1/final"
         } else {
             "/v1/final"
         }
@@ -52,8 +53,8 @@ class CustomProviderRedirectTest {
         elsewhere.stop(0)
     }
 
-    private val api = CustomProviderModule.provideCustomProviderApi(Lazy { OkHttpClient() })
-    private fun url(path: String) = "http://127.0.0.1:${endpoint.address.port}$path"
+    private val api = CustomProviderModule.provideCustomProviderApi(Lazy { TestTls.builder().build() })
+    private fun url(path: String) = "https://127.0.0.1:${endpoint.address.port}$path"
 
     @Test fun `a redirect never makes a second request even within the same origin`() = runBlocking {
         for (path in listOf("/v1/away", "/v1/here")) {
@@ -71,7 +72,7 @@ class CustomProviderRedirectTest {
             val chain = it.getArgument<Interceptor.Chain>(0)
             chain.proceed(chain.request().newBuilder().url(url("/v1/away")).build())
         }
-        val backend = GenerativeAiModule.provideScanlyApi(Lazy { OkHttpClient() }, auth)
+        val backend = GenerativeAiModule.provideScanlyApi(Lazy { TestTls.builder().build() }, auth)
         val result = runCatching {
             backend.transcribe(
                 MultipartBody.Part.createFormData("file", "audio"),
@@ -81,6 +82,22 @@ class CustomProviderRedirectTest {
         }
         assertEquals(307, (result.exceptionOrNull() as? HttpException)?.code())
         assertEquals(setOf("endpoint/v1/away"), seen)
+    }
+
+    @Test fun `a plain http address is refused before anything reaches the host`() = runBlocking {
+        val plain = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { exchange -> seen.add("plain"); ok(exchange) }
+            start()
+        }
+        try {
+            val result = runCatching {
+                api.post("http://127.0.0.1:${plain.address.port}/v1/chat/completions", mapOf("Authorization" to "Bearer $KEY"), JsonObject(emptyMap()))
+            }
+            assertTrue(result.exceptionOrNull() is PlainHttpException)
+            assertEquals(emptySet<String>(), seen)
+        } finally {
+            plain.stop(0)
+        }
     }
 
     private companion object {

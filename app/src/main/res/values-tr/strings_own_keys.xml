@@ -5,7 +5,7 @@
     <string name="ok_provider_other">Diğer</string>
     <string name="ok_key_label">%1$s API anahtarı</string>
     <string name="ok_get_key">%1$s anahtarı al</string>
-    <string name="ok_other_hint">OpenAI uyumlu, Anthropic veya Gemini adresi; ağındaki Ollama veya LM Studio dahil.</string>
+    <string name="ok_other_hint">https:// ile başlayan OpenAI uyumlu, Anthropic veya Gemini adresi.</string>
     <string name="ok_model_hint">Her model seçildiğinde yeniden test edilir.</string>
     <string name="ok_features_title">Bu anahtarın yapabildikleri</string>
     <string name="ok_feature_scan">Yapay zekâ tarama ve çeviri</string>
@@ -30,8 +30,6 @@
     <string name="ok_audio_no_speech">Bu anahtarda Scanly\'nin kullanabileceği sesten metne yok: Scanly kredisi kullanır.</string>
     <string name="ok_locked">Önceki anahtarlarda hesap bilgisi yok ve kilitli. Bu hesapta kullanmak için yeniden girin.</string>
     <string name="ok_key_route">Bu telefonda şifreli saklanır. Doğrudan istekler anahtarı sağlayıcınıza gönderir. Sunucu özellikleri ayrıca sorar.</string>
-    <string name="ok_http_warning">Yerel HTTP anahtarınızı ve belgelerinizi şifresiz gönderir. Genel sağlayıcılarda HTTPS kullanın.</string>
-    <string name="ok_local_only">Sunucu özellikleri yerel sağlayıcıya ulaşamaz. Bunlar için genel bir HTTPS sağlayıcı kullanın.</string>
     <string name="ok_consent_required">Bu özellik izninizi gerektirir. Ayarlar → Özel sağlayıcı bölümünü açıp ne gönderdiğini inceleyin.</string>
     <string name="ok_consent_notice">%1$s için API anahtarı ve içerik Scanly sunucusundan geçip %2$s hedefine gider. Bu anahtarla sonraki isteklere izin verilsin mi?</string>
     <string name="ok_consent_allow">İzin ver</string>

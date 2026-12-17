@@ -8,15 +8,12 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import okhttp3.Connection
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import retrofit2.Retrofit
-import java.net.Inet6Address
 import java.net.ProtocolException
-import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -68,7 +65,7 @@ object CustomProviderModule {
                     base.get().derive()
                         .followRedirects(false)
                         .followSslRedirects(false)
-                        .addNetworkInterceptor(LocalHttpOnly)
+                        .addInterceptor(HttpsOnly)
                         .connectTimeout(connectSeconds, TimeUnit.SECONDS)
                         .readTimeout(readSeconds, TimeUnit.SECONDS)
                         .writeTimeout(writeSeconds, TimeUnit.SECONDS)
@@ -82,20 +79,13 @@ object CustomProviderModule {
     private const val TEST_TIMEOUT_SECONDS = 20L
 }
 
-internal class PublicHttpException : ProtocolException()
+internal class PlainHttpException : ProtocolException()
 
-/** Check the connected socket before writing any HTTP headers or content. A proxy is not the peer. */
-private object LocalHttpOnly : Interceptor {
+/** Validation and [com.skeler.scanely.core.ai.custom.EndpointUrl] already refuse http; this is the last check before a key is written. */
+private object HttpsOnly : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (!request.url.isHttps && !isDirectLocal(chain.connection())) throw PublicHttpException()
+        if (!request.url.isHttps) throw PlainHttpException()
         return chain.proceed(request)
-    }
-
-    private fun isDirectLocal(connection: Connection?): Boolean {
-        if (connection == null || connection.route().proxy.type() != Proxy.Type.DIRECT) return false
-        val peer = connection.socket().inetAddress ?: return false
-        val uniqueLocal = peer is Inet6Address && (peer.address[0].toInt() and 0xfe) == 0xfc
-        return peer.isLoopbackAddress || peer.isSiteLocalAddress || peer.isLinkLocalAddress || uniqueLocal
     }
 }

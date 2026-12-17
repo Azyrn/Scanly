@@ -5,7 +5,7 @@
     <string name="ok_provider_other">Otro</string>
     <string name="ok_key_label">Clave API de %1$s</string>
     <string name="ok_get_key">Obtener clave de %1$s</string>
-    <string name="ok_other_hint">Cualquier dirección compatible con OpenAI, Anthropic o Gemini, incluido Ollama o LM Studio en tu red.</string>
+    <string name="ok_other_hint">Cualquier dirección https:// compatible con OpenAI, Anthropic o Gemini.</string>
     <string name="ok_model_hint">Cada modelo se prueba de nuevo al elegirlo.</string>
     <string name="ok_features_title">Lo que puede hacer esta clave</string>
     <string name="ok_feature_scan">Escaneo IA y traducción</string>
@@ -30,8 +30,6 @@
     <string name="ok_audio_no_speech">Esta clave no tiene voz a texto que Scanly pueda usar: usa créditos de Scanly.</string>
     <string name="ok_locked">Las claves anteriores no tienen datos de cuenta y están bloqueadas. Vuelve a introducirlas para esta cuenta.</string>
     <string name="ok_key_route">Cifrada en este teléfono. Las solicitudes directas envían tu clave a tu proveedor. El servidor pide permiso aparte.</string>
-    <string name="ok_http_warning">HTTP local envía tu clave y documentos sin cifrar. Para proveedores públicos, usa HTTPS.</string>
-    <string name="ok_local_only">Las funciones del servidor no llegan a un proveedor local. Usa uno público con HTTPS.</string>
     <string name="ok_consent_required">Esta función necesita tu permiso. Abre Ajustes → Proveedor propio y revisa qué envía.</string>
     <string name="ok_consent_notice">Para %1$s, tu clave API y el contenido pasan por el servidor de Scanly hasta %2$s. ¿Permitirlo en adelante con esta clave?</string>
     <string name="ok_consent_allow">Permitir</string>

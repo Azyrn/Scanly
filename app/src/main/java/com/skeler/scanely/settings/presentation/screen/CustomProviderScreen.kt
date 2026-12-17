@@ -344,7 +344,6 @@ private fun CustomEndpointFields(state: CustomProviderUiState, viewModel: Custom
 
 @Composable
 private fun urlHint(credentials: ProviderCredentials): String = when {
-    EndpointUrl.normalize(credentials.url)?.startsWith("http://") == true -> stringResource(R.string.ok_http_warning)
     EndpointUrl.looksLikeCloudflare(credentials.url) -> stringResource(R.string.set_endpoint_hint_cloudflare)
     credentials.protocol == ProviderProtocol.OPENAI -> stringResource(R.string.set_endpoint_hint_openai)
     credentials.protocol == ProviderProtocol.ANTHROPIC -> stringResource(R.string.set_endpoint_hint_anthropic)
@@ -438,12 +437,6 @@ private fun KeyCard(key: SavedKey, state: CustomProviderUiState, viewModel: Cust
                     onCheckedChange = { viewModel.setEnabled(key.id, it) },
                     enabled = state.canSwitch(key)
                 )
-            }
-            if (EndpointUrl.normalize(credentials.url)?.startsWith("http://") == true) {
-                Text(stringResource(R.string.ok_http_warning), style = MaterialTheme.typography.bodySmall)
-            }
-            if (key.capabilities.agent == AgentSupport.NOT_PUBLIC) {
-                Text(stringResource(R.string.ok_local_only), style = MaterialTheme.typography.bodySmall)
             }
             Row {
                 TextButton(onClick = { viewModel.openForm(key.id) }, enabled = state.isPro) {
@@ -722,7 +715,7 @@ private fun Actions(state: CustomProviderUiState, viewModel: CustomProviderViewM
 }
 
 private fun urlPlaceholder(protocol: ProviderProtocol): String = when (protocol) {
-    ProviderProtocol.OPENAI -> "http://192.168.1.20:11434/v1/chat/completions"
+    ProviderProtocol.OPENAI -> "https://api.example.com/v1/chat/completions"
     ProviderProtocol.ANTHROPIC -> "https://api.anthropic.com/v1/messages"
     ProviderProtocol.GEMINI -> "https://generativelanguage.googleapis.com"
 }

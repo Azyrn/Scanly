@@ -5,7 +5,7 @@
     <string name="ok_provider_other">其他</string>
     <string name="ok_key_label">%1$s API 密钥</string>
     <string name="ok_get_key">获取 %1$s 密钥</string>
-    <string name="ok_other_hint">任何兼容 OpenAI、Anthropic 或 Gemini 的地址，包括你网络中的 Ollama 或 LM Studio。</string>
+    <string name="ok_other_hint">任何以 https:// 开头、兼容 OpenAI、Anthropic 或 Gemini 的地址。</string>
     <string name="ok_model_hint">每次选择模型都会重新测试。</string>
     <string name="ok_features_title">此密钥可运行的功能</string>
     <string name="ok_feature_scan">AI 扫描和翻译</string>
@@ -30,8 +30,6 @@
     <string name="ok_audio_no_speech">此密钥没有 Scanly 可用的语音转文字，使用 Scanly 额度。</string>
     <string name="ok_locked">之前的密钥没有账户信息，已锁定。请重新输入以在此账户中使用。</string>
     <string name="ok_key_route">加密保存在此手机上。直接请求会将密钥发送给你的提供商。服务器功能会另行询问。</string>
-    <string name="ok_http_warning">本地 HTTP 会以未加密方式发送密钥和文档。公共提供商请改用 HTTPS。</string>
-    <string name="ok_local_only">服务器功能无法访问本地提供商。请为这些功能使用公共 HTTPS 提供商。</string>
     <string name="ok_consent_required">此功能需要你的许可。请打开 设置 → 自定义提供商 查看此功能发送的内容。</string>
     <string name="ok_consent_notice">使用 %1$s 时，你的 API 密钥和内容会经由 Scanly 服务器发送到 %2$s。以后使用此密钥时允许吗？</string>
     <string name="ok_consent_allow">允许</string>

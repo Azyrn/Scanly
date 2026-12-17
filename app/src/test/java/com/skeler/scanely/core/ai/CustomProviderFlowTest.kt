@@ -2,6 +2,7 @@ package com.skeler.scanely.core.ai
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.viewModelScope
+import com.skeler.scanely.R
 import com.skeler.scanely.auth.domain.model.AuthUser
 import com.skeler.scanely.auth.domain.repository.AuthRepository
 import com.skeler.scanely.core.ai.custom.AgentSupport
@@ -22,7 +23,7 @@ import com.skeler.scanely.core.network.NetworkObserver
 import com.skeler.scanely.core.ocr.PdfRendererHelper
 import com.skeler.scanely.settings.presentation.viewmodel.CustomProviderViewModel
 import com.skeler.scanely.testing.EnglishStrings
-import com.sun.net.httpserver.HttpServer
+import com.skeler.scanely.testing.TestTls
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,34 +48,23 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verifyNoInteractions
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
-import javax.net.SocketFactory
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CustomProviderFlowTest {
     @get:Rule val directory = TemporaryFolder()
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    private val credentials = ProviderCredentials("http://127.0.0.1:${server.address.port}/v1", "fixture", "one")
+    private val server = TestTls.server()
+    private val credentials = ProviderCredentials("https://127.0.0.1:${server.address.port}/v1", "fixture", "one")
     private val success = """{"choices":[{"message":{"content":"Hello"}}]}"""
     @Volatile private var reply = success
     @Volatile private var status = 200
     @Volatile private var slow = false
     @Volatile private var badImage = false
-    @Volatile private var publicPeer = false
+    private var signedOut = false
     @Volatile private var calls = 0
-    // Keep all traffic on loopback. Simulate a change in the connected peer after a restart.
-    private val sockets = mock(SocketFactory::class.java) {
-        object : Socket() {
-            override fun getInetAddress(): InetAddress? =
-                if (publicPeer) InetAddress.getByName("203.0.113.10") else super.getInetAddress()
-        }
-    }
     private val base = Lazy {
-        OkHttpClient.Builder().socketFactory(sockets).addInterceptor { chain ->
+        TestTls.builder().addInterceptor { chain ->
             (if (slow) chain.withReadTimeout(100, TimeUnit.MILLISECONDS) else chain).proceed(chain.request())
         }.build()
     }
@@ -122,7 +111,7 @@ class CustomProviderFlowTest {
         val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(disk + Dispatchers.IO)) {
             directory.root.resolve("test.preferences_pb")
         }
-        val user = MutableStateFlow(AuthUser("account", null, null, null))
+        val user = MutableStateFlow(if (signedOut) null else AuthUser("account", null, null, null))
         settings = EndpointSettings(store, mock(AuthRepository::class.java) { user }) { encryption }
         val features = mock(FeatureSwitches::class.java) {
             if (it.method.name == "getDocumentAgentOffered") MutableStateFlow(false) else Unit
@@ -193,15 +182,30 @@ class CustomProviderFlowTest {
         }
     }
 
-    @Test fun `a saved HTTP endpoint on a public connection is refused without losing it`() = runBlocking {
+    @Test fun `signed out the screen still opens on the form and saving asks to sign in`() = runBlocking {
         withTimeout(15000) {
-            save(credentials)
             close()
-            val before = calls
-            publicPeer = true
+            signedOut = true
             open()
-            assertTrue((translate() as AiResult.Error).message.contains("switch to HTTPS", ignoreCase = true))
-            vm.state.first { it.own.keys.size == 1 }
+            testForm(credentials)
+            vm.save()
+            assertEquals("Sign in first.", vm.state.first { it.message != null }.message)
+            assertTrue(vm.state.value.own.keys.isEmpty())
+        }
+    }
+
+    @Test fun `a plain http address is refused and nothing is sent`() = runBlocking {
+        withTimeout(15000) {
+            testForm(credentials.copy(url = credentials.url.replace("https://", "http://")))
+            assertEquals(ConnectionFailure.RequiresHttps, vm.state.value.failure)
+            assertFalse(vm.state.value.canSave)
+            // One saved before this rule is not used either: it waits to be fixed rather than spending credits.
+            save(credentials)
+            val saved = vm.state.value.own.keys.single()
+            settings.update { it.put(saved.copy(credentials = saved.credentials.copy(url = "http://127.0.0.1:${server.address.port}/v1"))) }
+            vm.state.first { state -> state.own.keys.single().credentials.url.startsWith("http://") }
+            val before = calls
+            assertEquals(context.getString(R.string.ai_err_custom_configuration), (translate() as AiResult.Error).message)
             assertEquals(before, calls)
         }
     }

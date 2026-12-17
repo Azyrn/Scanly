@@ -5,7 +5,7 @@
     <string name="ok_provider_other">Autre</string>
     <string name="ok_key_label">Clé API %1$s</string>
     <string name="ok_get_key">Obtenir une clé %1$s</string>
-    <string name="ok_other_hint">Toute adresse compatible OpenAI, Anthropic ou Gemini, y compris Ollama ou LM Studio sur votre réseau.</string>
+    <string name="ok_other_hint">Toute adresse compatible OpenAI, Anthropic ou Gemini commençant par https://.</string>
     <string name="ok_model_hint">Chaque modèle est retesté quand vous le choisissez.</string>
     <string name="ok_features_title">Ce que cette clé peut gérer</string>
     <string name="ok_feature_scan">Scan IA et traduction</string>
@@ -30,8 +30,6 @@
     <string name="ok_audio_no_speech">Cette clé n\'a pas de reconnaissance vocale utilisable : crédits Scanly utilisés.</string>
     <string name="ok_locked">Les anciennes clés n\'ont pas d\'infos de compte et sont verrouillées. Saisissez-les à nouveau pour ce compte.</string>
     <string name="ok_key_route">Chiffrée sur ce téléphone. Les requêtes directes envoient la clé à votre fournisseur. Le serveur demande à part.</string>
-    <string name="ok_http_warning">Le HTTP local envoie clé et documents sans chiffrement. Fournisseur public : passez en HTTPS.</string>
-    <string name="ok_local_only">Les fonctions serveur n\'atteignent pas un fournisseur local. Utilisez un fournisseur HTTPS public.</string>
     <string name="ok_consent_required">Cette fonction requiert votre accord. Ouvrez Réglages → Fournisseur perso et vérifiez ce qu\'elle envoie.</string>
     <string name="ok_consent_notice">Pour %1$s, votre clé API et le contenu passent par le serveur Scanly vers %2$s. Autoriser pour les prochaines requêtes ?</string>
     <string name="ok_consent_allow">Autoriser</string>

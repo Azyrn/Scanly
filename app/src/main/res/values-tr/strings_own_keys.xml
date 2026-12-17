@@ -28,4 +28,15 @@
     <string name="ok_scanly_credits">Scanly kredisi</string>
     <string name="ok_no_key_for_slot">Henüz hiçbir anahtarın bunu yapamaz.</string>
     <string name="ok_audio_no_speech">Bu anahtarda Scanly\'nin kullanabileceği sesten metne yok: Scanly kredisi kullanır.</string>
+    <string name="ok_locked">Önceki anahtarlarda hesap bilgisi yok ve kilitli. Bu hesapta kullanmak için yeniden girin.</string>
+    <string name="ok_key_route">Bu telefonda şifreli saklanır. Doğrudan istekler anahtarı sağlayıcınıza gönderir. Sunucu özellikleri ayrıca sorar.</string>
+    <string name="ok_http_warning">Yerel HTTP anahtarınızı ve belgelerinizi şifresiz gönderir. Genel sağlayıcılarda HTTPS kullanın.</string>
+    <string name="ok_local_only">Sunucu özellikleri yerel sağlayıcıya ulaşamaz. Bunlar için genel bir HTTPS sağlayıcı kullanın.</string>
+    <string name="ok_consent_required">Bu özellik izninizi gerektirir. Ayarlar → Özel sağlayıcı bölümünü açıp ne gönderdiğini inceleyin.</string>
+    <string name="ok_consent_notice">%1$s için API anahtarı ve içerik Scanly sunucusundan geçip %2$s hedefine gider. Bu anahtarla sonraki isteklere izin verilsin mi?</string>
+    <string name="ok_consent_allow">İzin ver</string>
+    <string name="ok_consent_decline">Reddet</string>
+    <string name="ok_consent_stop">İzni kaldır</string>
+    <string name="ok_consent_off">Bu anahtarla kullanılamaz. Kredi kullanılmaz.</string>
+    <string name="ok_consent_pending">Önce aşağıdaki sunucu kullanımına bakın.</string>
 </resources>

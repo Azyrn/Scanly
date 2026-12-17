@@ -3,6 +3,7 @@ package com.skeler.scanely.core.ai
 import android.content.Context
 import android.os.SystemClock
 import com.skeler.scanely.R
+import com.skeler.scanely.core.ai.custom.ConnectionFailure
 import com.skeler.scanely.core.ai.custom.OwnSttDto
 import com.skeler.scanely.core.network.BackendError
 import com.skeler.scanely.core.network.BackendErrorEnvelope
@@ -257,6 +258,9 @@ internal class BackendClient @Inject constructor(
         val body: ResponseBody = try {
             api.transcribe(filePart, parts, idempotencyKey)
         } catch (e: HttpException) {
+            if (ownKey != null && e.code() in 300..399) {
+                throw FatalAiException(AiResult.Error(ConnectionFailure.Redirect.message))
+            }
             throw e.toAiException(context)
         }
         return decodeTranscript(body.use { it.string() })

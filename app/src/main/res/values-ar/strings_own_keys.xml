@@ -28,4 +28,15 @@
     <string name="ok_scanly_credits">رصيد Scanly</string>
     <string name="ok_no_key_for_slot">لا يستطيع أي من مفاتيحك تشغيل هذا بعد.</string>
     <string name="ok_audio_no_speech">لا يملك هذا المفتاح تحويل كلام يستخدمه Scanly، فيُستخدم رصيد Scanly.</string>
+    <string name="ok_locked">المفاتيح السابقة بلا بيانات حساب ومقفلة. أدخلها مجددًا لاستخدامها مع هذا الحساب.</string>
+    <string name="ok_key_route">محفوظ مشفرًا على هذا الهاتف. الطلبات المباشرة ترسل مفتاحك إلى مزوّدك. ميزات الخادم تطلب إذنًا منفصلًا.</string>
+    <string name="ok_http_warning">يرسل HTTP المحلي مفتاحك ومستنداتك دون تشفير. للمزوّدين العامّين استخدم HTTPS.</string>
+    <string name="ok_local_only">لا تصل ميزات الخادم إلى مزوّد محلي. استخدم مزوّد HTTPS عامًا لهذه الميزات.</string>
+    <string name="ok_consent_required">تحتاج هذه الميزة إلى إذنك. افتح الإعدادات ← مزوّد مخصص وراجع ما ترسله.</string>
+    <string name="ok_consent_notice">في %1$s، يمر مفتاح API والمحتوى عبر خادم Scanly للوصول إلى %2$s. هل تسمح بذلك للطلبات القادمة بهذا المفتاح؟</string>
+    <string name="ok_consent_allow">سماح</string>
+    <string name="ok_consent_decline">رفض</string>
+    <string name="ok_consent_stop">إيقاف السماح</string>
+    <string name="ok_consent_off">غير متاح بهذا المفتاح. لن يُستخدم أي رصيد.</string>
+    <string name="ok_consent_pending">راجع استخدام الخادم أدناه قبل استخدام هذا المفتاح.</string>
 </resources>

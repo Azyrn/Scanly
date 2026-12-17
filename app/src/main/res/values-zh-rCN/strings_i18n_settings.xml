@@ -20,7 +20,7 @@
     <string name="set_text_recognition_title">文字识别</string>
     <string name="set_text_recognition_subtitle">%1$s · 文字系统与预处理</string>
     <string name="set_barcode_engine_title">条码扫描引擎</string>
-    <string name="set_custom_endpoint_title">自有 AI</string>
+    <string name="set_custom_endpoint_title">自定义提供商</string>
     <string name="set_custom_endpoint_subtitle">使用自己的 API 密钥 · Pro</string>
     <string name="set_section_about">关于</string>
     <string name="set_privacy_options_title">隐私选项</string>

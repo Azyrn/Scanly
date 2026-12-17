@@ -28,4 +28,15 @@
     <string name="ok_scanly_credits">Scanly 크레딧</string>
     <string name="ok_no_key_for_slot">아직 이걸 실행할 수 있는 키가 없습니다.</string>
     <string name="ok_audio_no_speech">Scanly가 쓸 음성 인식이 없는 키라 Scanly 크레딧 사용.</string>
+    <string name="ok_locked">이전 키에는 계정 정보가 없어 잠겨 있습니다. 이 계정에서 쓰려면 다시 입력하세요.</string>
+    <string name="ok_key_route">이 휴대폰에 암호화해 저장됩니다. 직접 요청은 키를 제공자에게 보냅니다. 서버 기능은 따로 묻습니다.</string>
+    <string name="ok_http_warning">로컬 HTTP는 키와 문서를 암호화 없이 보냅니다. 공개 제공자는 HTTPS로 바꾸세요.</string>
+    <string name="ok_local_only">서버 기능은 로컬 제공자에 접근할 수 없습니다. 공개 HTTPS 제공자를 사용하세요.</string>
+    <string name="ok_consent_required">이 기능은 권한이 필요합니다. 설정 → 사용자 지정 제공자에서 전송 내용을 확인하세요.</string>
+    <string name="ok_consent_notice">%1$s에서는 API 키와 콘텐츠가 Scanly 서버를 거쳐 %2$s(으)로 전달됩니다. 이 키로 앞으로 허용할까요?</string>
+    <string name="ok_consent_allow">허용</string>
+    <string name="ok_consent_decline">거부</string>
+    <string name="ok_consent_stop">허용 중지</string>
+    <string name="ok_consent_off">이 키로는 사용할 수 없습니다. 크레딧은 쓰이지 않습니다.</string>
+    <string name="ok_consent_pending">이 키를 쓰기 전에 아래 서버 사용을 확인하세요.</string>
 </resources>

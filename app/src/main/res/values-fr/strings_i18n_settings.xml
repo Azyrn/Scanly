@@ -22,7 +22,7 @@
     <string name="set_text_recognition_title">Lecture de texte</string>
     <string name="set_text_recognition_subtitle">%1$s · écritures et prétraitement</string>
     <string name="set_barcode_engine_title">Moteur de codes-barres</string>
-    <string name="set_custom_endpoint_title">Votre propre IA</string>
+    <string name="set_custom_endpoint_title">Fournisseur perso</string>
     <string name="set_custom_endpoint_subtitle">Votre propre clé API · Pro</string>
     <string name="set_section_about">Infos</string>
     <string name="set_privacy_options_title">Vie privée</string>

@@ -28,4 +28,15 @@
     <string name="ok_scanly_credits">Scanly credits</string>
     <string name="ok_no_key_for_slot">None of your keys can run this yet.</string>
     <string name="ok_audio_no_speech">This key has no speech-to-text Scanly can use, so this uses Scanly credits.</string>
+    <string name="ok_locked">Previous keys have no account information and are locked. Enter them again to use them with this account.</string>
+    <string name="ok_key_route">Stored encrypted on this phone. Direct requests send your key to your provider. Server features ask separately.</string>
+    <string name="ok_http_warning">Local HTTP sends your key and documents unencrypted. For public providers, switch to HTTPS.</string>
+    <string name="ok_local_only">Server features cannot reach a local provider. Use a public HTTPS provider for those features.</string>
+    <string name="ok_consent_required">This feature needs your permission. Open Settings → Custom provider and review what this feature sends.</string>
+    <string name="ok_consent_notice">For %1$s, your API key and content pass through Scanly’s server to reach %2$s. Allow this for future requests with this key?</string>
+    <string name="ok_consent_allow">Allow</string>
+    <string name="ok_consent_decline">Decline</string>
+    <string name="ok_consent_stop">Stop allowing</string>
+    <string name="ok_consent_off">Unavailable with this key. No credits will be used.</string>
+    <string name="ok_consent_pending">Review server use below before using this key.</string>
 </resources>

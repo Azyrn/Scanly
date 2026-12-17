@@ -25,7 +25,7 @@
     <string name="set_text_recognition_title">التعرف على النص</string>
     <string name="set_text_recognition_subtitle">%1$s · الكتابات والمعالجة المسبقة</string>
     <string name="set_barcode_engine_title">محرك مسح الباركود</string>
-    <string name="set_custom_endpoint_title">ذكاؤك الخاص</string>
+    <string name="set_custom_endpoint_title">مزوّد مخصص</string>
     <string name="set_custom_endpoint_subtitle">استخدم مفتاح API الخاص بك · Pro</string>
     <string name="set_section_about">حول</string>
     <string name="set_privacy_options_title">خيارات الخصوصية</string>

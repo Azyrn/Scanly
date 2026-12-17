@@ -13,6 +13,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import java.util.concurrent.TimeUnit
@@ -40,6 +41,20 @@ object GenerativeAiModule {
     ): ScanlyApi = retrofit(BuildConfig.SCANLY_API_BASE_URL) {
         base.get().derive()
             .addInterceptor(authInterceptor)
+            // As for agent turns, never replay a provider credential on a redirect.
+            .addNetworkInterceptor { chain ->
+                val request = chain.request()
+                val response = chain.proceed(request)
+                val form = request.body as? MultipartBody
+                if (response.isRedirect && form?.parts?.any {
+                        it.headers?.get("Content-Disposition") == "form-data; name=\"ownKey\""
+                    } == true
+                ) {
+                    response.newBuilder().removeHeader("Location").build()
+                } else {
+                    response
+                }
+            }
             // Only the application knows which billed operations have replay keys.
             .retryOnConnectionFailure(false)
             .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)

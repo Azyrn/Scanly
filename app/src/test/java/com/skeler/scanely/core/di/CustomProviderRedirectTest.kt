@@ -1,31 +1,29 @@
 package com.skeler.scanely.core.di
 
 import com.skeler.scanely.core.ai.custom.AuthStyle
+import com.skeler.scanely.core.network.BackendAuthInterceptor
 import com.sun.net.httpserver.HttpServer
 import dagger.Lazy
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
+import okhttp3.Interceptor
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
+import org.mockito.Mockito.mock
+import retrofit2.HttpException
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * N14: OkHttp follows a redirect to another host and drops only `Authorization` on the way
- * (RetryAndFollowUpInterceptor.buildRedirectRequest). A custom endpoint whose key travels in any
- * other header — x-api-key, x-goog-api-key, Azure's api-key, or the user's own header name — sent
- * that key to whatever host the endpoint redirected to. A redirect to the same origin keeps it.
- */
 class CustomProviderRedirectTest {
-    private val seen = ConcurrentHashMap<String, Map<String, String?>>()
+    private val seen = ConcurrentHashMap.newKeySet<String>()
 
     private fun server(name: String, answer: (com.sun.net.httpserver.HttpExchange) -> Unit) =
         HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { exchange ->
-                seen[name + exchange.requestURI.path] = AUTH_HEADERS.associateWith { exchange.requestHeaders.getFirst(it) }
+                seen.add(name + exchange.requestURI.path)
                 answer(exchange)
             }
             start()
@@ -57,26 +55,35 @@ class CustomProviderRedirectTest {
     private val api = CustomProviderModule.provideCustomProviderApi(Lazy { OkHttpClient() })
     private fun url(path: String) = "http://127.0.0.1:${endpoint.address.port}$path"
 
-    @Test fun `a key in a non-Authorization header is not sent to the host a redirect points at`() = runBlocking {
-        for (style in AuthStyle.entries) {
-            seen.clear()
-            val headers = style.headersFor(KEY, "X-Gateway-Token")
-            val response = api.post(url("/v1/away"), headers, JsonObject(emptyMap()))
-            assertEquals(style.name, 200, response.code())
-            val leaked = seen["other/v1/final"]!!.filterValues { it != null && KEY in it }
-            assertEquals("${style.name} sent its key to the other host", emptyMap<String, String?>(), leaked)
+    @Test fun `a redirect never makes a second request even within the same origin`() = runBlocking {
+        for (path in listOf("/v1/away", "/v1/here")) {
+            for (style in AuthStyle.entries) {
+                seen.clear()
+                val response = api.post(url(path), style.headersFor(KEY, "X-Gateway-Token"), JsonObject(emptyMap()))
+                assertEquals(style.name, 307, response.code())
+                assertEquals(setOf("endpoint$path"), seen)
+            }
         }
     }
 
-    @Test fun `a redirect within the same endpoint keeps the key`() = runBlocking {
-        val headers = AuthStyle.X_API_KEY.headersFor(KEY, "")
-        api.post(url("/v1/here"), headers, JsonObject(emptyMap()))
-        assertEquals(KEY, seen["endpoint/v1/final"]!!["x-api-key"])
-        assertNull(seen["other/v1/final"])
+    @Test fun `a transcription with a provider key stops at the first Scanly response`() = runBlocking {
+        val auth = mock(BackendAuthInterceptor::class.java) {
+            val chain = it.getArgument<Interceptor.Chain>(0)
+            chain.proceed(chain.request().newBuilder().url(url("/v1/away")).build())
+        }
+        val backend = GenerativeAiModule.provideScanlyApi(Lazy { OkHttpClient() }, auth)
+        val result = runCatching {
+            backend.transcribe(
+                MultipartBody.Part.createFormData("file", "audio"),
+                listOf(MultipartBody.Part.createFormData("ownKey", "fixture")),
+                "test"
+            ).close()
+        }
+        assertEquals(307, (result.exceptionOrNull() as? HttpException)?.code())
+        assertEquals(setOf("endpoint/v1/away"), seen)
     }
 
     private companion object {
         const val KEY = "sk-secret-123"
-        val AUTH_HEADERS = listOf("Authorization", "x-api-key", "x-goog-api-key", "api-key", "X-Gateway-Token")
     }
 }

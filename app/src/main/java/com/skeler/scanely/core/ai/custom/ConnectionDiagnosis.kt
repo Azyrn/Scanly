@@ -1,12 +1,12 @@
 package com.skeler.scanely.core.ai.custom
 
+import com.skeler.scanely.core.di.PublicHttpException
 import com.skeler.scanely.core.network.LenientJson
 import com.skeler.scanely.core.network.TolerantJson
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -47,21 +47,22 @@ internal object ConnectionDiagnosis {
         is SocketTimeoutException, is InterruptedIOException -> ConnectionFailure.Timeout(host)
         is ConnectException, is NoRouteToHostException -> ConnectionFailure.Unreachable(host)
         is SSLException -> ConnectionFailure.NetworkError(host, "The secure connection failed.")
-        is IOException -> ConnectionFailure.NetworkError(host, error.message)
-        else -> ConnectionFailure.NetworkError(host, error.message)
+        is PublicHttpException -> ConnectionFailure.RequiresHttps
+        else -> ConnectionFailure.NetworkError(host, null)
     }
 
     fun fromHttpStatus(status: Int, body: String?, model: String): ConnectionFailure {
+        if (status in 300..399) return ConnectionFailure.Redirect
         val detail = extractErrorDetail(body)
 
         // OpenAI-compatible APIs may report both bad models and paths as 404.
-        if (indicatesModelProblem(detail, body)) return ConnectionFailure.ModelRejected(model, detail)
+        if (indicatesModelProblem(detail, body)) return ConnectionFailure.ModelRejected(model)
 
         return when (status) {
             HTTP_UNAUTHORIZED, HTTP_FORBIDDEN -> ConnectionFailure.InvalidKey(status)
             HTTP_NOT_FOUND -> ConnectionFailure.WrongEndpoint
             HTTP_TOO_MANY_REQUESTS -> ConnectionFailure.RateLimited
-            else -> ConnectionFailure.ProviderError(status, detail)
+            else -> ConnectionFailure.ProviderError(status)
         }
     }
 
@@ -75,9 +76,9 @@ internal object ConnectionDiagnosis {
         if (root.containsKey("error")) {
             val detail = extractErrorDetail(body)
             return if (indicatesModelProblem(detail, body)) {
-                ConnectionFailure.ModelRejected(model, detail)
+                ConnectionFailure.ModelRejected(model)
             } else {
-                ConnectionFailure.ProviderError(HTTP_OK, detail)
+                ConnectionFailure.ProviderError(HTTP_OK)
             }
         }
 

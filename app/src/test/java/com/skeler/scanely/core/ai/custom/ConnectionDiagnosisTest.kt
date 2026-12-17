@@ -104,12 +104,12 @@ class ConnectionDiagnosisTest {
     }
 
     @Test
-    fun `other 4xx surfaces the status code and the provider detail`() {
+    fun `other 4xx surfaces only the status without echoing provider text`() {
         val failure = ConnectionDiagnosis.fromHttpStatus(422, """{"error":{"message":"messages required"}}""", MODEL)
         assertTrue(failure is ConnectionFailure.ProviderError)
         assertEquals(422, (failure as ConnectionFailure.ProviderError).status)
         assertTrue(failure.message.contains("422"))
-        assertTrue(failure.message.contains("messages required"))
+        assertTrue("messages required" !in failure.message)
     }
 
     @Test
@@ -183,7 +183,7 @@ class ConnectionDiagnosisTest {
     fun `an error envelope returned with http 200 is still a failure`() {
         val failure = ConnectionDiagnosis.fromSuccessBody("""{"error":{"message":"quota exceeded"}}""", MODEL)
         assertTrue(failure is ConnectionFailure.ProviderError)
-        assertTrue(failure!!.message.contains("quota exceeded"))
+        assertTrue("quota exceeded" !in failure!!.message)
     }
 
     @Test
@@ -237,8 +237,8 @@ class ConnectionDiagnosisTest {
             ConnectionFailure.InvalidKey(401),
             ConnectionFailure.WrongEndpoint,
             ConnectionFailure.RateLimited,
-            ConnectionFailure.ModelRejected(MODEL, "nope"),
-            ConnectionFailure.ProviderError(500, "nope"),
+            ConnectionFailure.ModelRejected(MODEL),
+            ConnectionFailure.ProviderError(500),
             ConnectionFailure.MalformedJson,
             ConnectionFailure.UnexpectedSchema,
             ConnectionFailure.NetworkError("h", "nope")

@@ -191,17 +191,20 @@ internal object ProviderRequest {
 /** Pulls the generated text out of whichever envelope came back. */
 internal object ProviderResponse {
 
+    private fun JsonObject.text(name: String): String? =
+        (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
+
     fun extractText(protocol: ProviderProtocol, root: JsonObject): String? = when (protocol) {
         ProviderProtocol.OPENAI -> {
             val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject
             val message = choice?.get("message") as? JsonObject
-            (message?.get("content") as? JsonPrimitive)?.content
-                ?: ((choice?.get("delta") as? JsonObject)?.get("content") as? JsonPrimitive)?.content
+            message?.text("content")
+                ?: (choice?.get("delta") as? JsonObject)?.text("content")
         }
         ProviderProtocol.ANTHROPIC -> (root["content"] as? JsonArray)
             ?.filterIsInstance<JsonObject>()
             ?.filter { (it["type"] as? JsonPrimitive)?.content == "text" }
-            ?.mapNotNull { (it["text"] as? JsonPrimitive)?.content }
+            ?.mapNotNull { it.text("text") }
             ?.joinToString("")
         ProviderProtocol.GEMINI -> {
             val candidate = (root["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
@@ -210,7 +213,7 @@ internal object ProviderResponse {
                 ?.filterIsInstance<JsonObject>()
                 // Thinking models emit reasoning parts that are not the transcription.
                 ?.filter { (it["thought"] as? JsonPrimitive)?.content != "true" }
-                ?.mapNotNull { (it["text"] as? JsonPrimitive)?.content }
+                ?.mapNotNull { it.text("text") }
                 ?.joinToString("")
         }
     }
@@ -226,21 +229,6 @@ internal object ProviderResponse {
                 ?.content == "MAX_TOKENS"
     }
 
-    /** True when the body is recognisably this protocol's success envelope. */
-    fun matchesSchema(protocol: ProviderProtocol, root: JsonObject): Boolean = when (protocol) {
-        ProviderProtocol.OPENAI -> {
-            val choices = root["choices"] as? JsonArray
-            val first = choices?.firstOrNull() as? JsonObject
-            first != null &&
-                (
-                    (first["message"] as? JsonObject)?.containsKey("content") == true ||
-                        (first["delta"] as? JsonObject) != null
-                    )
-        }
-        ProviderProtocol.ANTHROPIC -> (root["content"] as? JsonArray)?.isNotEmpty() == true
-        ProviderProtocol.GEMINI -> {
-            val candidate = (root["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
-            (candidate?.get("content") as? JsonObject)?.get("parts") is JsonArray
-        }
-    }
+    fun matchesSchema(protocol: ProviderProtocol, root: JsonObject): Boolean =
+        !extractText(protocol, root).isNullOrBlank()
 }

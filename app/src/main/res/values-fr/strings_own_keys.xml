@@ -28,4 +28,15 @@
     <string name="ok_scanly_credits">Crédits Scanly</string>
     <string name="ok_no_key_for_slot">Aucune de vos clés ne peut encore le faire.</string>
     <string name="ok_audio_no_speech">Cette clé n\'a pas de reconnaissance vocale utilisable : crédits Scanly utilisés.</string>
+    <string name="ok_locked">Les anciennes clés n\'ont pas d\'infos de compte et sont verrouillées. Saisissez-les à nouveau pour ce compte.</string>
+    <string name="ok_key_route">Chiffrée sur ce téléphone. Les requêtes directes envoient la clé à votre fournisseur. Le serveur demande à part.</string>
+    <string name="ok_http_warning">Le HTTP local envoie clé et documents sans chiffrement. Fournisseur public : passez en HTTPS.</string>
+    <string name="ok_local_only">Les fonctions serveur n\'atteignent pas un fournisseur local. Utilisez un fournisseur HTTPS public.</string>
+    <string name="ok_consent_required">Cette fonction requiert votre accord. Ouvrez Réglages → Fournisseur perso et vérifiez ce qu\'elle envoie.</string>
+    <string name="ok_consent_notice">Pour %1$s, votre clé API et le contenu passent par le serveur Scanly vers %2$s. Autoriser pour les prochaines requêtes ?</string>
+    <string name="ok_consent_allow">Autoriser</string>
+    <string name="ok_consent_decline">Refuser</string>
+    <string name="ok_consent_stop">Révoquer</string>
+    <string name="ok_consent_off">Indisponible avec cette clé. Aucun crédit utilisé.</string>
+    <string name="ok_consent_pending">Vérifiez l\'usage serveur ci-dessous avant usage.</string>
 </resources>

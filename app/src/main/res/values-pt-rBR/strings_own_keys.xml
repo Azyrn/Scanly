@@ -28,4 +28,15 @@
     <string name="ok_scanly_credits">Créditos do Scanly</string>
     <string name="ok_no_key_for_slot">Nenhuma das suas chaves faz isso ainda.</string>
     <string name="ok_audio_no_speech">Esta chave não tem voz para texto que o Scanly use: usa créditos do Scanly.</string>
+    <string name="ok_locked">Chaves anteriores não têm dados de conta e estão bloqueadas. Digite-as de novo para usar nesta conta.</string>
+    <string name="ok_key_route">Salva criptografada neste celular. Pedidos diretos enviam a chave ao provedor. Recursos do servidor pedem à parte.</string>
+    <string name="ok_http_warning">HTTP local envia sua chave e documentos sem criptografia. Para provedores públicos, use HTTPS.</string>
+    <string name="ok_local_only">Recursos do servidor não alcançam um provedor local. Use um provedor HTTPS público para eles.</string>
+    <string name="ok_consent_required">Este recurso precisa da sua permissão. Abra Configurações → Provedor próprio e veja o que ele envia.</string>
+    <string name="ok_consent_notice">Em %1$s, sua chave de API e o conteúdo passam pelo servidor do Scanly até %2$s. Permitir nos próximos pedidos com ela?</string>
+    <string name="ok_consent_allow">Permitir</string>
+    <string name="ok_consent_decline">Recusar</string>
+    <string name="ok_consent_stop">Revogar</string>
+    <string name="ok_consent_off">Indisponível com esta chave. Nenhum crédito usado.</string>
+    <string name="ok_consent_pending">Revise o uso do servidor abaixo antes de usar.</string>
 </resources>

@@ -9,12 +9,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.skeler.scanely.auth.domain.repository.AuthRepository
 import com.skeler.scanely.core.ai.OwnKeySlot
 import com.skeler.scanely.settings.data.SettingsKeys
 import com.skeler.scanely.settings.data.provider.settingsDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -36,7 +39,8 @@ data class SavedKey(
     val id: String = UUID.randomUUID().toString(),
     val credentials: ProviderCredentials,
     val capabilities: KeyCapabilities = KeyCapabilities(),
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val serverConsent: Map<OwnKeySlot, Boolean> = emptyMap()
 )
 
 /**
@@ -80,41 +84,66 @@ data class OwnKeys(
     }
 }
 
+internal data class AccountKeys(val uid: String?, val own: OwnKeys, val needsReentry: Boolean)
+
+private fun accountKey(uid: String) = stringPreferencesKey("own_keys_v3_$uid")
+
+internal suspend fun Context.deleteProviderKeys(uid: String) {
+    settingsDataStore.edit { it.remove(accountKey(uid)) }
+}
+
 class EndpointSettings internal constructor(
     private val store: DataStore<Preferences>,
+    private val auth: AuthRepository,
     private val encryptionKey: () -> SecretKey
 ) {
-    @Inject constructor(@ApplicationContext context: Context) : this(context.settingsDataStore, ::endpointKey)
+    @Inject constructor(@ApplicationContext context: Context, auth: AuthRepository) :
+        this(context.settingsDataStore, auth, ::endpointKey)
 
-    val keys: Flow<OwnKeys> = store.data.map { prefs -> prefs[sealedKey]?.let { open(it) } ?: OwnKeys() }
-        .flowOn(Dispatchers.IO)
+    // The previous device-wide record has no owner. Never open it for whichever account signs in first.
+    internal val accountKeys: Flow<AccountKeys> = flow {
+        auth.currentUser.combine(store.data) { user, prefs ->
+            val uid = user?.uid
+            val saved = uid?.let { prefs[accountKey(it)] }
+            val own = if (uid != null && saved != null) open(saved, uid) ?: OwnKeys() else OwnKeys()
+            AccountKeys(uid, own, uid != null && saved == null && prefs[sealedKey] != null)
+        }.collect { emit(it) }
+    }.flowOn(Dispatchers.IO)
+
+    val keys: Flow<OwnKeys> = accountKeys.map { it.own }
 
     /** Whether any feature runs on one of the user's keys. */
     val enabled: Flow<Boolean> = keys.map { own -> OwnKeySlot.entries.any { own.activeFor(it) != null } }
 
     /** One encrypted write of [transform] applied to what is stored. */
-    suspend fun update(transform: (OwnKeys) -> OwnKeys) {
+    suspend fun update(uid: String? = auth.currentUser.value?.uid, transform: (OwnKeys) -> OwnKeys) {
+        if (uid == null) throw IOException("Sign in to save a provider.")
+        val field = accountKey(uid)
         store.edit { prefs ->
-            val current = prefs[sealedKey]?.let { open(it) } ?: OwnKeys()
-            prefs[sealedKey] = withKeystore { seal(transform(current), encryptionKey()) }
-            legacyFields.forEach { field -> prefs.remove(stringPreferencesKey(field.name)) }
+            if (auth.currentUser.value?.uid != uid) throw IOException("Account changed.")
+            val next = transform(stored(prefs[field], uid))
+            if (next.keys.isEmpty()) {
+                prefs.remove(field)
+            } else {
+                prefs[field] = withKeystore { seal(next, encryptionKey(), uid) }
+            }
         }
     }
+
+    private fun stored(saved: String?, uid: String): OwnKeys =
+        if (saved == null) OwnKeys() else open(saved, uid) ?: throw IOException("Cannot read providers.")
 
     suspend fun clear() {
-        store.edit {
-            legacyFields.forEach { field -> it.remove(stringPreferencesKey(field.name)) }
-            it.remove(sealedKey)
-            it.remove(legacyEnabledKey)
-            it.remove(legacyVerifiedKey)
-        }
+        val uid = auth.currentUser.value?.uid ?: return
+        store.edit { it.remove(accountKey(uid)) }
     }
 
-    private fun open(encoded: String): OwnKeys? = try {
+    private fun open(encoded: String, uid: String): OwnKeys? = try {
         val data = encoded.hexToByteArray()
         withKeystore {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(TAG_BITS, data, 0, IV_BYTES))
+            cipher.updateAAD(uid.encodeToByteArray())
             val plain = cipher.doFinal(data, IV_BYTES, data.size - IV_BYTES)
             Json.decodeFromString(OwnKeys.serializer(), plain.decodeToString())
         }
@@ -147,10 +176,11 @@ private fun endpointKey(): SecretKey {
     }
 }
 
-private fun seal(keys: OwnKeys, key: SecretKey): String {
+private fun seal(keys: OwnKeys, key: SecretKey, uid: String? = null): String {
     val cipher = Cipher.getInstance(TRANSFORMATION)
     cipher.init(Cipher.ENCRYPT_MODE, key)
     check(cipher.iv.size == IV_BYTES)
+    if (uid != null) cipher.updateAAD(uid.encodeToByteArray())
     val plain = Json.encodeToString(OwnKeys.serializer(), keys).encodeToByteArray()
     return (cipher.iv + cipher.doFinal(plain)).toHexString()
 }

@@ -20,7 +20,7 @@
     <string name="set_text_recognition_title">テキスト認識</string>
     <string name="set_text_recognition_subtitle">%1$s · 文字体系と前処理</string>
     <string name="set_barcode_engine_title">バーコードスキャナー</string>
-    <string name="set_custom_endpoint_title">自分のAI</string>
+    <string name="set_custom_endpoint_title">独自プロバイダー</string>
     <string name="set_custom_endpoint_subtitle">自分のAPIキーを使う · Pro</string>
     <string name="set_section_about">情報</string>
     <string name="set_privacy_options_title">プライバシー設定</string>

@@ -28,6 +28,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.skeler.scanely.R
 import com.skeler.scanely.auth.domain.model.AuthUser
 import com.skeler.scanely.auth.domain.repository.AuthRepository
+import com.skeler.scanely.core.ai.custom.deleteProviderKeys
 import com.skeler.scanely.core.common.awaitWithin
 import com.skeler.scanely.core.network.BackendErrorEnvelope
 import com.skeler.scanely.core.network.NetworkObserver
@@ -158,8 +159,13 @@ class FirebaseAuthRepository @Inject constructor(
         runAuthCatching {
             // The scan client waits minutes for an answer; a stalled deletion fails like any other
             // unreachable server (see AUTH_WAIT_MS) instead of spinning that long.
+            val uid = firebaseAuth.currentUser?.uid
             withTimeoutOrNull(AUTH_WAIT_MS) { api.deleteAccount() } ?: throw SocketTimeoutException()
-            signOut(activityContext)
+            try {
+                if (uid != null) context.deleteProviderKeys(uid)
+            } finally {
+                signOut(activityContext)
+            }
         }
 
     override suspend fun signOut(activityContext: Context) {

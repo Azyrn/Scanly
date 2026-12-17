@@ -21,7 +21,7 @@
     <string name="set_text_recognition_title">Texterkennung</string>
     <string name="set_text_recognition_subtitle">%1$s · Schriften &amp; Vorbereitung</string>
     <string name="set_barcode_engine_title">Barcode-Engine</string>
-    <string name="set_custom_endpoint_title">Eigene KI</string>
+    <string name="set_custom_endpoint_title">Eigener Anbieter</string>
     <string name="set_custom_endpoint_subtitle">Eigenen API-Schlüssel nutzen · Pro</string>
     <string name="set_section_about">Info</string>
     <string name="set_privacy_options_title">Einwilligung</string>

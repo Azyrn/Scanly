@@ -147,6 +147,7 @@ fun CustomProviderScreen(
         ) {
             if (!state.isPro) item { ProRequiredCard() }
 
+            if (state.needsReentry) item { Text(stringResource(R.string.ok_locked)) }
             if (state.isEditing) {
                 item { IntroText() }
                 item { ProviderTiles(state, viewModel) }
@@ -266,13 +267,7 @@ private fun KeyFields(state: CustomProviderUiState, viewModel: CustomProviderVie
                         )
                     }
                 },
-                supportingText = {
-                    Text(
-                        stringResource(
-                            if (state.agentOffered) R.string.set_api_key_hint else R.string.set_api_key_hint_audio_only
-                        )
-                    )
-                },
+                supportingText = { Text(stringResource(R.string.ok_key_route)) },
                 modifier = Modifier.fillMaxWidth().secretSemantics(keyField, hidden = !keyVisible)
             )
         }
@@ -349,6 +344,7 @@ private fun CustomEndpointFields(state: CustomProviderUiState, viewModel: Custom
 
 @Composable
 private fun urlHint(credentials: ProviderCredentials): String = when {
+    EndpointUrl.normalize(credentials.url)?.startsWith("http://") == true -> stringResource(R.string.ok_http_warning)
     EndpointUrl.looksLikeCloudflare(credentials.url) -> stringResource(R.string.set_endpoint_hint_cloudflare)
     credentials.protocol == ProviderProtocol.OPENAI -> stringResource(R.string.set_endpoint_hint_openai)
     credentials.protocol == ProviderProtocol.ANTHROPIC -> stringResource(R.string.set_endpoint_hint_anthropic)
@@ -443,6 +439,12 @@ private fun KeyCard(key: SavedKey, state: CustomProviderUiState, viewModel: Cust
                     enabled = state.canSwitch(key)
                 )
             }
+            if (EndpointUrl.normalize(credentials.url)?.startsWith("http://") == true) {
+                Text(stringResource(R.string.ok_http_warning), style = MaterialTheme.typography.bodySmall)
+            }
+            if (key.capabilities.agent == AgentSupport.NOT_PUBLIC) {
+                Text(stringResource(R.string.ok_local_only), style = MaterialTheme.typography.bodySmall)
+            }
             Row {
                 TextButton(onClick = { viewModel.openForm(key.id) }, enabled = state.isPro) {
                     Text(stringResource(R.string.ok_change_key))
@@ -479,12 +481,17 @@ private fun SlotRow(slot: OwnKeySlot, state: CustomProviderUiState, viewModel: C
     val choices = state.choicesFor(slot)
     val assigned = state.own.key(state.own.assignments[slot])
     val scanly = stringResource(R.string.ok_scanly_credits)
+    val needsServer = slot != OwnKeySlot.SCAN_TRANSLATE && assigned?.enabled == true
+    val consent = assigned?.serverConsent?.get(slot)
     val note = when {
         assigned == null && choices.isEmpty() -> stringResource(R.string.ok_no_key_for_slot)
         assigned == null -> stringResource(R.string.ok_audio_scanly)
         !assigned.enabled -> stringResource(R.string.ok_key_off)
+        needsServer && consent == null -> stringResource(R.string.ok_consent_pending)
+        needsServer && consent == false -> stringResource(R.string.ok_consent_off)
         else -> stringResource(R.string.ok_uses_key)
     }
+    val active = assigned?.enabled == true && (!needsServer || consent == true)
     Box {
         Row(
             Modifier
@@ -494,9 +501,9 @@ private fun SlotRow(slot: OwnKeySlot, state: CustomProviderUiState, viewModel: C
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                if (assigned?.enabled == true) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircleOutline,
+                if (active) Icons.Rounded.CheckCircle else Icons.Rounded.RemoveCircleOutline,
                 contentDescription = null,
-                tint = if (assigned?.enabled == true) {
+                tint = if (active) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -535,6 +542,35 @@ private fun SlotRow(slot: OwnKeySlot, state: CustomProviderUiState, viewModel: C
                         viewModel.assign(slot, key.id)
                     }
                 )
+            }
+        }
+    }
+    if (needsServer && state.isPro) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            if (consent != true) {
+                val provider = assigned.credentials
+                val destination = if (provider.provider.isCustom) {
+                    EndpointUrl.hostOf(EndpointUrl.normalize(provider.url).orEmpty())
+                } else {
+                    provider.provider.label
+                }
+                Text(
+                    stringResource(R.string.ok_consent_notice, slotTitle(slot), destination),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Row {
+                if (consent != false) {
+                    val refuse = if (consent == true) R.string.ok_consent_stop else R.string.ok_consent_decline
+                    TextButton(onClick = { viewModel.setServerConsent(assigned, slot, false) }) {
+                        Text(stringResource(refuse))
+                    }
+                }
+                if (consent != true) {
+                    TextButton(onClick = { viewModel.setServerConsent(assigned, slot, true) }) {
+                        Text(stringResource(R.string.ok_consent_allow))
+                    }
+                }
             }
         }
     }
@@ -590,7 +626,7 @@ private fun FeaturesCard(capabilities: KeyCapabilities, agentOffered: Boolean) {
                     usesKey = capabilities.agent == AgentSupport.YES,
                     note = stringResource(
                         when (capabilities.agent) {
-                            AgentSupport.YES -> R.string.ok_uses_key
+                            AgentSupport.YES -> R.string.ok_consent_pending
                             AgentSupport.NO_TOOLS -> R.string.ok_agent_no_tools
                             AgentSupport.NOT_PUBLIC -> R.string.ok_agent_not_public
                         }
@@ -598,10 +634,11 @@ private fun FeaturesCard(capabilities: KeyCapabilities, agentOffered: Boolean) {
                 )
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            val audioNote = if (capabilities.audio) R.string.ok_consent_pending else R.string.ok_audio_no_speech
             FeatureRow(
                 title = stringResource(R.string.ok_feature_audio),
                 usesKey = capabilities.audio,
-                note = stringResource(if (capabilities.audio) R.string.ok_uses_key else R.string.ok_audio_no_speech)
+                note = stringResource(audioNote)
             )
             Text(
                 pluralStringResource(

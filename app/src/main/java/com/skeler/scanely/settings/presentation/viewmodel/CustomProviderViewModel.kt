@@ -32,6 +32,7 @@ import javax.inject.Inject
 
 data class CustomProviderUiState(
     val isPro: Boolean = false,
+    val needsReentry: Boolean = false,
     /** Document Agent is offered (FeatureSwitches.documentAgentOffered); while it is not, its row is left out. */
     val agentOffered: Boolean = false,
     val own: OwnKeys = OwnKeys(),
@@ -84,14 +85,23 @@ class CustomProviderViewModel @Inject constructor(
     val state: StateFlow<CustomProviderUiState> = _state.asStateFlow()
 
     private var testJob: Job? = null
-    private var loaded = false
+    private var owner: String? = null
 
     init {
         viewModelScope.launch {
-            settings.keys.collect { own ->
-                // With no key yet, the screen opens straight on the form.
-                _state.update { it.copy(own = own, isEditing = it.isEditing || (!loaded && own.keys.isEmpty())) }
-                loaded = true
+            settings.accountKeys.collect { account ->
+                val changed = owner != account.uid
+                if (changed) {
+                    owner = account.uid
+                    closeForm()
+                }
+                _state.update {
+                    it.copy(
+                        own = account.own,
+                        needsReentry = account.needsReentry,
+                        isEditing = it.isEditing || (changed && account.own.keys.isEmpty())
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -176,9 +186,13 @@ class CustomProviderViewModel @Inject constructor(
         val current = _state.value
         if (!current.canSave) return
         val key = SavedKey(credentials = current.credentials, capabilities = current.capabilities ?: KeyCapabilities())
-            .let { fresh -> current.editingId?.let { fresh.copy(id = it) } ?: fresh }
+            .let { fresh ->
+                val old = current.own.key(current.editingId) ?: return@let fresh
+                val consent = if (old.credentials == fresh.credentials) old.serverConsent else emptyMap()
+                fresh.copy(id = old.id, serverConsent = consent)
+            }
         write(R.string.ok_key_saved) { it.put(key) }
-        _state.update { it.copy(isEditing = false, editingId = null) }
+        closeForm()
     }
 
     /** A key's switch. Off keeps the key and its rows; they use Scanly credits until it is on again. */
@@ -192,6 +206,14 @@ class CustomProviderViewModel @Inject constructor(
     fun assign(slot: OwnKeySlot, id: String?) {
         if (!_state.value.isPro && id != null) return
         write { it.assign(slot, id) }
+    }
+
+    fun setServerConsent(key: SavedKey, slot: OwnKeySlot, allow: Boolean) {
+        if (slot == OwnKeySlot.SCAN_TRANSLATE || !_state.value.isPro) return
+        write { own ->
+            val updated = key.copy(serverConsent = key.serverConsent + (slot to allow))
+            own.copy(keys = own.keys.map { if (it == key) updated else it })
+        }
     }
 
     fun remove(id: String) {
@@ -218,13 +240,22 @@ class CustomProviderViewModel @Inject constructor(
 
     fun closeForm() {
         testJob?.cancel()
-        _state.update { it.copy(isEditing = false, editingId = null, isTesting = false, failure = null) }
+        _state.update {
+            CustomProviderUiState(
+                isPro = it.isPro,
+                agentOffered = it.agentOffered,
+                own = it.own,
+                needsReentry = it.needsReentry,
+                message = it.message
+            )
+        }
     }
 
     private fun write(done: Int? = null, transform: (OwnKeys) -> OwnKeys) {
+        val uid = owner
         viewModelScope.launch {
             val message = try {
-                settings.update(transform)
+                settings.update(uid, transform)
                 done?.let(context::getString)
             } catch (_: IOException) {
                 context.getString(R.string.cp_storage_unavailable)

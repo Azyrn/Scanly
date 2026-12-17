@@ -28,4 +28,15 @@
     <string name="ok_scanly_credits">Кредиты Scanly</string>
     <string name="ok_no_key_for_slot">Пока ни один ключ этого не умеет.</string>
     <string name="ok_audio_no_speech">У ключа нет распознавания речи для Scanly: кредиты Scanly.</string>
+    <string name="ok_locked">Прежние ключи без данных аккаунта заблокированы. Введите их снова для этого аккаунта.</string>
+    <string name="ok_key_route">Хранится зашифрованным. Прямые запросы шлют ключ провайдеру. Серверные функции спросят отдельно.</string>
+    <string name="ok_http_warning">Локальный HTTP шлёт ключ и файлы без шифрования. Публичным провайдерам нужен HTTPS.</string>
+    <string name="ok_local_only">Серверные функции не видят локальный провайдер. Нужен публичный HTTPS-провайдер.</string>
+    <string name="ok_consent_required">Нужно ваше разрешение. Откройте Настройки → Свой провайдер и проверьте, что отправляет функция.</string>
+    <string name="ok_consent_notice">Для %1$s ключ API и содержимое идут через сервер Scanly к %2$s. Разрешить для следующих запросов с этим ключом?</string>
+    <string name="ok_consent_allow">Разрешить</string>
+    <string name="ok_consent_decline">Отклонить</string>
+    <string name="ok_consent_stop">Запретить</string>
+    <string name="ok_consent_off">Недоступно с этим ключом. Кредиты не тратятся.</string>
+    <string name="ok_consent_pending">Сначала проверьте серверный доступ ниже.</string>
 </resources>

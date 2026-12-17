@@ -23,7 +23,7 @@
     <string name="set_text_recognition_title">Распознавание</string>
     <string name="set_text_recognition_subtitle">%1$s · письменность, обработка</string>
     <string name="set_barcode_engine_title">Движок штрихкодов</string>
-    <string name="set_custom_endpoint_title">Свой ИИ</string>
+    <string name="set_custom_endpoint_title">Свой провайдер</string>
     <string name="set_custom_endpoint_subtitle">Свой API-ключ · Pro</string>
     <string name="set_section_about">Инфо</string>
     <string name="set_privacy_options_title">Приватность</string>

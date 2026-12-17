@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.skeler.scanely.auth.domain.model.AuthUser
+import com.skeler.scanely.auth.domain.repository.AuthRepository
 import com.skeler.scanely.core.ai.OwnKeySlot
 import com.skeler.scanely.settings.data.SettingsKeys
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.mock
 import java.security.KeyStoreException
 import javax.crypto.KeyGenerator
 
@@ -28,7 +31,8 @@ class EndpointSettingsTest {
         override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
             transform(data.value).also { writes++; data.value = it }
     }
-    private val settings = EndpointSettings(store) { key }
+    private val users = MutableStateFlow<AuthUser?>(AuthUser("account-a", null, null, null))
+    private val settings = EndpointSettings(store, mock(AuthRepository::class.java) { users }) { key }
     private val first = ProviderCredentials("https://a.example/v1", "first-secret", "m")
     private val scans = KeyCapabilities(scan = true)
 
@@ -50,6 +54,21 @@ class EndpointSettingsTest {
         assertFalse(settings.enabled.first())
     }
 
+    @Test fun `provider lists are account scoped and stale saves are refused`() = runBlocking {
+        val owner = users.value
+        val a = SavedKey(credentials = first)
+        settings.update { it.put(a) }
+        users.value = null
+        assertTrue(settings.keys.first().keys.isEmpty())
+        users.value = AuthUser("account-b", null, null, null)
+        assertTrue(settings.keys.first().keys.isEmpty())
+        assertTrue(runCatching { settings.update(owner!!.uid) { it.put(a) } }.isFailure)
+        settings.update { it.put(SavedKey(credentials = first.copy(model = "other"))) }
+        settings.clear()
+        users.value = owner
+        assertEquals(a.id, settings.keys.first().keys.single().id)
+    }
+
     @Test fun `an unavailable keystore clears legacy credentials before any later settings write`() = runBlocking {
         val prefs = mutablePreferencesOf(
             stringPreferencesKey(SettingsKeys.CUSTOM_PROVIDER_KEY.name) to first.apiKey,
@@ -66,7 +85,7 @@ class EndpointSettingsTest {
         assertEquals(OwnKeys(), settings.keys.first())
     }
 
-    @Test fun `a plaintext endpoint migrates to an encrypted key that runs nothing until tested again`() = runBlocking {
+    @Test fun `a legacy endpoint stays locked and requires re-entry`() = runBlocking {
         val prefs = mutablePreferencesOf(
             stringPreferencesKey(SettingsKeys.CUSTOM_PROVIDER_URL.name) to first.url,
             stringPreferencesKey(SettingsKeys.CUSTOM_PROVIDER_KEY.name) to first.apiKey,
@@ -79,9 +98,8 @@ class EndpointSettingsTest {
         store.data.value = migration.migrate(prefs)
         assertFalse(migration.shouldMigrate(store.data.value))
         assertFalse(store.data.value.asMap().values.contains(first.apiKey))
-        val migrated = settings.keys.first().keys.single()
-        assertEquals(first, migrated.credentials)
-        assertFalse(migrated.enabled)
+        assertTrue(settings.keys.first().keys.isEmpty())
+        assertTrue(settings.accountKeys.first().needsReentry)
         assertFalse(settings.enabled.first())
     }
 }

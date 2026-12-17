@@ -378,6 +378,7 @@ internal fun newTurn(
     agentEligible: Boolean
 ): NewTurn = when (choice) {
     is EndpointChoice.Own -> ownTurn(AgentEndpoint.from(choice.config), agentEnabled)
+    EndpointChoice.NeedsConsent -> NewTurn.Refused(R.string.ok_consent_required)
     EndpointChoice.NeedsConfiguration -> NewTurn.Refused(R.string.ai_err_custom_configuration)
     EndpointChoice.NeedsPro -> NewTurn.Refused(R.string.ai_err_custom_needs_pro)
     EndpointChoice.Scanly -> if (agentEnabled && agentEligible) NewTurn.Agent(ownModel = null) else NewTurn.Designer

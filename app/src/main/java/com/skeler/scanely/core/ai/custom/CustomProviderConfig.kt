@@ -42,6 +42,7 @@ internal sealed interface EndpointChoice {
      * route: Scanly would spend credits the user did not choose to spend.
      */
     data object NeedsPro : EndpointChoice
+    data object NeedsConsent : EndpointChoice
     data object NeedsConfiguration : EndpointChoice
 }
 
@@ -74,12 +75,18 @@ internal class CustomProviderResolver @Inject constructor(
             return EndpointChoice.NeedsConfiguration
         }
         if (!proEntitlementGate.awaitPro()) return EndpointChoice.NeedsPro
+        // The account, assignment or consent may change while the Pro check waits.
+        if (settings.keys.first().activeFor(feature.slot) != assigned) return EndpointChoice.NeedsConfiguration
+        if (feature.slot != OwnKeySlot.SCAN_TRANSLATE && assigned.serverConsent[feature.slot] != true) {
+            return EndpointChoice.NeedsConsent
+        }
+        return ownChoice(credentials)
+    }
+
+    private fun ownChoice(credentials: ProviderCredentials): EndpointChoice {
         val model = credentials.model.trim()
-        val url = EndpointUrl.normalize(
-            credentials.url,
-            credentials.protocol,
-            model
-        ) ?: return EndpointChoice.NeedsConfiguration
+        val url = EndpointUrl.normalize(credentials.url, credentials.protocol, model)
+            ?: return EndpointChoice.NeedsConfiguration
         return EndpointChoice.Own(
             CustomProviderConfig(
                 url,

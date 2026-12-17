@@ -4,11 +4,14 @@ import com.skeler.scanely.core.di.ProviderProbe
 import com.skeler.scanely.core.network.CustomProviderApi
 import com.skeler.scanely.core.network.LenientJson
 import com.skeler.scanely.core.network.NetworkObserver
+import com.skeler.scanely.core.network.TolerantJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -103,7 +106,8 @@ class CustomProviderTester @Inject internal constructor(
             )?.let { return@withContext ConnectionTestResult.Failure(it) }
         }
 
-        val readsImages = probeOnce(url, config, host) { ProbeRequest.imageProbe(protocol, model, it) }.accepted
+        val readsImages = probeOnce(url, config, host) { ProbeRequest.imageProbe(protocol, model, it) }
+            .let { it is Probed.Answer && it.failure(model, protocol) == null }
         ConnectionTestResult.Success(
             KeyCapabilities(
                 scan = readsImages,
@@ -128,7 +132,8 @@ class CustomProviderTester @Inject internal constructor(
         val answer = probeOnce(dto.url, toolConfig, host, headers) { tokens ->
             ProbeRequest.toolProbe(toolProtocol, config.model, tokens)
         }
-        return if (answer.accepted) AgentSupport.YES else AgentSupport.NO_TOOLS
+        val accepted = answer is Probed.Answer && answer.acceptsTools(toolProtocol)
+        return if (accepted) AgentSupport.YES else AgentSupport.NO_TOOLS
     }
 
     /**
@@ -145,8 +150,12 @@ class CustomProviderTester @Inject internal constructor(
         val auth = mapOf("Authorization" to "Bearer ${credentials.apiKey.trim()}")
         return try {
             val response = api.postForm(speech.url, auth, parts)
-            (response.body() ?: response.errorBody())?.close()
-            response.isSuccessful
+            if (!response.isSuccessful) {
+                response.errorBody()?.close()
+                return false
+            }
+            val root = TolerantJson.parseToJsonElement(response.body()?.string() ?: return false) as? JsonObject
+            root != null && "error" !in root && (root["text"] as? JsonPrimitive)?.isString == true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -188,16 +197,28 @@ class CustomProviderTester @Inject internal constructor(
     )
 
     private sealed interface Probed {
-        val accepted: Boolean
-
-        data class Unreachable(val failure: ConnectionFailure) : Probed {
-            override val accepted = false
-        }
+        data class Unreachable(val failure: ConnectionFailure) : Probed
 
         data class Answer(val status: Int, val body: String?) : Probed {
-            /** A 2xx whose body does not open with an error: some gateways answer refusals with 200. */
-            override val accepted: Boolean
-                get() = status in HTTP_OK_RANGE && body?.take(ERROR_SNIFF)?.contains("\"error\"") != true
+            // A valid tool response may have no text.
+            fun acceptsTools(protocol: ProviderProtocol): Boolean {
+                if (status !in HTTP_OK_RANGE || body.isNullOrBlank()) return false
+                val root = try {
+                    TolerantJson.parseToJsonElement(body) as? JsonObject ?: return false
+                } catch (_: SerializationException) {
+                    return false
+                }
+                if ("error" in root) return false
+                if (ProviderResponse.matchesSchema(protocol, root)) return true
+                if (protocol == ProviderProtocol.ANTHROPIC) {
+                    return (root["content"] as? JsonArray)?.any {
+                        (it as? JsonObject)?.get("type") == JsonPrimitive("tool_use")
+                    } == true
+                }
+                val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject
+                val message = choice?.get("message") as? JsonObject
+                return (message?.get("tool_calls") as? JsonArray)?.firstOrNull() is JsonObject
+            }
 
             val wantsCompletionTokens: Boolean
                 get() = status == HTTP_BAD_REQUEST && body?.contains("max_completion_tokens") == true
@@ -212,7 +233,6 @@ class CustomProviderTester @Inject internal constructor(
 
     private companion object {
         const val HTTP_BAD_REQUEST = 400
-        const val ERROR_SNIFF = 64
         val WAV = "audio/wav".toMediaType()
         val HTTP_OK_RANGE = 200..299
     }

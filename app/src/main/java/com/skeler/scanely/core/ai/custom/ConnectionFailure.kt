@@ -57,6 +57,15 @@ sealed interface ConnectionFailure {
                 "hasn't expired, and that it belongs to this provider."
     }
 
+    data object RequiresHttps : ConnectionFailure {
+        override val message =
+            "Switch to HTTPS for a public provider. HTTP is only available on a direct local connection."
+    }
+
+    data object Redirect : ConnectionFailure {
+        override val message = "The provider redirected this request. Enter the final URL in Settings and test again."
+    }
+
     data object WrongEndpoint : ConnectionFailure {
         override val message =
             "That endpoint doesn't exist (HTTP 404). Check the path — most providers expect it " +
@@ -69,16 +78,15 @@ sealed interface ConnectionFailure {
                 "wait a moment and test again."
     }
 
-    data class ModelRejected(val model: String, val detail: String?) : ConnectionFailure {
+    data class ModelRejected(val model: String) : ConnectionFailure {
         override val message = buildString {
             append("The provider doesn't recognise the model \"$model\".")
             append(" Check the exact spelling in your provider's model list")
             append(", and that your account has access to it.")
-            if (!detail.isNullOrBlank()) append("\n\nProvider said: $detail")
         }
     }
 
-    data class ProviderError(val status: Int, val detail: String?) : ConnectionFailure {
+    data class ProviderError(val status: Int) : ConnectionFailure {
         override val message = buildString {
             append(
                 if (status in SERVER_ERRORS) {
@@ -88,7 +96,6 @@ sealed interface ConnectionFailure {
                     "The provider rejected the request (HTTP $status)."
                 }
             )
-            if (!detail.isNullOrBlank()) append("\n\nProvider said: $detail")
         }
     }
 

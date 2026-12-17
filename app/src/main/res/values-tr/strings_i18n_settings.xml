@@ -21,7 +21,7 @@
     <string name="set_text_recognition_title">Metin tanıma</string>
     <string name="set_text_recognition_subtitle">%1$s · diller ve ön işleme</string>
     <string name="set_barcode_engine_title">Barkod tarayıcı motoru</string>
-    <string name="set_custom_endpoint_title">Kendi yapay zekân</string>
+    <string name="set_custom_endpoint_title">Özel sağlayıcı</string>
     <string name="set_custom_endpoint_subtitle">Kendi API anahtarın · Pro</string>
     <string name="set_section_about">Bilgi</string>
     <string name="set_privacy_options_title">Gizlilik ayarları</string>

@@ -21,7 +21,7 @@
     <string name="set_text_recognition_title">Text Recognition</string>
     <string name="set_text_recognition_subtitle">%1$s · scripts &amp; preprocessing</string>
     <string name="set_barcode_engine_title">Barcode Scanner Engine</string>
-    <string name="set_custom_endpoint_title">Your own AI</string>
+    <string name="set_custom_endpoint_title">Custom provider</string>
     <string name="set_custom_endpoint_subtitle">Use your own API key · Pro</string>
     <string name="set_section_about">About</string>
     <string name="set_privacy_options_title">Privacy options</string>

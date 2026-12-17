@@ -18,7 +18,7 @@
     <string name="set_text_recognition_title">텍스트 인식</string>
     <string name="set_text_recognition_subtitle">%1$s · 스크립트 및 전처리</string>
     <string name="set_barcode_engine_title">바코드 스캐너 엔진</string>
-    <string name="set_custom_endpoint_title">나만의 AI</string>
+    <string name="set_custom_endpoint_title">사용자 지정 제공자</string>
     <string name="set_custom_endpoint_subtitle">내 API 키 사용 · Pro</string>
     <string name="set_section_about">정보</string>
     <string name="set_privacy_options_title">개인정보 옵션</string>

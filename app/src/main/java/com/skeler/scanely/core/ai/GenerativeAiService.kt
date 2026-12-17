@@ -58,6 +58,7 @@ class GenerativeAiService @Inject internal constructor(
         return when (choice) {
             is EndpointChoice.Own -> onCustomEndpoint(choice.config)
             EndpointChoice.Scanly -> onScanlyBackend()
+            EndpointChoice.NeedsConsent -> onRefused(AiResult.Error(context.getString(R.string.ok_consent_required)))
             EndpointChoice.NeedsConfiguration -> onRefused(
                 AiResult.Error(context.getString(R.string.ai_err_custom_configuration))
             )

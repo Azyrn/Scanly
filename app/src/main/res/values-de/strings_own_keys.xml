@@ -28,4 +28,15 @@
     <string name="ok_scanly_credits">Scanly-Guthaben</string>
     <string name="ok_no_key_for_slot">Noch kann keiner deiner Schlüssel das.</string>
     <string name="ok_audio_no_speech">Dieser Schlüssel hat keine Spracherkennung für Scanly, daher Scanly-Guthaben.</string>
+    <string name="ok_locked">Frühere Schlüssel haben keine Kontodaten und sind gesperrt. Gib sie erneut ein, um sie hier zu nutzen.</string>
+    <string name="ok_key_route">Verschlüsselt auf dem Handy. Direkte Anfragen senden den Schlüssel an den Anbieter. Serverfunktionen fragen extra.</string>
+    <string name="ok_http_warning">Lokales HTTP sendet Schlüssel und Dokumente unverschlüsselt. Öffentliche Anbieter nur mit HTTPS.</string>
+    <string name="ok_local_only">Serverfunktionen erreichen keinen lokalen Anbieter. Nutze dafür einen öffentlichen HTTPS-Anbieter.</string>
+    <string name="ok_consent_required">Diese Funktion braucht deine Erlaubnis. Öffne Optionen → Eigener Anbieter und prüfe, was sie sendet.</string>
+    <string name="ok_consent_notice">Für %1$s gehen API-Schlüssel und Inhalt über Scanlys Server an %2$s. Für künftige Anfragen mit diesem Schlüssel erlauben?</string>
+    <string name="ok_consent_allow">Erlauben</string>
+    <string name="ok_consent_decline">Ablehnen</string>
+    <string name="ok_consent_stop">Widerrufen</string>
+    <string name="ok_consent_off">Mit diesem Schlüssel nicht nutzbar. Kostet nichts.</string>
+    <string name="ok_consent_pending">Vor der Nutzung unten die Servernutzung prüfen.</string>
 </resources>

@@ -28,4 +28,15 @@
     <string name="ok_scanly_credits">Scanlyクレジット</string>
     <string name="ok_no_key_for_slot">これを実行できるキーはまだありません。</string>
     <string name="ok_audio_no_speech">Scanlyが使える音声認識がないキーのためScanlyクレジット。</string>
+    <string name="ok_locked">以前のキーにはアカウント情報がなくロックされています。このアカウントで使うには再入力してください。</string>
+    <string name="ok_key_route">この端末に暗号化して保存。直接リクエストはキーをプロバイダーに送信します。サーバー機能は別途確認します。</string>
+    <string name="ok_http_warning">ローカルHTTPはキーと文書を暗号化せず送信します。公開プロバイダーはHTTPSにしてください。</string>
+    <string name="ok_local_only">サーバー機能はローカルプロバイダーに届きません。公開HTTPSプロバイダーを使ってください。</string>
+    <string name="ok_consent_required">この機能には許可が必要です。設定 → 独自プロバイダーで送信内容を確認してください。</string>
+    <string name="ok_consent_notice">%1$sでは、APIキーと内容がScanlyのサーバーを経由して%2$sに送られます。このキーで今後も許可しますか？</string>
+    <string name="ok_consent_allow">許可</string>
+    <string name="ok_consent_decline">拒否</string>
+    <string name="ok_consent_stop">許可を取り消す</string>
+    <string name="ok_consent_off">このキーでは使えません。クレジット消費なし。</string>
+    <string name="ok_consent_pending">使う前に下のサーバー利用を確認してください。</string>
 </resources>

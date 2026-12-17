@@ -19,10 +19,10 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -88,7 +88,16 @@ class TermsAndPurchaseBlockTest {
 
     private fun <T> await(flow: StateFlow<T>, what: String, test: (T) -> Boolean): T = runBlocking {
         try {
-            withTimeout(10_000) { flow.first(test) }
+            // Polled, not collected: a StateFlow skips a value equal to the last one seen, and sign-in ends
+            // in the state it started from, so a watcher that missed the loading state waited forever.
+            withTimeout(10_000) {
+                var value = flow.value
+                while (!test(value)) {
+                    delay(10)
+                    value = flow.value
+                }
+                value
+            }
         } catch (e: Exception) {
             throw AssertionError("$what never happened; last value ${flow.value}; requests ${worker.log}", e)
         }

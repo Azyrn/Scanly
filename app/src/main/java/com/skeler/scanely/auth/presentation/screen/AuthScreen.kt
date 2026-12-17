@@ -170,10 +170,17 @@ fun AuthScreen(
 
             Spacer(Modifier.height(24.dp))
 
+            val emailError = state.emailErrorRes
             OutlinedTextField(
                 value = state.email,
                 onValueChange = authViewModel::onEmailChange,
                 label = { Text(stringResource(R.string.set_auth_email_label)) },
+                isError = emailError != null,
+                supportingText = if (emailError != null) {
+                    { Text(stringResource(emailError)) }
+                } else {
+                    null
+                },
                 singleLine = true,
                 enabled = !state.isLoading,
                 keyboardOptions = KeyboardOptions(

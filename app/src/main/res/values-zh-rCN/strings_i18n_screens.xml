@@ -176,6 +176,7 @@
     <string name="auth_val_email_required">请先输入你的邮箱地址。</string>
     <string name="auth_reset_sent">如果 %1$s 设有密码，重置链接已在发送途中。Google 账户没有密码，请使用“使用 Google 继续”。</string>
     <string name="auth_val_invalid_email">请输入有效的邮箱地址。</string>
+    <string name="auth_val_gmail_typo">您想输入的是 @gmail.com 而不是 @gmail.con 吗？</string>
     <plurals name="auth_val_password_short">
         <item quantity="other">密码至少需要 %1$d 个字符。</item>
     </plurals>

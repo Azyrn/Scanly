@@ -196,6 +196,7 @@
     <string name="auth_val_email_required">Saisissez votre e-mail.</string>
     <string name="auth_reset_sent">Si %1$s a un mot de passe, un lien de réinitialisation est envoyé. Comptes Google : Continuer avec Google.</string>
     <string name="auth_val_invalid_email">Saisissez un e-mail valide.</string>
+    <string name="auth_val_gmail_typo">Vouliez-vous écrire @gmail.com au lieu de @gmail.con ?</string>
     <plurals name="auth_val_password_short">
         <item quantity="one">Mot de passe : %1$d caractère minimum.</item>
         <item quantity="many">Mot de passe : %1$d caractères minimum.</item>

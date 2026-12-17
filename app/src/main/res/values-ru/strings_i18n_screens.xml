@@ -206,6 +206,7 @@
     <string name="auth_val_email_required">Сначала введите эл. почту.</string>
     <string name="auth_reset_sent">Если у %1$s есть пароль, мы отправили ссылку. У аккаунтов Google её нет: «Продолжить с Google».</string>
     <string name="auth_val_invalid_email">Неверный адрес почты.</string>
+    <string name="auth_val_gmail_typo">Вы имели в виду @gmail.com вместо @gmail.con?</string>
     <plurals name="auth_val_password_short">
         <item quantity="one">Пароль: минимум %1$d символ.</item>
         <item quantity="few">Пароль: минимум %1$d символа.</item>

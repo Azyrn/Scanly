@@ -176,6 +176,7 @@
     <string name="auth_val_email_required">メールアドレスが必要です。</string>
     <string name="auth_reset_sent">%1$s にパスワードがあれば再設定リンクを送信しました。Google アカウントは「Google で続行」をご利用ください</string>
     <string name="auth_val_invalid_email">メールアドレスが無効です。</string>
+    <string name="auth_val_gmail_typo">@gmail.con ではなく @gmail.com ですか？</string>
     <plurals name="auth_val_password_short">
         <item quantity="other">パスワードは %1$d 文字以上にしてください。</item>
     </plurals>

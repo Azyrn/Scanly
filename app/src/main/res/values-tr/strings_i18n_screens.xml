@@ -186,6 +186,7 @@
     <string name="auth_val_email_required">Önce e-posta adresinizi girin.</string>
     <string name="auth_reset_sent">%1$s için parola varsa sıfırlama bağlantısı gider. Google hesaplarında parola yok; Google ile devam edin.</string>
     <string name="auth_val_invalid_email">Geçerli e-posta adresi girin.</string>
+    <string name="auth_val_gmail_typo">@gmail.con yerine @gmail.com mu demek istediniz?</string>
     <plurals name="auth_val_password_short">
         <item quantity="one">Parola en az %1$d karakter olmalı.</item>
         <item quantity="other">Parola en az %1$d karakter olmalı.</item>

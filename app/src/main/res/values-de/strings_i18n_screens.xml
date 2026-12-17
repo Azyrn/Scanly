@@ -186,6 +186,7 @@
     <string name="auth_val_email_required">Gib zuerst deine E-Mail ein.</string>
     <string name="auth_reset_sent">Falls für %1$s ein Passwort existiert, kommt ein Link zum Zurücksetzen. Google-Konten: „Mit Google fortfahren“.</string>
     <string name="auth_val_invalid_email">Gültige E-Mail eingeben.</string>
+    <string name="auth_val_gmail_typo">Meintest du @gmail.com statt @gmail.con?</string>
     <plurals name="auth_val_password_short">
         <item quantity="one">Passwort: mindestens %1$d Zeichen.</item>
         <item quantity="other">Passwort: mindestens %1$d Zeichen.</item>

@@ -165,6 +165,7 @@
     <string name="auth_val_email_required">먼저 이메일 주소를 입력하세요.</string>
     <string name="auth_reset_sent">%1$s에 비밀번호가 있다면 재설정 링크를 보냈어요. Google 계정에는 비밀번호가 없으니 Google로 계속하기를 사용하세요.</string>
     <string name="auth_val_invalid_email">올바른 이메일 주소를 입력하세요.</string>
+    <string name="auth_val_gmail_typo">@gmail.con 대신 @gmail.com을 입력하시려 했나요?</string>
     <plurals name="auth_val_password_short">
         <item quantity="other">비밀번호는 최소 %1$d자 이상이어야 해요.</item>
     </plurals>

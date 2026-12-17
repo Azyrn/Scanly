@@ -175,6 +175,7 @@
     <string name="auth_val_email_required">पहले अपना ईमेल पता डालें।</string>
     <string name="auth_reset_sent">अगर %1$s पर पासवर्ड है, तो रीसेट लिंक भेज दिया गया है। Google अकाउंट में पासवर्ड नहीं होता — Google से जारी रखें का इस्तेमाल करें।</string>
     <string name="auth_val_invalid_email">सही ईमेल पता डालें।</string>
+    <string name="auth_val_gmail_typo">क्या आपका मतलब @gmail.con की जगह @gmail.com था?</string>
     <plurals name="auth_val_password_short">
         <item quantity="one">पासवर्ड कम से कम %1$d अक्षर का होना चाहिए।</item>
         <item quantity="other">पासवर्ड कम से कम %1$d अक्षरों का होना चाहिए।</item>

@@ -196,6 +196,7 @@
     <string name="auth_val_email_required">Digite primeiro o seu e-mail.</string>
     <string name="auth_reset_sent">Se %1$s tiver senha, link de redefinição enviado. Contas Google não usam senha: use Continuar com o Google.</string>
     <string name="auth_val_invalid_email">Digite um e-mail válido.</string>
+    <string name="auth_val_gmail_typo">Você quis dizer @gmail.com em vez de @gmail.con?</string>
     <plurals name="auth_val_password_short">
         <item quantity="one">Senha: mínimo de %1$d caractere.</item>
         <item quantity="many">Senha: mínimo de %1$d caracteres.</item>

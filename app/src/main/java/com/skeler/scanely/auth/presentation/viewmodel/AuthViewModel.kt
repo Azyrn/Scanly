@@ -1,7 +1,8 @@
 package com.skeler.scanely.auth.presentation.viewmodel
 
 import android.content.Context
-import android.util.Patterns
+import androidx.annotation.StringRes
+import androidx.core.util.PatternsCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skeler.scanely.R
@@ -27,16 +28,26 @@ data class AuthUiState(
     val password: String = "",
     val isLoading: Boolean = false,
     val error: String? = null,
-    val info: String? = null
+    val info: String? = null,
+    val emailChecked: Boolean = false
 ) {
-    val isEmailValid: Boolean
-        get() = email.isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    @get:StringRes
+    val emailErrorRes: Int?
+        get() {
+            val address = email.trim()
+            return when {
+                address.endsWith("@gmail.con", ignoreCase = true) -> R.string.auth_val_gmail_typo
+                !emailChecked -> null
+                address.isEmpty() -> R.string.auth_val_email_required
+                address.length > 254 || address.startsWith('.') || ".." in address || ".@" in address ||
+                    !PatternsCompat.EMAIL_ADDRESS.matcher(address).matches() ->
+                    R.string.auth_val_invalid_email
+                else -> null
+            }
+        }
 
     val isPasswordValid: Boolean
         get() = password.length >= MIN_PASSWORD_LENGTH
-
-    val canSubmit: Boolean
-        get() = !isLoading && isEmailValid && isPasswordValid
 }
 
 @HiltViewModel
@@ -52,7 +63,7 @@ class AuthViewModel @Inject constructor(
     val currentUser: StateFlow<AuthUser?> = authRepository.currentUser
 
     fun onEmailChange(value: String) =
-        _uiState.update { it.copy(email = value, error = null) }
+        _uiState.update { it.copy(email = value, emailChecked = false, error = null, info = null) }
 
     fun onPasswordChange(value: String) =
         _uiState.update { it.copy(password = value, error = null) }
@@ -67,10 +78,24 @@ class AuthViewModel @Inject constructor(
 
     fun consumeMessages() = _uiState.update { it.copy(error = null, info = null) }
 
-    fun submit() {
+    private fun validatedEmailState(): AuthUiState? {
         val state = _uiState.value
-        if (!state.canSubmit) {
-            _uiState.update { it.copy(error = it.validationError()) }
+        if (state.isLoading) return null
+        val checked = state.copy(emailChecked = true, error = null, info = null)
+        if (checked.emailErrorRes == null) return checked
+        _uiState.value = checked
+        return null
+    }
+
+    fun submit() {
+        val state = validatedEmailState() ?: return
+        if (!state.isPasswordValid) {
+            val message = appContext.resources.getQuantityString(
+                R.plurals.auth_val_password_short,
+                MIN_PASSWORD_LENGTH,
+                MIN_PASSWORD_LENGTH
+            )
+            _uiState.update { it.copy(error = message, info = null) }
             return
         }
         launchAuth {
@@ -86,11 +111,7 @@ class AuthViewModel @Inject constructor(
     }
 
     fun sendPasswordReset() {
-        val state = _uiState.value
-        if (!state.isEmailValid) {
-            _uiState.update { it.copy(error = appContext.getString(R.string.auth_val_email_required)) }
-            return
-        }
+        val state = validatedEmailState() ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, info = null) }
             val result = authRepository.sendPasswordReset(state.email)
@@ -134,15 +155,5 @@ class AuthViewModel @Inject constructor(
                 it.copy(isLoading = false, error = result.exceptionOrNull()?.message)
             }
         }
-    }
-
-    private fun AuthUiState.validationError(): String = when {
-        !isEmailValid -> appContext.getString(R.string.auth_val_invalid_email)
-        !isPasswordValid -> appContext.resources.getQuantityString(
-            R.plurals.auth_val_password_short,
-            MIN_PASSWORD_LENGTH,
-            MIN_PASSWORD_LENGTH
-        )
-        else -> appContext.getString(R.string.auth_val_check_details)
     }
 }

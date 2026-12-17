@@ -187,6 +187,7 @@
     <string name="auth_val_email_required">Enter your email address first.</string>
     <string name="auth_reset_sent">If %1$s has a password, a reset link is on its way. Google accounts have none — use Continue with Google.</string>
     <string name="auth_val_invalid_email">Enter a valid email address.</string>
+    <string name="auth_val_gmail_typo">Did you mean @gmail.com instead of @gmail.con?</string>
     <plurals name="auth_val_password_short">
         <item quantity="one">Password must be at least %1$d character.</item>
         <item quantity="other">Password must be at least %1$d characters.</item>

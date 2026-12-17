@@ -226,6 +226,7 @@
     <string name="auth_val_email_required">أدخل بريدك الإلكتروني أولًا.</string>
     <string name="auth_reset_sent">إذا كان لـ%1$s كلمة مرور، فرابط إعادة التعيين في الطريق إليك. حسابات Google بلا كلمة مرور، فاستخدم «المتابعة باستخدام Google».</string>
     <string name="auth_val_invalid_email">أدخل بريدًا إلكترونيًا صالحًا.</string>
+    <string name="auth_val_gmail_typo">هل تقصد ⁦@gmail.com⁩ بدلًا من ⁦@gmail.con⁩؟</string>
     <plurals name="auth_val_password_short">
         <item quantity="zero">يجب أن تتكون كلمة المرور من %1$d حرف على الأقل.</item>
         <item quantity="one">يجب أن تتكون كلمة المرور من %1$d حرف على الأقل.</item>

@@ -206,6 +206,7 @@
     <string name="auth_val_email_required">Спершу введіть адресу email.</string>
     <string name="auth_reset_sent">Якщо для %1$s є пароль, надішлемо посилання. В Google пароля немає — «Продовжити з Google».</string>
     <string name="auth_val_invalid_email">Введіть дійсну адресу email.</string>
+    <string name="auth_val_gmail_typo">Ви мали на увазі @gmail.com замість @gmail.con?</string>
     <plurals name="auth_val_password_short">
         <item quantity="one">Пароль — мінімум %1$d символ.</item>
         <item quantity="few">Пароль — мінімум %1$d символи.</item>

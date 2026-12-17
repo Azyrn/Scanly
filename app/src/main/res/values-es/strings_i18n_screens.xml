@@ -196,6 +196,7 @@
     <string name="auth_val_email_required">Escribe primero tu correo.</string>
     <string name="auth_reset_sent">Si %1$s tiene contraseña, recibirá un enlace. Las cuentas de Google no: usa Continuar con Google.</string>
     <string name="auth_val_invalid_email">Escribe un correo válido.</string>
+    <string name="auth_val_gmail_typo">¿Querías escribir @gmail.com en lugar de @gmail.con?</string>
     <plurals name="auth_val_password_short">
         <item quantity="one">Mínimo %1$d carácter.</item>
         <item quantity="many">Mínimo %1$d caracteres.</item>

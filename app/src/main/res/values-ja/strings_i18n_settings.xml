@@ -30,6 +30,8 @@
     <string name="set_privacy_policy_title">プライバシー</string>
     <string name="set_terms_title">利用規約</string>
     <string name="set_developer_subtitle">\@Azyrn · 開発者</string>
+    <string name="set_diagnostics_title">Scanly の改善に協力</string>
+    <string name="set_diagnostics_subtitle">不具合の修正とアプリの改善のため、クラッシュレポートと診断情報を共有します</string>
     <string name="set_telegram_subtitle">バグの報告や機能のリクエスト</string>
     <string name="set_app_version">Scanly %1$s (%2$d)</string>
     <string name="set_remove_key_title">キーを削除しますか</string>

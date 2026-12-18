@@ -2,6 +2,7 @@ package com.skeler.scanely.settings.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.skeler.scanely.core.reports.FailureReporter
 import com.skeler.scanely.settings.data.SettingsKeys
 import com.skeler.scanely.settings.domain.model.HomeBackdropStyle
 import com.skeler.scanely.settings.domain.model.SettingsState
@@ -18,8 +19,13 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val failureReporter: FailureReporter
 ) : ViewModel() {
+
+    val sharesDiagnostics: StateFlow<Boolean> get() = failureReporter.enabled
+
+    fun setSharesDiagnostics(enabled: Boolean) = failureReporter.setEnabled(enabled)
 
     val settingsUiState: StateFlow<SettingsState?> = combine(
         settingsRepository.getInt(SettingsKeys.THEME_MODE),

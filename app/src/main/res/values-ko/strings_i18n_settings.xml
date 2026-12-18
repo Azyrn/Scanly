@@ -28,6 +28,8 @@
     <string name="set_privacy_policy_title">개인정보처리방침</string>
     <string name="set_terms_title">서비스 이용약관</string>
     <string name="set_developer_subtitle">\@Azyrn · 개발자</string>
+    <string name="set_diagnostics_title">Scanly 개선에 참여</string>
+    <string name="set_diagnostics_subtitle">버그 수정과 앱 개선을 위해 비정상 종료 보고서와 진단 정보를 공유합니다</string>
     <string name="set_telegram_subtitle">버그를 신고하거나 기능을 요청하세요</string>
     <string name="set_app_version">Scanly %1$s (%2$d)</string>
     <string name="set_remove_key_title">키를 제거할까요?</string>

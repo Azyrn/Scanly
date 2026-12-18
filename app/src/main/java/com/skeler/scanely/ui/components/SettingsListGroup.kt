@@ -76,7 +76,7 @@ private fun SettingsRow(item: SettingsItem, position: GroupPosition) {
                     text = item.subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = item.subtitleMaxLines,
                     overflow = TextOverflow.Ellipsis
                 )
             }

@@ -35,6 +35,8 @@
     <string name="set_privacy_policy_title">سياسة الخصوصية</string>
     <string name="set_terms_title">شروط الخدمة</string>
     <string name="set_developer_subtitle">\@Azyrn · المطوّر</string>
+    <string name="set_diagnostics_title">ساعد في تحسين Scanly</string>
+    <string name="set_diagnostics_subtitle">مشاركة تقارير الأعطال ومعلومات التشخيص للمساعدة في إصلاح الأخطاء وتحسين التطبيق</string>
     <string name="set_telegram_subtitle">الإبلاغ عن الأخطاء أو طلب الميزات</string>
     <string name="set_app_version">Scanly %1$s (%2$d)</string>
     <string name="set_remove_key_title">هل تريد إزالة مفتاحك؟</string>

@@ -33,6 +33,8 @@
     <string name="set_privacy_policy_title">Политика</string>
     <string name="set_terms_title">Условия</string>
     <string name="set_developer_subtitle">\@Azyrn · Автор</string>
+    <string name="set_diagnostics_title">Помочь Scanly</string>
+    <string name="set_diagnostics_subtitle">Отчёты о сбоях и диагностика помогают исправлять ошибки и улучшать Scanly</string>
     <string name="set_telegram_subtitle">Баги и идеи</string>
     <string name="set_app_version">Scanly %1$s (%2$d)</string>
     <string name="set_remove_key_title">Удалить ключ?</string>

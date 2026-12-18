@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 data class SettingsItem(
     val title: String,
     val subtitle: String? = null,
+    val subtitleMaxLines: Int = 2,
     val icon: ImageVector? = null,
     @param:DrawableRes val iconRes: Int? = null,
     val avatarUrl: String? = null,

@@ -31,6 +31,8 @@
     <string name="set_privacy_policy_title">Datenschutz</string>
     <string name="set_terms_title">AGB</string>
     <string name="set_developer_subtitle">\@Azyrn · Entwickler</string>
+    <string name="set_diagnostics_title">Scanly verbessern</string>
+    <string name="set_diagnostics_subtitle">Absturzberichte und Diagnosedaten teilen, um Fehler zu beheben und die App zu verbessern</string>
     <string name="set_telegram_subtitle">Fehler melden, Wünsche äußern</string>
     <string name="set_app_version">Scanly %1$s (%2$d)</string>
     <string name="set_remove_key_title">Schlüssel entfernen?</string>

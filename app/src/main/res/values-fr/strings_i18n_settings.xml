@@ -32,6 +32,8 @@
     <string name="set_privacy_policy_title">Confidentialité</string>
     <string name="set_terms_title">Conditions</string>
     <string name="set_developer_subtitle">\@Azyrn · Développeur</string>
+    <string name="set_diagnostics_title">Améliorer Scanly</string>
+    <string name="set_diagnostics_subtitle">Partager les rapports de plantage et de diagnostic pour corriger les bugs et améliorer l’appli</string>
     <string name="set_telegram_subtitle">Signaler un bug ou une idée</string>
     <string name="set_app_version">Scanly %1$s (%2$d)</string>
     <string name="set_remove_key_title">Retirer votre clé ?</string>

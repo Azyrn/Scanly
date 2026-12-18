@@ -1,6 +1,5 @@
 package com.skeler.scanely.core.reports
 
-import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
@@ -15,7 +14,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -27,8 +30,12 @@ private const val TAG = "FailureReporter"
 /**
  * Crash and conversion-failure reports for the alert chat (Worker `/v1/reports`).
  *
- * JVM crashes include a fixed diagnostic message when recognized, code locations, device
- * model and a screen name. Never include arbitrary exception text, route arguments or file names.
+ * Reports carry the device model and code locations; JVM crashes also a screen name and a fixed
+ * diagnostic message when recognized. Never include arbitrary exception text, route arguments or
+ * file names.
+ *
+ * Settings > Help improve Scanly turns all of it off: nothing is written or sent, and what was
+ * waiting to be sent is deleted.
  *
  * Every report is written to disk first and sent from there, so one made offline, or by a crash
  * that kills the process, goes out on the next launch. Native crashes and ANRs are not seen by the
@@ -37,20 +44,41 @@ private const val TAG = "FailureReporter"
  * as that conversion failing.
  */
 @Singleton
-class FailureReporter @Inject constructor(
-    @param:ApplicationContext private val context: Context,
-    private val api: ScanlyPublicApi
+class FailureReporter internal constructor(
+    private val context: Context,
+    private val api: ScanlyPublicApi,
+    private val scope: CoroutineScope
 ) {
+    @Inject
+    constructor(@ApplicationContext context: Context, api: ScanlyPublicApi) :
+        this(context, api, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+
     @Volatile private var screen = "Startup"
 
     fun onScreenChanged(route: String?) {
         screen = screenName(route)
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private val dir get() = File(context.filesDir, "reports").apply { mkdirs() }
     private val inflight get() = File(dir, INFLIGHT)
+    private val prefs get() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val sending = Mutex()
+
+    // SharedPreferences, not the app's DataStore: the crash handler must read it without suspending.
+    private val _enabled by lazy { MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true)) }
+    val enabled: StateFlow<Boolean> get() = _enabled
+
+    fun setEnabled(enabled: Boolean) {
+        _enabled.value = enabled
+        prefs.edit { putBoolean(KEY_ENABLED, enabled) }
+        if (!enabled) {
+            scope.launch {
+                inflight.delete()
+                sending.withLock { pending().forEach(File::delete) }
+            }
+        }
+    }
 
     /** From Application.onCreate: the crash handler first, then whatever the last run left. */
     fun install() {
@@ -64,14 +92,13 @@ class FailureReporter @Inject constructor(
                         kind = if (marker != null) KIND_CONVERSION else KIND_CRASH,
                         direction = marker?.tool,
                         error = rootType(cause),
-                        where = appFrame(error),
+                        where = appFrame(error) ?: topFrames(cause).firstOrNull()?.substringBefore(':'),
                         durationMs = marker?.let { SystemClock.elapsedRealtime() - it.startedElapsed }
                             ?.takeIf { it >= 0 },
                         pages = marker?.pages
                     ).copy(
                         message = diagnosticMessage(cause),
                         frames = topFrames(cause),
-                        deviceModel = safe(Build.MODEL, MODEL_CHARS, MODEL_MAX),
                         screen = screen
                     )
                 )
@@ -89,6 +116,7 @@ class FailureReporter @Inject constructor(
 
     /** Written before a conversion runs, so a process death during it is reported as that conversion. */
     fun conversionStarted(tool: String, pages: Int?) {
+        if (!enabled.value) return
         runCatching {
             val marker = Inflight(tool, pages, System.currentTimeMillis(), SystemClock.elapsedRealtime())
             inflight.writeText(json.encodeToString(Inflight.serializer(), marker))
@@ -109,17 +137,25 @@ class FailureReporter @Inject constructor(
 
     private fun collectLastRun() {
         val marker = readInflight()
-        val exit = lastExit()
+        val exit = LastExit.read(context, prefs)
+        if (!enabled.value) {
+            // The exit is marked as seen, so turning reports on later does not send this one.
+            inflight.delete()
+            return
+        }
         when {
             marker != null -> {
                 write(diedDuring(marker, exit?.takeIf { it.timestamp >= marker.startedWall }))
                 inflight.delete()
             }
             exit?.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ->
-                write(report(KIND_NATIVE, null, "signal_${exit.status}", null, null, null))
-            exit?.reason == ApplicationExitInfo.REASON_ANR -> write(report(KIND_ANR, null, "ANR", null, null, null))
+                write(diedIdle(KIND_NATIVE, "signal_${exit.status}", exit))
+            exit?.reason == ApplicationExitInfo.REASON_ANR -> write(diedIdle(KIND_ANR, "ANR", exit))
         }
     }
+
+    private fun diedIdle(kind: String, error: String, exit: LastExit): AppReportDto =
+        report(kind, null, error, exit.where, null, null).copy(frames = exit.frames)
 
     /** A conversion the process died in, with how it died when Android recorded it. */
     private fun diedDuring(marker: Inflight, died: LastExit?): AppReportDto = report(
@@ -132,30 +168,18 @@ class FailureReporter @Inject constructor(
             ApplicationExitInfo.REASON_LOW_MEMORY -> "LowMemoryKill"
             else -> "ProcessDied_${died.reason}"
         },
-        where = null,
+        where = died?.where,
         durationMs = died?.let { it.timestamp - marker.startedWall }?.takeIf { it >= 0 },
         pages = marker.pages
-    )
+    ).copy(frames = died?.frames.orEmpty())
 
-    /** The newest exit Android recorded since the last launch looked, or null. */
-    private fun lastExit(): LastExit? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        return try {
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val seen = prefs.getLong(KEY_SEEN, 0L)
-            val manager = context.getSystemService(ActivityManager::class.java)
-            val newest = manager.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull()
-            if (newest != null) prefs.edit { putLong(KEY_SEEN, newest.timestamp) }
-            newest?.takeIf { seen != 0L && it.timestamp > seen }?.let { LastExit(it.reason, it.status, it.timestamp) }
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            Log.w(TAG, "Exit reasons unreadable: ${e.javaClass.simpleName}")
-            null
-        }
-    }
+    private fun pending(): List<File> =
+        dir.listFiles { file -> file.name.startsWith(PENDING) }?.sortedBy { it.name }.orEmpty()
 
-    private suspend fun flush() {
-        val pending = dir.listFiles { file -> file.name.startsWith(PENDING) }?.sortedBy { it.name }.orEmpty()
-        for (file in pending) {
+    /** One at a time, or a failure reported while the launch is still sending goes out twice. */
+    private suspend fun flush(): Unit = sending.withLock {
+        for (file in pending()) {
+            if (!enabled.value) return
             val report = runCatching { json.decodeFromString(AppReportDto.serializer(), file.readText()) }.getOrNull()
             if (report == null) {
                 file.delete()
@@ -176,7 +200,8 @@ class FailureReporter @Inject constructor(
     }
 
     private fun write(report: AppReportDto) {
-        val existing = dir.listFiles { file -> file.name.startsWith(PENDING) }.orEmpty()
+        if (!enabled.value) return
+        val existing = pending()
         if (existing.size >= MAX_PENDING) return
         File(dir, "$PENDING${System.currentTimeMillis()}-${existing.size}.json")
             .writeText(json.encodeToString(AppReportDto.serializer(), report))
@@ -202,11 +227,9 @@ class FailureReporter @Inject constructor(
         pages = pages,
         appVersion = safe(BuildConfig.VERSION_NAME, VERSION_CHARS, VERSION_MAX),
         versionCode = BuildConfig.VERSION_CODE,
-        sdk = Build.VERSION.SDK_INT
+        sdk = Build.VERSION.SDK_INT,
+        deviceModel = safe(Build.MODEL.orEmpty(), MODEL_CHARS, MODEL_MAX)
     )
-
-    /** ApplicationExitInfo's fields, copied inside the API 30 check so nothing else touches the class. */
-    private data class LastExit(val reason: Int, val status: Int, val timestamp: Long)
 
     @Serializable
     private data class Inflight(val tool: String, val pages: Int?, val startedWall: Long, val startedElapsed: Long)
@@ -219,14 +242,13 @@ class FailureReporter @Inject constructor(
         private const val INFLIGHT = "inflight.json"
         private const val PENDING = "pending-"
         private const val PREFS = "failure_reports"
-        private const val KEY_SEEN = "exit_seen"
+        private const val KEY_ENABLED = "enabled"
         private const val MAX_PENDING = 20
         private const val DIRECTION_MAX = 40
         private const val ERROR_MAX = 80
         private const val WHERE_MAX = 160
         private const val VERSION_MAX = 32
         private const val MODEL_MAX = 80
-        private const val FRAME_COUNT = 5
         private val MODEL_CHARS = Regex("[^A-Za-z0-9 ._()+-]")
         private val SCREEN_NAME = Regex("[A-Za-z][A-Za-z0-9_]{0,63}")
         private val DIAGNOSTICS = setOf(
@@ -251,7 +273,7 @@ class FailureReporter @Inject constructor(
 
         fun diagnosticMessage(error: Throwable): String? = error.message?.takeIf { it in DIAGNOSTICS }
 
-        fun topFrames(cause: Throwable): List<String> = cause.stackTrace.take(FRAME_COUNT).map {
+        fun topFrames(cause: Throwable): List<String> = cause.stackTrace.take(ExitTrace.FRAME_COUNT).map {
             val name = safe("${it.className}.${it.methodName}", WHERE_CHARS, WHERE_MAX)
             if (it.lineNumber > 0) "$name:${it.lineNumber}" else name
         }

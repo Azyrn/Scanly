@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Hub
@@ -55,6 +56,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -125,6 +127,7 @@ fun SettingsScreen(
     val isPrivacyOptionsRequired by paywallViewModel.isPrivacyOptionsRequired.collectAsState()
     var showPaywall by remember { mutableStateOf(false) }
     var showRemoveKeyDialog by remember { mutableStateOf(false) }
+    val sharesDiagnostics by settingsViewModel.sharesDiagnostics.collectAsState()
 
     val engineId by settingsViewModel.getString(SettingsKeys.BARCODE_ENGINE)
         .collectAsState(initial = BarcodeEngine.DEFAULT.id)
@@ -330,6 +333,19 @@ fun SettingsScreen(
                             icon = Icons.Rounded.PrivacyTip,
                             onClick = { paywallViewModel.showPrivacyOptions(activity) }
                         ).takeIf { isPrivacyOptionsRequired },
+                        SettingsItem(
+                            title = stringResource(R.string.set_diagnostics_title),
+                            subtitle = stringResource(R.string.set_diagnostics_subtitle),
+                            subtitleMaxLines = 4,
+                            icon = Icons.Rounded.BugReport,
+                            trailingContent = {
+                                Switch(
+                                    checked = sharesDiagnostics,
+                                    onCheckedChange = settingsViewModel::setSharesDiagnostics
+                                )
+                            },
+                            onClick = { settingsViewModel.setSharesDiagnostics(!sharesDiagnostics) }
+                        ),
                         SettingsItem(
                             title = stringResource(R.string.set_rate_title),
                             subtitle = stringResource(R.string.set_rate_subtitle),

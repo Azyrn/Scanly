@@ -32,13 +32,14 @@ class BackendAuthInterceptorTest {
     @Test fun `401 forces one fresh token and preserves idempotency key`() {
         val requests = mutableListOf<Request>()
         val refreshed = mutableListOf<Boolean>()
-        chain(listOf(401, 200), requests).proceedWithToken(EnglishStrings.context()) {
+        chain(listOf(401, 200), requests).proceedWithToken(EnglishStrings.context(), nonce = "installation") {
             refreshed += it
             if (it) "fresh" else "cached"
         }.use { assertEquals(200, it.code) }
         assertEquals(listOf(false, true), refreshed)
         assertEquals(listOf("Bearer cached", "Bearer fresh"), requests.map { it.header("Authorization") })
         assertTrue(requests.all { it.header("X-Idempotency-Key") == "scan-1" })
+        assertTrue(requests.all { it.header("X-Scanly-Free-Install") == "installation" })
     }
 
     @Test fun `a second 401 is returned without looping`() {

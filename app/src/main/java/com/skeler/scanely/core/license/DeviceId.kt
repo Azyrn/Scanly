@@ -19,6 +19,18 @@ import javax.inject.Singleton
 internal suspend fun cachedInstallId(context: Context, uid: String): String? =
     context.settingsDataStore.data.first()[stringPreferencesKey("license_server_install_$uid")]
 
+private val nonceKey = stringPreferencesKey("license_install_nonce")
+
+internal suspend fun installNonce(context: Context): String {
+    val store = context.settingsDataStore
+    store.data.first()[nonceKey]?.let { return it }
+    return requireNotNull(
+        store.edit { prefs ->
+            if (prefs[nonceKey] == null) prefs[nonceKey] = UUID.randomUUID().toString()
+        }[nonceKey]
+    )
+}
+
 /** Maps an installation-local nonce to the server's ID for the signed-in account. */
 @Singleton
 class DeviceId @Inject constructor(
@@ -27,19 +39,13 @@ class DeviceId @Inject constructor(
     // Lazy: see FirebaseAuthRepository; this is injected on the main thread at start.
     private val lazyFirebaseAuth: Lazy<FirebaseAuth>
 ) {
-    private val nonceKey = stringPreferencesKey("license_install_nonce")
-
     suspend fun get(): String {
         val firebaseAuth = lazyFirebaseAuth.get()
         val uid = requireNotNull(firebaseAuth.currentUser?.uid)
         val store = context.settingsDataStore
         val installKey = stringPreferencesKey("license_server_install_$uid")
         cachedInstallId(context, uid)?.let { return it }
-        val nonce = requireNotNull(
-            store.edit { prefs ->
-                if (prefs[nonceKey] == null) prefs[nonceKey] = UUID.randomUUID().toString()
-            }[nonceKey]
-        )
+        val nonce = installNonce(context)
         val install = api.registerInstall(InstallRequest(nonce)).id
         check(firebaseAuth.currentUser?.uid == uid)
         store.edit { it[installKey] = install }

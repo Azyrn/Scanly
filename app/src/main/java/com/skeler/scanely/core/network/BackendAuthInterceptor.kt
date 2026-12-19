@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.skeler.scanely.R
 import com.skeler.scanely.core.license.cachedInstallId
+import com.skeler.scanely.core.license.installNonce
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.runBlocking
@@ -34,7 +35,11 @@ class BackendAuthInterceptor @Inject constructor(
         // An unconfirmed address is answered with `email_unverified`, and the Worker mails the link
         // itself; the forced refresh below is what lets a just-confirmed address through.
         val installId = runBlocking { cachedInstallId(context, user.uid) }
-        return chain.proceedWithToken(context, installId) { forceRefresh ->
+        val nonce = when (chain.request().url.encodedPath) {
+            "/v1/ocr", "/v1/transcribe", "/v1/translate" -> runBlocking { installNonce(context) }
+            else -> null
+        }
+        return chain.proceedWithToken(context, installId, nonce) { forceRefresh ->
             if (firebaseAuth.currentUser?.uid != user.uid) {
                 throw TokenUnavailableException(context.getString(R.string.net_account_changed))
             }
@@ -47,6 +52,7 @@ class BackendAuthInterceptor @Inject constructor(
 internal fun Interceptor.Chain.proceedWithToken(
     context: Context,
     installId: String? = null,
+    nonce: String? = null,
     token: (Boolean) -> String
 ): Response {
     fun authorized(forceRefresh: Boolean): okhttp3.Request {
@@ -54,6 +60,7 @@ internal fun Interceptor.Chain.proceedWithToken(
         if (idToken.isEmpty()) throw TokenUnavailableException(context.getString(R.string.net_session_expired))
         return request().newBuilder().header("Authorization", "Bearer $idToken").apply {
             if (installId != null) header("X-Scanly-Install", installId)
+            if (nonce != null) header("X-Scanly-Free-Install", nonce)
         }.build()
     }
     val response = proceed(authorized(false))

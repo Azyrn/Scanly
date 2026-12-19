@@ -197,13 +197,14 @@ android {
         applicationId = "com.skeler.scanely"
         minSdk = 24
         targetSdk = 37
-        versionCode = 31
+        versionCode = 32
         versionName = "3.6.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // No provider key is compiled into the app. The Mistral key is a Worker secret and the
         // app authenticates to the backend with a Firebase ID token.
+        buildConfigField("String", "SCANLY_TEST_LAN_HOST", "\"10.0.2.2\"")
         buildConfigField("String", "SCANLY_API_BASE_URL", "\"${scanlyApiBaseUrl()}\"")
 
         externalNativeBuild {
@@ -268,6 +269,11 @@ android {
     buildTypes {
         debug {
             isDebuggable = true
+            // Keep developer LAN addresses out of release builds and source control.
+            secretsProps.getProperty("SCANLY_TEST_LAN_HOST")?.let { host ->
+                require(host.split('.').let { it.size == 4 && it.all { octet -> octet.toIntOrNull() in 0..255 } })
+                buildConfigField("String", "SCANLY_TEST_LAN_HOST", "\"$host\"")
+            }
             // Side-by-side with release-signed production install.
             applicationIdSuffix = ".debug"
             // Opt-in (-Pcoverage): JaCoCo-instrumented classes slow every test run.

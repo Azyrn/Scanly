@@ -253,5 +253,4 @@
     <string name="scr_transcribe_own_cost">내 API 키 · Scanly 크레딧 0개. 제공업체 요금이 부과될 수 있습니다.</string>
     <string name="scr_transcribe_rate">처리 시간 3분당 크레딧 1개로 올림 계산합니다.</string>
     <string name="scr_transcribe_estimate">예상 비용은 %1$s입니다. 실제 비용은 처리된 오디오 시간에 따라 달라집니다.</string>
-    <string name="scr_transcribe_passes">자동은 서식을 위해 오디오를 두 번 처리할 수 있습니다. 언어를 고르면 한 번만 처리합니다.</string>
 </resources>

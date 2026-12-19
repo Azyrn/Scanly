@@ -147,13 +147,6 @@ class TranscriptFormatsTest {
     }
 
     @Test
-    fun `auto-detect with formatting is quoted as two passes`() {
-        assertEquals(2, TranscribeOptions(language = null, formatNumbers = true).passes)
-        assertEquals(1, TranscribeOptions(language = null, formatNumbers = false).passes)
-        assertEquals(1, TranscribeOptions(language = "en", formatNumbers = true).passes)
-    }
-
-    @Test
     fun `key terms are cleaned the way the server cleans them`() {
         assertEquals("Mistral OCR", TranscriptionPrefs.cleanKeyTerm("  Mistral\t\nOCR "))
         assertNull(TranscriptionPrefs.cleanKeyTerm("   "))

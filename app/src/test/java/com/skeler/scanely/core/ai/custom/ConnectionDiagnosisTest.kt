@@ -32,7 +32,7 @@ class ConnectionDiagnosisTest {
     @Test
     fun `a plain http address asks for https before anything else`() {
         assertEquals(ConnectionFailure.RequiresHttps, ConnectionDiagnosis.validate("http://localhost:11434/v1", KEY, MODEL))
-        assertEquals(ConnectionFailure.RequiresHttps, ConnectionDiagnosis.validate("http://api.groq.com/v1", "", ""))
+        assertEquals(ConnectionFailure.RequiresHttps, ConnectionDiagnosis.validate("http://example.com/v1", "", ""))
         assertTrue(ConnectionFailure.RequiresHttps.message.contains("https://"))
     }
 

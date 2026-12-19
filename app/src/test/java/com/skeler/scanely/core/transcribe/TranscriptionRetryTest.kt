@@ -1,6 +1,7 @@
 package com.skeler.scanely.core.transcribe
 
 import android.content.Context
+import com.skeler.scanely.core.ai.PendingJobKeys
 import android.net.Uri
 import com.skeler.scanely.core.ai.AiResult
 import com.skeler.scanely.core.ai.GenerativeAiService
@@ -62,7 +63,8 @@ class TranscriptionRetryTest {
         if (call.method.name == "getEntitlement") MutableStateFlow(null) else null
     }
     private val runner = TranscriptionRunner(
-        EnglishStrings.context(), preparer, service, TranscriptStore(mock(Context::class.java)), entitlements
+        EnglishStrings.context(), preparer, service, TranscriptStore(mock(Context::class.java)), entitlements,
+        PendingJobKeys(dir)
     )
     private val source = TranscriptionRunner.Source.Picked(mock(Uri::class.java), "Meeting")
 

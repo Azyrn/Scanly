@@ -401,9 +401,28 @@ private fun OnlineReadingQuestion(vm: PdfToolViewModel) {
         return
     }
 
+    OnlineReadingDialog(
+        count = count,
+        credits = credits,
+        onAccept = vm::useCredits,
+        onDecline = vm::convertWithout,
+        onWatchAd = if (paywallState.canWatchAd) ({ paywallViewModel.watchAd(activity) }) else null,
+        onUpgrade = { showPlans = true }
+    )
+}
+
+@Composable
+internal fun OnlineReadingDialog(
+    count: Int,
+    credits: Int?,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+    onWatchAd: (() -> Unit)?,
+    onUpgrade: () -> Unit
+) {
     val enough = hasEnoughCredits(credits, count)
     AlertDialog(
-        onDismissRequest = vm::convertWithout,
+        onDismissRequest = onDecline,
         title = { Text(stringResource(R.string.online_read_title)) },
         text = {
             Column {
@@ -423,20 +442,20 @@ private fun OnlineReadingQuestion(vm: PdfToolViewModel) {
         },
         confirmButton = {
             if (enough) {
-                Button(onClick = vm::useCredits) { Text(stringResource(R.string.online_read_use)) }
+                Button(onClick = onAccept) { Text(stringResource(R.string.online_read_use)) }
             } else {
                 Column(horizontalAlignment = Alignment.End) {
-                    if (paywallState.canWatchAd) {
-                        TextButton(onClick = { paywallViewModel.watchAd(activity) }) {
+                    if (onWatchAd != null) {
+                        TextButton(onClick = onWatchAd) {
                             Text(stringResource(R.string.online_read_watch_ad))
                         }
                     }
-                    Button(onClick = { showPlans = true }) { Text(stringResource(R.string.online_read_upgrade)) }
+                    Button(onClick = onUpgrade) { Text(stringResource(R.string.online_read_upgrade)) }
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = vm::convertWithout) { Text(stringResource(R.string.online_read_without)) }
+            TextButton(onClick = onDecline) { Text(stringResource(R.string.online_read_without)) }
         }
     )
 }

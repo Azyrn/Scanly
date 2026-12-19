@@ -339,5 +339,4 @@
     <string name="scr_transcribe_own_cost">مفتاحك الخاص · 0 من أرصدة Scanly. قد يفرض مزودك رسوماً.</string>
     <string name="scr_transcribe_rate">رصيد واحد لكل 3 دقائق معالجة، مع التقريب للأعلى.</string>
     <string name="scr_transcribe_estimate">التكلفة التقديرية %1$s. تعتمد التكلفة النهائية على مدة الصوت المعالج.</string>
-    <string name="scr_transcribe_passes">قد يعالج الكشف التلقائي الصوت مرتين للتنسيق. اختر لغة لمعالجته مرة واحدة.</string>
 </resources>

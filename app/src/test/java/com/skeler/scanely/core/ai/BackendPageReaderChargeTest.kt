@@ -51,7 +51,9 @@ class BackendPageReaderChargeTest {
     private val prompt = mock(OnlineReadingPrompt::class.java) { call: InvocationOnMock -> if (call.method.name == "ask") true else null }
     private val auth = mock(AuthRepository::class.java) { true }
     private val network = mock(NetworkObserver::class.java) { true }
-    private val reader = BackendPageReader(client, qpdf, charges, prompt, auth, network)
+    private val reader by lazy {
+        BackendPageReader(client, qpdf, charges, prompt, auth, network, PendingJobKeys(folder.root))
+    }
 
     private fun document() = ToolDocument(folder.newFile("a.pdf"), "a.pdf", 1, 5, "", false)
     private val page = OcrPageDto(index = 0, blocks = listOf(OcrBlockDto("text", listOf(0f, 0f, 1f, 1f), "Hello")))
@@ -71,6 +73,19 @@ class BackendPageReaderChargeTest {
         assertEquals(2, keysSent.size)
         assertEquals("the same key both times", 1, keysSent.toSet().size)
         assertTrue("nothing to give back: $events", events.none { it.startsWith("refund") })
+    }
+
+    @Test fun `a restart after a lost reply resumes the job until a result arrives`() = runTest {
+        val pdf = document()
+        answers = listOf({ _ -> throw SocketTimeoutException("response lost") })
+        reader.read(pdf, listOf(0), folder.root)
+        val original = keysSent.toSet().single()
+        val restarted = BackendPageReader(client, qpdf, charges, prompt, auth, network, PendingJobKeys(folder.root))
+        answers = listOf({ _ -> listOf(page) })
+        assertEquals(1, restarted.read(pdf, listOf(0), folder.root).size)
+        assertEquals(original, keysSent.last())
+        restarted.read(pdf, listOf(0), folder.root)
+        assertTrue("a completed job gets a fresh key next time", keysSent.last() != original)
     }
 
     @Test fun `a read still running on the server is waited for, not sent again as new`() = runTest {

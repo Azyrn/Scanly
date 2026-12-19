@@ -1,11 +1,13 @@
 package com.skeler.scanely.core.ai.custom
 
+import com.skeler.scanely.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EndpointUrlTest {
+    private val lanHost = BuildConfig.SCANLY_TEST_LAN_HOST
 
     @Test
     fun `Gemini route construction keeps the selected host prefix and query`() {
@@ -67,15 +69,15 @@ class EndpointUrlTest {
     @Test
     fun `a bare host always becomes https, a local one too`() {
         assertEquals("https://localhost:11434/v1/chat/completions", EndpointUrl.normalize("localhost:11434/v1"))
-        assertEquals("https://192.168.1.50:8000/v1/chat/completions", EndpointUrl.normalize("192.168.1.50:8000/v1"))
+        assertEquals("https://$lanHost:8000/v1/chat/completions", EndpointUrl.normalize("$lanHost:8000/v1"))
     }
 
     @Test
     fun `a plain http address is refused, never sent`() {
         assertNull(EndpointUrl.normalize("http://localhost:11434/v1"))
-        assertNull(EndpointUrl.normalize("http://192.168.1.50:8000/v1"))
-        assertNull(EndpointUrl.normalize("HTTP://api.groq.com/openai/v1"))
-        assertTrue(EndpointUrl.isPlainHttp(" http://api.groq.com/openai/v1"))
+        assertNull(EndpointUrl.normalize("http://$lanHost:8000/v1"))
+        assertNull(EndpointUrl.normalize("HTTP://example.com/openai/v1"))
+        assertTrue(EndpointUrl.isPlainHttp(" http://example.com/openai/v1"))
     }
 
     @Test
@@ -89,7 +91,7 @@ class EndpointUrlTest {
         assertTrue(EndpointUrl.looksLocal("localhost:11434"))
         assertTrue(EndpointUrl.looksLocal("127.0.0.1"))
         assertTrue(EndpointUrl.looksLocal("10.0.2.2"))
-        assertTrue(EndpointUrl.looksLocal("192.168.1.50"))
+        assertTrue(EndpointUrl.looksLocal(lanHost))
         assertTrue(EndpointUrl.looksLocal("172.16.0.9"))
         assertTrue(EndpointUrl.looksLocal("http://my-box.local/v1"))
 

@@ -264,5 +264,4 @@
     <string name="scr_transcribe_own_cost">使用自己的 API 密钥 · 消耗 0 点 Scanly 点数。提供商可能收费。</string>
     <string name="scr_transcribe_rate">每处理 3 分钟 1 点，不足按 3 分钟计。</string>
     <string name="scr_transcribe_estimate">预计费用为 %1$s。实际费用取决于处理的音频时长。</string>
-    <string name="scr_transcribe_passes">自动检测可能为格式化而处理两次音频。选择语言后只处理一次。</string>
 </resources>

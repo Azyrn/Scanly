@@ -268,5 +268,4 @@
     <string name="scr_transcribe_own_cost">आपकी API कुंजी · 0 Scanly क्रेडिट। आपका प्रदाता शुल्क ले सकता है।</string>
     <string name="scr_transcribe_rate">हर 3 मिनट या उससे कम की प्रोसेसिंग का 1 क्रेडिट।</string>
     <string name="scr_transcribe_estimate">अनुमानित लागत %1$s है। अंतिम लागत प्रोसेस हुए ऑडियो की अवधि पर निर्भर है।</string>
-    <string name="scr_transcribe_passes">ऑटो मोड फ़ॉर्मैटिंग के लिए ऑडियो दो बार प्रोसेस कर सकता है। एक बार के लिए भाषा चुनें।</string>
 </resources>

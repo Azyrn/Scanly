@@ -87,9 +87,8 @@
     <string name="scr_text_compose_placeholder">Start typing…</string>
     <!-- Audio to Text -->
     <string name="scr_transcribe_own_cost">Your API key · 0 Scanly credits. Your provider may charge you.</string>
-    <string name="scr_transcribe_rate">1 credit per 3 minutes processed, rounded up.</string>
+    <string name="scr_transcribe_rate">1 credit per 3 minutes of audio, rounded up.</string>
     <string name="scr_transcribe_estimate">Estimated cost is %1$s. Final cost depends on audio time processed.</string>
-    <string name="scr_transcribe_passes">Auto can process the audio twice for formatting. Choose a language for one pass.</string>
     <string name="scr_transcribe_mic_denied">Scanly needs microphone access to record. Allow it in Settings, or choose a file.</string>
     <string name="scr_transcribe_your_transcripts">Your transcripts</string>
     <string name="scr_transcribe_delete_title">Delete transcript?</string>

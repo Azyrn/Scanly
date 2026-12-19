@@ -646,9 +646,6 @@ private fun PendingPanel(state: TranscribeUiState, onTranscribe: () -> Unit, onR
                     },
                     style = MaterialTheme.typography.bodyMedium
                 )
-                if (!pending.ownKey && state.options.passes > 1) {
-                    Text(stringResource(R.string.scr_transcribe_passes), style = MaterialTheme.typography.bodySmall)
-                }
             }
             Button(
                 onClick = onTranscribe,

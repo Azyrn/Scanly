@@ -279,5 +279,4 @@
     <string name="scr_transcribe_own_cost">Dein API-Key · 0 Scanly-Credits. Anbieter kann abrechnen.</string>
     <string name="scr_transcribe_rate">1 Credit je 3 Min. Audio, aufgerundet.</string>
     <string name="scr_transcribe_estimate">Geschätzt: %1$s. Endkosten hängen von der Audiodauer ab.</string>
-    <string name="scr_transcribe_passes">Auto kann Audio zum Formatieren zweimal verarbeiten. Mit Sprache nur einmal.</string>
 </resources>

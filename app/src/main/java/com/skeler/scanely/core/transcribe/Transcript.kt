@@ -4,7 +4,7 @@ import com.skeler.scanely.core.network.TranscriptDto
 import kotlinx.serialization.Serializable
 
 /**
- * What the user chose for one transcription. [language] null is auto-detect, which costs a second
+ * What the user chose for one transcription. [language] null is auto-detect, which may require a second
  * provider pass when [formatNumbers] is on — the server refuses formatting without a language.
  */
 data class TranscribeOptions(
@@ -14,13 +14,10 @@ data class TranscribeOptions(
     val keepFillerWords: Boolean = false,
     val keyTerms: List<String> = emptyList()
 ) {
-    /** Provider passes this request will be billed for. Mirrors `routes/transcribe.ts`. */
-    val passes: Int get() = if (language == null && formatNumbers) 2 else 1
-
     fun estimatedCredits(durationMs: Long, secondsPerCredit: Int, ownKey: Boolean): Int {
         if (ownKey) return 0
         val unitMs = (secondsPerCredit.takeIf { it > 0 } ?: 180) * 1000L
-        return ((durationMs * passes + unitMs - 1) / unitMs).toInt().coerceAtLeast(1)
+        return ((durationMs + unitMs - 1) / unitMs).toInt().coerceAtLeast(1)
     }
 
     companion object {

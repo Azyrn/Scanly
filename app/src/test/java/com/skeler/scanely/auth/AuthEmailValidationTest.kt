@@ -22,36 +22,36 @@ class AuthEmailValidationTest {
     private val viewModel = AuthViewModel(EnglishStrings.context(), auth, mock(EntitlementRepository::class.java))
 
     @Test fun `Gmail typo is flagged immediately and never submitted or autocorrected`() {
-        viewModel.onEmailChange(" Reader@Gmail.Con ")
+        viewModel.onEmailChange(" @Gmail.Con ")
         assertEquals(R.string.auth_val_gmail_typo, viewModel.uiState.value.emailErrorRes)
         viewModel.sendPasswordReset()
         viewModel.onPasswordChange("password")
         viewModel.submit()
         viewModel.toggleMode()
         viewModel.submit()
-        assertEquals(" Reader@Gmail.Con ", viewModel.uiState.value.email)
+        assertEquals(" @Gmail.Con ", viewModel.uiState.value.email)
         verify(auth).currentUser
         verifyNoMoreInteractions(auth)
 
-        viewModel.onEmailChange("reader@gmail.com")
+        viewModel.onEmailChange("reader@example.com")
         assertNull(viewModel.uiState.value.emailErrorRes)
     }
 
     @Test fun `reset distinguishes missing and malformed addresses without interrupting typing`() {
         viewModel.sendPasswordReset()
         assertEquals(R.string.auth_val_email_required, viewModel.uiState.value.emailErrorRes)
-        for (email in listOf("reader@", "reader@gmail", "a..b@gmail.com", "reader@gmail..com", "a.@gmail.com")) {
+        for (email in listOf("reader@", "reader.example.com", "a..b@example.com", ".reader@example.org", "a.@example.com")) {
             viewModel.onEmailChange(email)
             assertNull(viewModel.uiState.value.emailErrorRes)
             viewModel.sendPasswordReset()
             assertEquals(email, R.string.auth_val_invalid_email, viewModel.uiState.value.emailErrorRes)
         }
-        viewModel.onEmailChange("reader+tag@example.co.uk")
+        viewModel.onEmailChange("reader+tag@example.org")
         assertNull(viewModel.uiState.value.emailErrorRes)
     }
 
     @Test fun `valid addresses pass the format check`() {
-        for (email in listOf(" Reader@Gmail.Com ", "reader+tag@example.co.uk", "a@gmail.consulting")) {
+        for (email in listOf(" Reader@Example.Com ", "reader+tag@example.org", "a@example.com")) {
             assertNull(email, AuthUiState(email = email, emailChecked = true).emailErrorRes)
         }
     }

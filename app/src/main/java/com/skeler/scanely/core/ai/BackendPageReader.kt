@@ -14,7 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.io.File
 import java.io.IOException
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,7 +44,8 @@ internal class BackendPageReader @Inject constructor(
     private val charges: ConversionCharges,
     private val prompt: OnlineReadingPrompt,
     private val auth: AuthRepository,
-    private val network: NetworkObserver
+    private val network: NetworkObserver,
+    private val jobs: PendingJobKeys
 ) : CloudPageReader {
 
     override suspend fun read(document: ToolDocument, pages: List<Int>, scratch: File): Map<Int, List<OcrBlock>> {
@@ -54,7 +54,13 @@ internal class BackendPageReader @Inject constructor(
         val subset = File(scratch, "cloud-ocr-pages.pdf")
         val plain = File(scratch, "cloud-ocr.pdf")
         val read = try {
-            upload(document, pages, subset, plain)?.let { readPages(it, pages) }.orEmpty()
+            upload(document, pages, subset, plain)?.let {
+                // qpdf can change the output file ID on a retry. Identify the original and page order.
+                val job = jobs.begin(document.file, "pdf-to-word:$pages")
+                readPages(it, pages, job.key).also { result ->
+                    if (result.isNotEmpty()) jobs.complete(job)
+                }
+            }.orEmpty()
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -78,8 +84,7 @@ internal class BackendPageReader @Inject constructor(
         return if (qpdf.decrypt(subset, plain, document.password) == QpdfResult.Ok) plain else null
     }
 
-    private suspend fun readPages(upload: File, pages: List<Int>): Map<Int, List<OcrBlock>> {
-        val key = UUID.randomUUID().toString()
+    private suspend fun readPages(upload: File, pages: List<Int>, key: String): Map<Int, List<OcrBlock>> {
         // Named before it is sent: the server bills a read the moment it succeeds there, so an
         // answer lost on the way back must still leave a charge to collect or give back. A
         // cancelled run leaves the key here for ToolRunGuard's refund.

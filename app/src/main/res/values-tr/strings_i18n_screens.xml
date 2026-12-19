@@ -279,5 +279,4 @@
     <string name="scr_transcribe_own_cost">Kendi API anahtarınız · 0 Scanly kredisi. Sağlayıcınız ücret alabilir.</string>
     <string name="scr_transcribe_rate">İşlenen her 3 dakika için 1 kredi, yukarı yuvarlanır.</string>
     <string name="scr_transcribe_estimate">Tahmini maliyet %1$s. Kesin ücret işlenen ses süresine bağlıdır.</string>
-    <string name="scr_transcribe_passes">Otomatik algılama biçimlendirme için sesi iki kez işleyebilir. Tek geçiş için bir dil seçin.</string>
 </resources>

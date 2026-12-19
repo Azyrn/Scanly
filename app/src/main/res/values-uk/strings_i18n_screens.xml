@@ -309,5 +309,4 @@
     <string name="scr_transcribe_own_cost">Ваш API-ключ · 0 кредитів. Постачальник може брати плату.</string>
     <string name="scr_transcribe_rate">1 кредит за 3 хв обробки, з округленням.</string>
     <string name="scr_transcribe_estimate">Оцінка: %1$s. Підсумок залежить від обробленого аудіо.</string>
-    <string name="scr_transcribe_passes">Авто може обробити аудіо двічі. Виберіть мову для одного проходу.</string>
 </resources>

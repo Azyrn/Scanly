@@ -1,6 +1,7 @@
 package com.skeler.scanely.core.transcribe
 
 import android.content.Context
+import com.skeler.scanely.core.ai.PendingJobKeys
 import com.skeler.scanely.core.ai.GenerativeAiService
 import com.skeler.scanely.core.billing.EntitlementRepository
 import com.skeler.scanely.core.network.TranscriptDto
@@ -37,7 +38,8 @@ class TranscriptSaveFailureTest {
         mock(AudioPreparer::class.java),
         service,
         store,
-        mock(EntitlementRepository::class.java)
+        mock(EntitlementRepository::class.java),
+        PendingJobKeys(filesDir)
     )
 
     private val recording = File(filesDir, "take.m4a").apply { writeBytes(ByteArray(16)) }

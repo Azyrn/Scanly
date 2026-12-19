@@ -7,6 +7,7 @@ import com.skeler.scanely.core.ai.AiEvent
 import com.skeler.scanely.core.ai.AiResult
 import com.skeler.scanely.core.ai.AiStage
 import com.skeler.scanely.core.ai.GenerativeAiService
+import com.skeler.scanely.core.ai.PendingJobKeys
 import com.skeler.scanely.core.ai.TranscriptionResult
 import com.skeler.scanely.core.billing.EntitlementRepository
 import com.skeler.scanely.core.network.TranscriptDto
@@ -20,9 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.security.MessageDigest
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,7 +40,8 @@ class TranscriptionRunner @Inject constructor(
     private val preparer: AudioPreparer,
     private val service: GenerativeAiService,
     private val store: TranscriptStore,
-    private val entitlements: EntitlementRepository
+    private val entitlements: EntitlementRepository,
+    private val jobs: PendingJobKeys
 ) {
     sealed interface Source {
         val title: String
@@ -84,7 +85,12 @@ class TranscriptionRunner @Inject constructor(
     @Volatile
     private var settled = true
 
-    private class Unsaved(val source: Source, val transcript: TranscriptDto, val audio: File)
+    private class Unsaved(
+        val source: Source,
+        val transcript: TranscriptDto,
+        val audio: File,
+        val request: PendingJobKeys.Job?
+    )
     private var unsaved: Unsaved? = null
 
     fun start(source: Source, options: TranscribeOptions) {
@@ -128,7 +134,7 @@ class TranscriptionRunner @Inject constructor(
         settled = false
         return scope.launch {
             previous?.join()
-            keep(pending.source, pending.transcript, pending.audio)
+            keep(pending.source, pending.transcript, pending.audio, pending.request)
         }.also { job = it }
     }
 
@@ -145,6 +151,7 @@ class TranscriptionRunner @Inject constructor(
                 // A file passed through untouched that the Worker cannot measure — an unusual MP4
                 // layout, say — gets one more chance as a re-encoded copy. Nothing was billed.
                 if (first.isUnmeasurable) {
+                    jobs.complete(first.request)
                     first.prepared.file.delete()
                     attempt(source, options, limits, forceTranscode = true)
                 } else {
@@ -153,7 +160,9 @@ class TranscriptionRunner @Inject constructor(
             } ?: return
 
         when (val result = attempt.result) {
-            is TranscriptionResult.Success -> keep(source, result.transcript, attempt.prepared.file)
+            is TranscriptionResult.Success -> {
+                keep(source, result.transcript, attempt.prepared.file, attempt.request)
+            }
             is TranscriptionResult.Failure -> {
                 attempt.prepared.file.delete()
                 // Quota may have moved, and the paywall reads it.
@@ -168,13 +177,18 @@ class TranscriptionRunner @Inject constructor(
      * [retrySave] rather than throwing out of the runner's scope, which would crash the app and leave
      * the screen on "transcribing" with the credits spent and nothing to show.
      */
-    internal suspend fun keep(source: Source, transcript: TranscriptDto, audio: File) {
+    internal suspend fun keep(
+        source: Source,
+        transcript: TranscriptDto,
+        audio: File,
+        request: PendingJobKeys.Job? = null
+    ) {
         val saved = try {
             store.save(source.title, transcript, audio)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            unsaved = Unsaved(source, transcript, audio)
+            unsaved = Unsaved(source, transcript, audio, request)
             entitlements.refresh()
             settle(
                 State.SaveFailed(
@@ -186,6 +200,7 @@ class TranscriptionRunner @Inject constructor(
             return
         }
         unsaved = null
+        if (request != null) jobs.complete(request)
         if (source is Source.Recorded) source.file.delete()
         entitlements.refresh()
         settle(State.Done(saved.id))
@@ -193,13 +208,17 @@ class TranscriptionRunner @Inject constructor(
 
     private class Limits(val maxUpload: Long, val maxAudioMs: Long)
 
-    private class Attempt(val prepared: AudioPreparer.PreparedAudio, val result: TranscriptionResult) {
+    private class Attempt(
+        val prepared: AudioPreparer.PreparedAudio,
+        val result: TranscriptionResult,
+        val request: PendingJobKeys.Job
+    ) {
         val isUnmeasurable: Boolean
             get() = result is TranscriptionResult.Failure &&
                 result.error.code == "unsupported_format" && !prepared.transcoded
     }
 
-    /** Prepares and uploads once, under the recording's own idempotency key ([requestKey]). Null if preparing failed. */
+    /** Prepares and uploads once, under the pending recording's job ID. Null if preparing failed. */
     private suspend fun attempt(
         source: Source,
         options: TranscribeOptions,
@@ -213,7 +232,14 @@ class TranscriptionRunner @Inject constructor(
             fail(AiResult.Error(e.message ?: context.getString(R.string.tx_prepare_failed)))
             return null
         }
-        return Attempt(prepared, upload(prepared, options, requestKey(prepared.file, options)))
+        val request = try {
+            jobs.begin(prepared.file, "transcribe:$options")
+        } catch (_: IOException) {
+            prepared.file.delete()
+            fail(AiResult.Error(context.getString(R.string.tx_prepare_failed)))
+            return null
+        }
+        return Attempt(prepared, upload(prepared, options, request.key), request)
     }
 
     private suspend fun prepare(
@@ -272,30 +298,7 @@ class TranscriptionRunner @Inject constructor(
         _state.value = outcome
     }
 
-    /**
-     * The idempotency key for sending [audio] with [options]: the same recording with the same options
-     * is the same key, in any run of the app. The Worker finishes and bills a transcription even after
-     * the phone has gone (a dropped connection, a killed app) and replays its stored answer to the same
-     * key without billing again (routes/transcribe.ts, idempotency.ts), so Try again gets the paid-for
-     * transcript instead of paying twice. A random key held in memory would lose that on every retry.
-     */
-    private suspend fun requestKey(audio: File, options: TranscribeOptions): String = withContext(Dispatchers.IO) {
-        val digest = MessageDigest.getInstance(KEY_DIGEST)
-        digest.update(options.toString().toByteArray())
-        audio.inputStream().use { input ->
-            val buffer = ByteArray(DIGEST_BUFFER_BYTES)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        "tx-" + digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
     private companion object {
-        const val KEY_DIGEST = "SHA-256"
-        const val DIGEST_BUFFER_BYTES = 64 * 1024
         const val DEFAULT_MAX_UPLOAD = 5L * 1024 * 1024
         const val DEFAULT_MAX_MINUTES = 10
         const val MS_PER_MINUTE = 60_000L

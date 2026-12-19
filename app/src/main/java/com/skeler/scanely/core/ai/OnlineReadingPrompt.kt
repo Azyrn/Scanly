@@ -9,9 +9,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,8 +36,7 @@ class OnlineReadingPrompt @Inject constructor(private val entitlements: Entitlem
 
     /** True to read [count] pages online for [count] credits; false to convert with the PDF's own text. */
     suspend fun ask(count: Int): Boolean {
-        refreshBalance()
-        withTimeoutOrNull(BALANCE_WAIT_MS) { entitlements.status.first { !it.isRefreshing } }
+        // Show the cached balance without a network request. The Worker authorizes the actual charge.
         val pending = CompletableDeferred<Boolean>().also { answer = it }
         _pages.value = count
         return try {
@@ -70,8 +67,4 @@ class OnlineReadingPrompt @Inject constructor(private val entitlements: Entitlem
 
     /** After an ad or a purchase, so the question shows the new balance. */
     fun refreshBalance() = entitlements.refresh()
-
-    private companion object {
-        const val BALANCE_WAIT_MS = 3_000L
-    }
 }

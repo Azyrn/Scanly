@@ -28,7 +28,9 @@ class BackendPageReaderPromptTest {
     private val prompt = mock(OnlineReadingPrompt::class.java)
     private val auth = mock(AuthRepository::class.java)
     private val network = mock(NetworkObserver::class.java)
-    private val reader = BackendPageReader(client, qpdf, mock(ConversionCharges::class.java), prompt, auth, network)
+    private val reader by lazy {
+        BackendPageReader(client, qpdf, mock(ConversionCharges::class.java), prompt, auth, network, PendingJobKeys(folder.root))
+    }
     private fun document() = ToolDocument(folder.newFile("a.pdf"), "a.pdf", 1, 5, "", false)
 
     private fun online(signedIn: Boolean = true, connected: Boolean = true) {

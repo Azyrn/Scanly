@@ -294,5 +294,4 @@
     <string name="scr_transcribe_own_cost">Tu clave API · 0 créditos de Scanly. Tu proveedor puede cobrarte.</string>
     <string name="scr_transcribe_rate">1 crédito por 3 min procesados, redondeado.</string>
     <string name="scr_transcribe_estimate">Coste estimado: %1$s. El final depende del audio procesado.</string>
-    <string name="scr_transcribe_passes">Auto puede procesar el audio dos veces. Elige un idioma para una pasada.</string>
 </resources>

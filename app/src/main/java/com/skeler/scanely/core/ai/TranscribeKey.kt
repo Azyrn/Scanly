@@ -6,7 +6,7 @@ import java.security.MessageDigest
 /**
  * The idempotency key one transcription is sent with, given where it runs.
  *
- * The recording's own key ([recordingKey]: its bytes and options) lets a retry replay a transcript
+ * The recording's own key ([recordingKey]: a job ID retained for the same bytes and options) lets a retry replay a transcript
  * already paid for. Without the route in it, the same recording sent again after the user changed
  * Audio to Text's row (Scanly credits ↔ their key, or another key or model) replayed the earlier
  * answer instead of running where they now chose. On Scanly credits the key is unchanged; on an own

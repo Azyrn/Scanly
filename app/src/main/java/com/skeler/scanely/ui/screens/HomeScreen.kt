@@ -3,6 +3,7 @@ package com.skeler.scanely.ui.screens
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarDuration
@@ -899,8 +901,14 @@ private fun PlayUpdateAction(update: PlayUpdate, onShowNotes: () -> Unit) {
                 if (progress == null) {
                     CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 2.5.dp)
                 } else {
+                    // Play reports the download in jumps; the ring sweeps on to each point instead.
+                    val reached by animateFloatAsState(
+                        targetValue = progress,
+                        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                        label = "updateDownload"
+                    )
                     CircularProgressIndicator(
-                        progress = { progress },
+                        progress = { reached },
                         modifier = Modifier.size(32.dp),
                         strokeWidth = 2.5.dp
                     )

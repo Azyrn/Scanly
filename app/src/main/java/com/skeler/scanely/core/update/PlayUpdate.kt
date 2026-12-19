@@ -145,11 +145,15 @@ fun rememberPlayUpdate(): PlayUpdate {
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var notesSeenVersionCode by remember { mutableIntStateOf(prefs.getInt(KEY_NOTES_SEEN, 0)) }
 
+    // Play can take seconds to report the download it was just told to start, and closing its sheet
+    // resumes Home: that one check must not put the offer back over the progress ring.
+    var justAccepted by remember { mutableStateOf(false) }
+
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        // Declining Play's sheet leaves the update on offer; accepting is reported by the listener.
-        if (result.resultCode != Activity.RESULT_OK) state = PlayUpdateState.Available
+        justAccepted = result.resultCode == Activity.RESULT_OK
+        state = if (justAccepted) PlayUpdateState.Downloading(null) else PlayUpdateState.Available
     }
 
     DisposableEffect(manager) {
@@ -163,7 +167,8 @@ fun rememberPlayUpdate(): PlayUpdate {
     LaunchedEffect(lifecycle, manager) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val (current, versionCode) = manager.currentState()
-            state = current
+            if (!(justAccepted && current == PlayUpdateState.Available)) state = current
+            justAccepted = false
             if (versionCode > 0) availableVersionCode = versionCode
         }
     }
@@ -272,7 +277,6 @@ private class ScriptedFakeUpdateManager(context: Context) : FakeAppUpdateManager
 
     init {
         setUpdateAvailable(BuildConfig.VERSION_CODE + 1, AppUpdateType.FLEXIBLE)
-        setTotalBytesToDownload(FAKE_DOWNLOAD_BYTES)
     }
 
     override fun startUpdateFlowForResult(
@@ -285,6 +289,8 @@ private class ScriptedFakeUpdateManager(context: Context) : FakeAppUpdateManager
             main.postDelayed({
                 userAcceptsUpdate()
                 downloadStarts()
+                // Ignored before the download starts, which left the ring spinning with no size.
+                setTotalBytesToDownload(FAKE_DOWNLOAD_BYTES)
                 downloadStep(0)
             }, FAKE_SHEET_MS)
         }

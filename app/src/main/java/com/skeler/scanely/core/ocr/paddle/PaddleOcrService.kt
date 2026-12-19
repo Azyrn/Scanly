@@ -13,8 +13,12 @@ import com.skeler.scanely.core.ocr.TextBlockData
 import com.skeler.scanely.settings.data.SettingsKeys
 import com.skeler.scanely.settings.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -66,10 +70,16 @@ class PaddleOcrService @Inject constructor(
     private val pdfRendererHelper: PdfRendererHelper
 ) {
 
+    // One page at a time: a scan started while a cancelled one finishes its last inference waits for
+    // it, instead of both holding page-sized buffers and competing for the same cores.
+    private val oneAtATime = Mutex()
+
+    suspend fun recognize(bitmap: Bitmap): OcrResult = oneAtATime.withLock { recognizePage(bitmap) }
+
     // Throwable on purpose: ORT runs native code, and an OutOfMemoryError on a huge page must end
     // as a failed scan rather than a crash.
     @Suppress("TooGenericExceptionCaught")
-    suspend fun recognize(bitmap: Bitmap): OcrResult = withContext(Dispatchers.Default) {
+    private suspend fun recognizePage(bitmap: Bitmap): OcrResult = withContext(Dispatchers.Default) {
         val derived = mutableListOf<Bitmap>()
         try {
             val options = ReadOptions(
@@ -78,9 +88,14 @@ class PaddleOcrService @Inject constructor(
                 unwarp = settings.getBoolean(SettingsKeys.PADDLE_DOC_UNWARP).first(),
                 lineOrientation = settings.getBoolean(SettingsKeys.PADDLE_LINE_ORIENTATION).first()
             )
-            val read = bestRead(orientedPage(bitmap, options, derived), options, derived)
-                ?: return@withContext OcrResult.Empty
-            toResult(read)
+            val structure = settings.getBoolean(SettingsKeys.PADDLE_STRUCTURE).first()
+            runInterruptible {
+                bestRead(orientedPage(bitmap, options, derived), options, derived)
+                    ?.let { toResult(it, structure) }
+                    ?: OcrResult.Empty
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Log.e(TAG, "Paddle recognition failed", e)
             OcrResult.Error(e.message ?: context.getString(R.string.ocr_err_recognition))
@@ -121,7 +136,7 @@ class PaddleOcrService @Inject constructor(
     }
 
     /** [read]'s lines in reading order, low-confidence ones dropped, as the scan's result. */
-    private suspend fun toResult(read: PageRead): OcrResult {
+    private fun toResult(read: PageRead, structure: Boolean): OcrResult {
         val quads = read.quads
         val recognized = read.lines
 
@@ -141,7 +156,7 @@ class PaddleOcrService @Inject constructor(
         }
         if (kept.isEmpty()) return OcrResult.Empty
 
-        val markdown = if (settings.getBoolean(SettingsKeys.PADDLE_STRUCTURE).first()) {
+        val markdown = if (structure) {
             structuredMarkdown(read.page, ordered, kept, lines)
         } else {
             null
@@ -219,8 +234,11 @@ class PaddleOcrService @Inject constructor(
             val pages = PdfPages()
 
             suspend fun process(index: Int, bitmap: Bitmap) {
-                pages.add(index, recognize(bitmap))
-                bitmap.recycle()
+                try {
+                    pages.add(index, recognize(bitmap))
+                } finally {
+                    bitmap.recycle()
+                }
             }
 
             if (pageIndex != null) {

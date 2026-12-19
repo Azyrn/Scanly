@@ -110,8 +110,17 @@ internal class OrtSessionPool(
         return session to recCharsets.getValue(effective)
     }
 
+    /**
+     * Native inference cannot be interrupted, so a cancelled scan ends here, before its next one.
+     * The caller's `runInterruptible` turns a coroutine's cancellation into this thread's interrupt.
+     */
+    private fun stopIfInterrupted() {
+        if (Thread.interrupted()) throw InterruptedException("OCR cancelled")
+    }
+
     /** Runs [block] under the read lock, so no session it uses can be closed under it. */
     fun <T> withSessions(block: () -> T): T {
+        stopIfInterrupted()
         try {
             return sessionLock.read(block)
         } finally {
@@ -126,6 +135,7 @@ internal class OrtSessionPool(
         inputName: String? = null,
         decode: (FloatBuffer, LongArray) -> T
     ): T {
+        stopIfInterrupted()
         val name = inputName ?: session.inputNames.first()
         OnnxTensor.createTensor(env, input, shape).use { tensor ->
             session.run(mapOf(name to tensor), runOptions).use { result ->

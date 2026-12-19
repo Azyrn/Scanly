@@ -201,7 +201,10 @@ fun UnifiedResultsScreen() {
                             hasText = uiState.hasText
                         )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        // The view chips already carry 8dp of touch-target padding above and below.
+                        if (sections.showBarcodes || markdownSource == null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
 
                         if (sections.showBarcodes) {
                             ResultsSectionHeader(
@@ -240,7 +243,7 @@ fun UnifiedResultsScreen() {
                                     label = { Text("Markdown") }
                                 )
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(2.dp))
                         }
 
                         if (sections.showText) {

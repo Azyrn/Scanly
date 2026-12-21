@@ -393,6 +393,9 @@ room {
 
 dependencies {
     constraints {
+        implementation(libs.androidx.navigationevent) {
+            because("1.1.x crashes when a menu closes while a back swipe is still moving (b/515890298)")
+        }
         // play-services-ads drags in WorkManager 2.7.0, which predates the behaviour changes
         // this app's targetSdk assumes. Nothing here calls WorkManager; this only floors it.
         implementation(libs.androidx.work.runtime) {

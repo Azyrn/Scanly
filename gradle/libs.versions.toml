@@ -38,7 +38,7 @@ retrofitKotlinxConverter = "1.0.0"
 benchmarkMacro = "1.5.0"
 uiautomator = "2.4.1"
 profileInstaller = "1.4.1"
-playServicesAds = "25.5.0"
+playServicesAds = "25.6.0"
 # Asks Play whether a newer version is published (Home shows an update icon).
 playAppUpdate = "2.1.0"
 userMessagingPlatform = "4.0.0"

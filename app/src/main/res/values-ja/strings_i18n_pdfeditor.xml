@@ -221,4 +221,6 @@
     <string name="sig_err_algorithm">%1$s 鍵での署名は非対応です。</string>
     <string name="pdf_open_with">他のアプリで…</string>
     <string name="pdf_share_chooser">共有</string>
+    <string name="pe_discard_title">変更を破棄しますか？</string>
+    <string name="pe_discard_body">このPDFの未保存の変更は失われます。</string>
 </resources>

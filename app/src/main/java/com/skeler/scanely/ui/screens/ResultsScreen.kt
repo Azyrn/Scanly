@@ -2,9 +2,6 @@
 
 package com.skeler.scanely.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -85,6 +82,7 @@ import com.skeler.scanely.ui.components.TextExportFormat
 import com.skeler.scanely.ui.components.TranslatingContent
 import com.skeler.scanely.ui.components.TranslationLanguages
 import com.skeler.scanely.ui.components.UnclearPassagesNotice
+import com.skeler.scanely.ui.components.copyText
 import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
 import com.skeler.scanely.ui.components.rememberMarkdownPrinter
@@ -406,7 +404,7 @@ fun ResultsScreen() {
                                         {
                                             ExtractedFieldsCard(
                                                 it,
-                                                onCopyJson = { json -> copyToClipboard(context, json) }
+                                                onCopyJson = { json -> copyText(context, json) }
                                             )
                                         }
                                     },
@@ -466,7 +464,7 @@ fun ResultsScreen() {
                                     ExtractedTextActions(
                                         state = textState,
                                         text = visibleText,
-                                        onCopy = { copyToClipboard(context, visibleText) },
+                                        onCopy = { copyText(context, visibleText) },
                                         onExport = { format -> exportText(preview, format) },
                                         exportFormats = exportFormats,
                                         disabledFormats = disabledFormats,
@@ -583,12 +581,6 @@ private fun <T> rememberLastWhile(value: T, keep: Boolean): T {
 private data class ParsedResult(val plain: String, val markdown: String?)
 
 private enum class ResultView { PLAIN, MARKDOWN, JSON }
-
-private fun copyToClipboard(context: Context, text: String) {
-    val clipboard = context.getSystemService(ClipboardManager::class.java)
-    clipboard.setPrimaryClip(ClipData.newPlainText("Extracted Text", text))
-    Toast.makeText(context, context.getString(R.string.scr_copied_to_clipboard), Toast.LENGTH_SHORT).show()
-}
 
 /** An AI run that produced nothing, said plainly, with the button below as the way forward. */
 @Composable

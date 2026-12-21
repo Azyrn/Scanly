@@ -286,7 +286,7 @@ private fun MarkdownImage(block: MdBlock.Image, base64: String?) {
 @Composable
 private fun MarkdownTable(table: MdBlock.Table) {
     val outline = MaterialTheme.colorScheme.outlineVariant
-    val widths = rememberBackgroundValue(table, emptyList<androidx.compose.ui.unit.Dp>()) {
+    val widths = remember(table) {
         table.header.indices.map { column ->
             val longest = (listOf(table.header) + table.rows)
                 .maxOf { row -> row.getOrElse(column) { "" }.length }
@@ -311,7 +311,7 @@ private fun MarkdownTable(table: MdBlock.Table) {
                 background = MaterialTheme.colorScheme.surfaceContainerHigh,
                 bold = true
             )
-            table.rows.forEachIndexed { index, row ->
+            BlocksOnDemand(remember(table) { table.rows.withIndex().toList() }) { (index, row) ->
                 HorizontalDivider(thickness = 1.dp, color = outline)
                 TableRow(
                     cells = row,
@@ -376,27 +376,35 @@ private fun bodyStyle() = MaterialTheme.typography.bodyLarge.copy(
 private fun inline(text: String): AnnotatedString {
     val codeBackground = MaterialTheme.colorScheme.surfaceContainerHigh
     val linkColor = MaterialTheme.colorScheme.primary
+    // An ordinary paragraph takes microseconds; parsed later it would first be laid out empty, then jump.
+    if (text.length <= INLINE_AT_ONCE_CHARS) {
+        return remember(text, codeBackground, linkColor) { styled(text, codeBackground, linkColor) }
+    }
     return rememberBackgroundValue(Triple(text, codeBackground, linkColor), AnnotatedString("")) {
-        buildAnnotatedString {
-            MarkdownParser.parseInline(text).forEach { span ->
-                val decorations = listOfNotNull(
-                    TextDecoration.Underline.takeIf { span.underline || span.link != null },
-                    TextDecoration.LineThrough.takeIf { span.strike }
-                )
-                withStyle(
-                    SpanStyle(
-                        fontWeight = if (span.bold) FontWeight.Bold else null,
-                        fontStyle = if (span.italic) FontStyle.Italic else null,
-                        fontFamily = if (span.code) FontFamily.Monospace else null,
-                        background = if (span.code) codeBackground else Color.Unspecified,
-                        color = if (span.link != null) linkColor else Color.Unspecified,
-                        textDecoration = decorations.takeIf { it.isNotEmpty() }
-                            ?.let { TextDecoration.combine(it) }
-                    )
-                ) {
-                    append(span.text)
-                }
-            }
+        styled(text, codeBackground, linkColor)
+    }
+}
+
+private const val INLINE_AT_ONCE_CHARS = 2_000
+
+private fun styled(text: String, codeBackground: Color, linkColor: Color): AnnotatedString = buildAnnotatedString {
+    MarkdownParser.parseInline(text).forEach { span ->
+        val decorations = listOfNotNull(
+            TextDecoration.Underline.takeIf { span.underline || span.link != null },
+            TextDecoration.LineThrough.takeIf { span.strike }
+        )
+        withStyle(
+            SpanStyle(
+                fontWeight = if (span.bold) FontWeight.Bold else null,
+                fontStyle = if (span.italic) FontStyle.Italic else null,
+                fontFamily = if (span.code) FontFamily.Monospace else null,
+                background = if (span.code) codeBackground else Color.Unspecified,
+                color = if (span.link != null) linkColor else Color.Unspecified,
+                textDecoration = decorations.takeIf { it.isNotEmpty() }
+                    ?.let { TextDecoration.combine(it) }
+            )
+        ) {
+            append(span.text)
         }
     }
 }

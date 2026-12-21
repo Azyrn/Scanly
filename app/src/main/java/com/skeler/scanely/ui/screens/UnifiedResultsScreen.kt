@@ -2,9 +2,6 @@
 
 package com.skeler.scanely.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -47,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +67,7 @@ import com.skeler.scanely.ui.components.ScanActionCard
 import com.skeler.scanely.ui.components.ScanResultSkeleton
 import com.skeler.scanely.ui.components.TEXT_EXPORT_FORMATS
 import com.skeler.scanely.ui.components.TextExportFormat
+import com.skeler.scanely.ui.components.copyText
 import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
 import com.skeler.scanely.ui.components.rememberTextExporter
@@ -81,7 +78,6 @@ import com.skeler.scanely.ui.viewmodel.UnifiedScanViewModel
 @Composable
 fun UnifiedResultsScreen() {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val activity = LocalActivity.current as ComponentActivity
     val unifiedViewModel: UnifiedScanViewModel = hiltViewModel(activity)
     val navigator = LocalNavigator.current
@@ -108,11 +104,7 @@ fun UnifiedResultsScreen() {
     val disabledFormats = rememberBackgroundValue(preview, setOf(TextExportFormat.CSV)) { unavailableFormats(preview) }
 
     val textState = rememberExtractedTextState(visibleText)
-    val onCopyExtracted = {
-        val clipboard = context.getSystemService(ClipboardManager::class.java)
-        clipboard.setPrimaryClip(ClipData.newPlainText("Extracted Text", visibleText))
-        Toast.makeText(context, resources.getString(R.string.scr_copied_to_clipboard), Toast.LENGTH_SHORT).show()
-    }
+    val onCopyExtracted = { copyText(context, visibleText) }
 
     val onBack: () -> Unit = { navigator.back() }
 

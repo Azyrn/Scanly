@@ -2,8 +2,6 @@
 
 package com.skeler.scanely.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -95,6 +93,7 @@ import com.skeler.scanely.ui.components.ExportContent
 import com.skeler.scanely.ui.components.ExportNameDialog
 import com.skeler.scanely.ui.components.SaveIcon
 import com.skeler.scanely.ui.components.TextExportFormat
+import com.skeler.scanely.ui.components.copyText
 import com.skeler.scanely.ui.components.rememberStorageAccess
 import com.skeler.scanely.ui.components.rememberTextExporter
 import com.skeler.scanely.ui.viewmodel.PlayerState
@@ -116,7 +115,6 @@ fun TranscriptScreen() {
     var renamingSpeaker by remember { mutableStateOf<Int?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val resources = LocalResources.current
     val exportDocument = rememberTextExporter()
     val exportPlain = rememberPlainExporter()
 
@@ -143,14 +141,7 @@ fun TranscriptScreen() {
                 actions = {
                     if (transcript != null && !transcript.isEmpty) {
                         IconButton(onClick = {
-                            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                                ClipData.newPlainText(transcript.title, TranscriptFormats.plainText(transcript))
-                            )
-                            Toast.makeText(
-                                context,
-                                resources.getString(R.string.scr_transcript_copied),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            copyText(context, TranscriptFormats.plainText(transcript), transcript.title)
                         }) {
                             Icon(
                                 CopyIcon,

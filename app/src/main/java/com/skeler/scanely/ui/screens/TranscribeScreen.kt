@@ -260,8 +260,6 @@ fun TranscribeScreen() {
                         onKeyTerms = { showKeyTerms = true }
                     )
                 }
-                item(key = "plan") {
-                }
             }
 
             if (state.recent.isNotEmpty()) {

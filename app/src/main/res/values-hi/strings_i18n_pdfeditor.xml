@@ -228,4 +228,6 @@
     <string name="sig_err_algorithm">%1$s कुंजी से साइन करना समर्थित नहीं है।</string>
     <string name="pdf_open_with">PDF को इससे खोलें…</string>
     <string name="pdf_share_chooser">शेयर करें</string>
+    <string name="pe_discard_title">बदलाव छोड़ दें?</string>
+    <string name="pe_discard_body">इस PDF में ऐसे बदलाव हैं जो अभी सेव नहीं हुए हैं। वे मिट जाएँगे।</string>
 </resources>

@@ -275,9 +275,11 @@ private fun PreviewPage(
         }
 
         TextExportFormat.CSV -> {
-            val rows = remember(content) { tableRows(content) }
+            val rows = rememberBackgroundValue<List<List<String>>?>(content, null) { tableRows(content) }
             Sheet(height = height, color = Paper) {
-                if (rows.isEmpty()) {
+                if (rows == null) {
+                    PageMessage(stringResource(R.string.cmp_preview_rendering_pages), loading = true)
+                } else if (rows.isEmpty()) {
                     PageMessage(stringResource(R.string.cmp_preview_no_table_csv))
                 } else {
                     SheetBody(rows)
@@ -290,7 +292,7 @@ private fun PreviewPage(
         }
 
         TextExportFormat.JSON -> {
-            val json = remember(content, asMarkdown) {
+            val json = rememberBackgroundValue(content to asMarkdown, "") {
                 TextExporter.buildJson(content.text, content.blocks, asMarkdown)
             }
             Sheet(height = height, color = CodePaper) {
@@ -419,7 +421,7 @@ private fun DocumentBody(text: String, asMarkdown: Boolean) {
             if (asMarkdown) {
                 MarkdownContent(text = text)
             } else {
-                Text(
+                TextOnDemand(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 13.sp,
@@ -446,7 +448,7 @@ private fun SheetBody(rows: List<List<String>>) {
             SheetCell(text = "", width = 44.dp, header = true)
             repeat(columns) { column -> SheetCell(text = columnLabel(column), header = true) }
         }
-        rows.forEachIndexed { index, row ->
+        BlocksOnDemand(remember(rows) { rows.withIndex().toList() }) { (index, row) ->
             Row {
                 SheetCell(text = "${index + 1}", width = 44.dp, header = true)
                 repeat(columns) { column ->

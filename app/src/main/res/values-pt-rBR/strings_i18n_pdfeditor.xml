@@ -237,4 +237,6 @@
     <string name="sig_err_algorithm">Assinar com chave %1$s não é suportado.</string>
     <string name="pdf_open_with">Abrir PDF com…</string>
     <string name="pdf_share_chooser">Enviar</string>
+    <string name="pe_discard_title">Descartar as alterações?</string>
+    <string name="pe_discard_body">Este PDF tem alterações não salvas. Elas serão perdidas.</string>
 </resources>

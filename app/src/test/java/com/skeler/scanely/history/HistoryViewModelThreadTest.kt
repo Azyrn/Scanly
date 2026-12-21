@@ -42,7 +42,8 @@ class HistoryViewModelThreadTest {
         }
 
         val viewModel = HistoryViewModel(history)
-        withTimeout(TIMEOUT_MS) { viewModel.historyItems.first { it.isNotEmpty() } }
+        viewModel.loadHistory()
+        withTimeout(TIMEOUT_MS) { viewModel.historyItems.first { !it.isNullOrEmpty() } }
         viewModel.deleteItem(item.id)
         withTimeout(TIMEOUT_MS) { while (threads.size < 2) kotlinx.coroutines.delay(10) }
 

@@ -237,4 +237,6 @@
     <string name="sig_err_algorithm">Clé %1$s non prise en charge.</string>
     <string name="pdf_open_with">Ouvrir PDF avec…</string>
     <string name="pdf_share_chooser">Partager</string>
+    <string name="pe_discard_title">Tout abandonner ?</string>
+    <string name="pe_discard_body">Les modifications non enregistrées seront perdues.</string>
 </resources>

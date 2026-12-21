@@ -46,7 +46,13 @@ class LongResultDeviceTest {
     @Test
     fun markdownOpensSmoothly() = opensSmoothly("markdown") { MarkdownContent(it) }
 
-    private fun opensSmoothly(name: String, content: @Composable (String) -> Unit) {
+    @Test
+    fun jsonOpensSmoothly() = opensSmoothly("json") { CodeTextContent(it) }
+
+    @Test
+    fun tableOpensSmoothly() = opensSmoothly("table", TABLE) { MarkdownContent(it) }
+
+    private fun opensSmoothly(name: String, document: String = DOCUMENT, content: @Composable (String) -> Unit) {
         val shown = mutableStateOf("warm up")
         val scroll = ScrollState(0)
         val stall = MainStall()
@@ -57,7 +63,7 @@ class LongResultDeviceTest {
         val before = heapMb()
         activity.scenario.onActivity {
             stall.start()
-            shown.value = DOCUMENT
+            shown.value = document
         }
         SystemClock.sleep(OPEN_MS)
         activity.scenario.onActivity { stall.stop() }
@@ -127,12 +133,18 @@ class LongResultScrollTest {
     @Test
     fun markdown() = scrollsToTheEnd { MarkdownContent(it) }
 
-    private fun scrollsToTheEnd(content: @Composable (String) -> Unit) {
+    @Test
+    fun json() = scrollsToTheEnd { CodeTextContent(it) }
+
+    @Test
+    fun table() = scrollsToTheEnd(TABLE) { MarkdownContent(it) }
+
+    private fun scrollsToTheEnd(document: String = DOCUMENT, content: @Composable (String) -> Unit) {
         val scroll = ScrollState(0)
-        compose.setContent { Column(Modifier.fillMaxSize().verticalScroll(scroll)) { content(DOCUMENT) } }
+        compose.setContent { Column(Modifier.fillMaxSize().verticalScroll(scroll)) { content(document) } }
         compose.waitUntil(TIMEOUT_MS) {
             compose.runOnIdle { scroll.dispatchRawDelta(SCROLL_STEP_PX) }
-            compose.onAllNodesWithText(LAST_LINE).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(LAST_LINE, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -144,6 +156,7 @@ class LongResultScrollTest {
 
 private const val PAGES = 100
 private const val PARAGRAPHS = 15
+private const val ROWS = 800
 private const val LAST_LINE = "The last line of the document."
 
 private val DOCUMENT = buildString {
@@ -154,4 +167,10 @@ private val DOCUMENT = buildString {
         }
     }
     append(LAST_LINE)
+}
+
+private val TABLE = buildString {
+    append("| No | Item | Amount |\n|---|---|---|\n")
+    repeat(ROWS) { append("| $it | Item number $it of the list | ${it * 3}.00 |\n") }
+    append("| end | $LAST_LINE | 0 |\n")
 }

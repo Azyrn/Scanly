@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Rotate90DegreesCw
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -72,6 +73,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
@@ -146,6 +148,7 @@ fun PdfStudioScreen() {
     var showTools by remember { mutableStateOf(false) }
     var showPaywall by remember { mutableStateOf(false) }
     var cropTarget by remember { mutableStateOf<Int?>(null) }
+    var confirmLeave by remember { mutableStateOf(false) }
 
     val paywallViewModel: PaywallViewModel = hiltViewModel(activity)
     val paywallState by paywallViewModel.state.collectAsStateWithLifecycle()
@@ -196,6 +199,10 @@ fun PdfStudioScreen() {
     // predictive-back preview entirely.
     BackHandler(enabled = state.isSelecting) { vm.clearSelection() }
 
+    // Leaving closes the session and drops every edit not saved yet, so ask first.
+    val askBeforeLeaving = state.isDirty && !state.isSelecting
+    BackHandler(enabled = askBeforeLeaving) { confirmLeave = true }
+
     Scaffold(
         topBar = {
             if (state.isSelecting) {
@@ -212,7 +219,7 @@ fun PdfStudioScreen() {
                     title = state.displayName,
                     canUndo = state.canUndo,
                     canRedo = state.canRedo,
-                    onBack = navigator::back,
+                    onBack = { if (askBeforeLeaving) confirmLeave = true else navigator.back() },
                     onUndo = vm::undo,
                     onRedo = vm::redo,
                     onSelectAll = vm::selectAll
@@ -287,6 +294,27 @@ fun PdfStudioScreen() {
                 vm.cropSelected(fraction)
             },
             onDismiss = { cropTarget = null }
+        )
+    }
+
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text(stringResource(R.string.pe_discard_title)) },
+            text = { Text(stringResource(R.string.pe_discard_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmLeave = false
+                        navigator.back()
+                    }
+                ) {
+                    Text(stringResource(R.string.scr_transcribe_discard), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.scr_scan_review_keep)) }
+            }
         )
     }
 

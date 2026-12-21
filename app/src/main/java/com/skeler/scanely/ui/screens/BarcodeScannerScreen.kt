@@ -3,7 +3,6 @@
 package com.skeler.scanely.ui.screens
 
 import android.Manifest
-import android.content.ClipData
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
@@ -76,8 +75,10 @@ import com.skeler.scanely.ui.components.CameraGestureOverlay
 import com.skeler.scanely.ui.components.ProductDetailSheet
 import com.skeler.scanely.ui.components.ScanningOverlay
 import com.skeler.scanely.ui.components.TextDetailSheet
+import com.skeler.scanely.ui.components.copyText
 import com.skeler.scanely.ui.components.rememberGalleryPicker
 import com.skeler.scanely.ui.viewmodel.UnifiedScanViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -139,13 +140,16 @@ fun BarcodeScannerScreen(
         }
     }
 
+    var lookupJob by remember { mutableStateOf<Job?>(null) }
     fun lookupProduct(barcode: String) {
         showActionsSheet = false
         showProductSheet = true
         isLookupLoading = true
         lookupResult = null
 
-        scope.launch {
+        // A slow answer for the last product must not land on this one.
+        lookupJob?.cancel()
+        lookupJob = scope.launch {
             lookupResult = lookupOrchestrator.lookup(barcode)
             isLookupLoading = false
         }
@@ -313,13 +317,7 @@ fun BarcodeScannerScreen(
             TextDetailSheet(
                 text = text,
                 onCopy = {
-                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Barcode Content", text))
-                    Toast.makeText(
-                        context,
-                        resources.getString(R.string.scr_copied_to_clipboard),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    copyText(context, text, "Barcode Content")
                 },
                 onDismiss = { textToShow = null }
             )

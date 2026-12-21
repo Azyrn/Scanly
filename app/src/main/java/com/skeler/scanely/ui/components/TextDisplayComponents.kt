@@ -129,7 +129,7 @@ fun CodeTextContent(
                     .horizontalScroll(rememberScrollState())
                     .padding(12.dp)
             ) {
-                Text(
+                TextOnDemand(
                     text = text,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = FontFamily.Monospace,
@@ -158,7 +158,8 @@ fun EditableReadableText(
     )
 
     BasicTextField(
-        state = rememberSyncedTextFieldState(value, onValueChange),
+        // Not saveable: the draft is kept by ExtractedTextHolder, and a long one crashes the saved state.
+        state = rememberSyncedTextFieldState(value, onValueChange, saveable = false),
         textStyle = readingStyle,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = modifier

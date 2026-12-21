@@ -220,4 +220,6 @@
     <string name="sig_err_algorithm">%1$s 키로 서명하는 기능은 지원되지 않아요.</string>
     <string name="pdf_open_with">PDF를 앱으로 열기…</string>
     <string name="pdf_share_chooser">공유</string>
+    <string name="pe_discard_title">변경사항을 삭제할까요?</string>
+    <string name="pe_discard_body">이 PDF의 저장하지 않은 변경사항이 사라집니다.</string>
 </resources>

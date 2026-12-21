@@ -18,12 +18,9 @@ class HistoryViewModel @Inject constructor(
     private val historyManager: HistoryManager
 ) : ViewModel() {
 
-    private val _historyItems = MutableStateFlow<List<HistoryItem>>(emptyList())
-    val historyItems: StateFlow<List<HistoryItem>> = _historyItems.asStateFlow()
-
-    init {
-        loadHistory()
-    }
+    /** Null until the first read finishes. */
+    private val _historyItems = MutableStateFlow<List<HistoryItem>?>(null)
+    val historyItems: StateFlow<List<HistoryItem>?> = _historyItems.asStateFlow()
 
     // HistoryManager reads, parses and rewrites a file of up to 50 OCR texts: never on the main thread.
     fun loadHistory() {

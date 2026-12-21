@@ -237,4 +237,6 @@
     <string name="sig_err_algorithm">No se admite firmar con una clave %1$s.</string>
     <string name="pdf_open_with">Abrir PDF con…</string>
     <string name="pdf_share_chooser">Compartir</string>
+    <string name="pe_discard_title">¿Descartar los cambios?</string>
+    <string name="pe_discard_body">Este PDF tiene cambios sin guardar. Se perderán.</string>
 </resources>

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -41,10 +40,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +59,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skeler.scanely.R
 import com.skeler.scanely.core.presentation.components.svg.DynamicColorImageVectors
 import com.skeler.scanely.core.presentation.components.svg.vectors.noSearchResult
@@ -80,18 +79,17 @@ fun HistoryScreen() {
     val historyViewModel: HistoryViewModel = hiltViewModel()
     val navigator = LocalNavigator.current
 
-    val historyItems by historyViewModel.historyItems.collectAsState()
+    val loadedItems by historyViewModel.historyItems.collectAsStateWithLifecycle()
+    val historyItems = loadedItems.orEmpty()
+    // Each time the screen is shown: a result opened from here can be edited before coming back.
+    LaunchedEffect(historyViewModel) { historyViewModel.loadHistory() }
 
     val topBarScrollBehavior =
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
-    var lastScrollOffset by remember { mutableIntStateOf(0) }
+    // Expanded at the top, when everything fits, and while scrolling up; collapsed otherwise.
     val isFabExpanded by remember {
-        derivedStateOf {
-            listState.shouldFabExpand(lastScrollOffset) {
-                lastScrollOffset = it
-            }
-        }
+        derivedStateOf { !listState.canScrollBackward || listState.lastScrolledBackward }
     }
 
     var showClearConfirmDialog by remember { mutableStateOf(false) }
@@ -152,7 +150,9 @@ fun HistoryScreen() {
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        if (historyItems.isEmpty()) {
+        if (loadedItems == null) {
+            // Read from disk in a moment; saying "no history" meanwhile would be wrong.
+        } else if (historyItems.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -283,30 +283,6 @@ private fun NoHistoryUi(modifier: Modifier = Modifier) {
                 .padding(top = 20.dp)
         )
     }
-}
-
-private fun LazyListState.shouldFabExpand(
-    lastScrollOffset: Int,
-    onScrollOffsetChanged: (Int) -> Unit
-): Boolean {
-    val currentOffset = firstVisibleItemIndex * 1000 + firstVisibleItemScrollOffset
-    val isScrollingUp = currentOffset < lastScrollOffset
-    onScrollOffsetChanged(currentOffset)
-
-    val atTop = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
-    // Expanded at the top, when everything fits, and while scrolling up; collapsed otherwise.
-    return atTop || fitsOnScreen() || isScrollingUp
-}
-
-private fun LazyListState.fitsOnScreen(): Boolean {
-    val info = layoutInfo
-    val visible = info.visibleItemsInfo
-    val lastVisible = visible.lastOrNull()
-
-    if (info.totalItemsCount == 0 || lastVisible == null) return true
-    val allItemsVisible = info.totalItemsCount == visible.size
-    val lastBottom = lastVisible.offset + lastVisible.size
-    return allItemsVisible && lastBottom <= info.viewportEndOffset
 }
 
 /** Revealed behind a swiped row; the icon grows into place as the row nears the delete point. */

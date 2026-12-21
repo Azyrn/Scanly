@@ -231,4 +231,6 @@
     <string name="sig_err_algorithm">%1$s-Schlüssel wird nicht unterstützt.</string>
     <string name="pdf_open_with">PDF öffnen mit…</string>
     <string name="pdf_share_chooser">Teilen</string>
+    <string name="pe_discard_title">Änderungen verwerfen?</string>
+    <string name="pe_discard_body">Nicht gespeicherte Änderungen an dieser PDF gehen verloren.</string>
 </resources>

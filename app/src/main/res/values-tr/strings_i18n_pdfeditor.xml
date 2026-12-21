@@ -229,4 +229,6 @@
     <string name="sig_err_algorithm">%1$s anahtarıyla imzalama desteklenmiyor.</string>
     <string name="pdf_open_with">PDF\'yi birlikte aç…</string>
     <string name="pdf_share_chooser">Paylaş</string>
+    <string name="pe_discard_title">Değişiklikler silinsin mi?</string>
+    <string name="pe_discard_body">Bu PDF\'de kaydetmediğiniz değişiklikler var. Bunlar kaybolacak.</string>
 </resources>

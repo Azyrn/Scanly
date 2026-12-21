@@ -245,4 +245,6 @@
     <string name="sig_err_algorithm">Ключ %1$s не поддерживается.</string>
     <string name="pdf_open_with">Открыть в…</string>
     <string name="pdf_share_chooser">Поделиться</string>
+    <string name="pe_discard_title">Отменить изменения?</string>
+    <string name="pe_discard_body">Несохранённые изменения в этом PDF будут потеряны.</string>
 </resources>

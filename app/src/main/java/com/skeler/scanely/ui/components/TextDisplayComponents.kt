@@ -96,7 +96,7 @@ fun ReadableTextContent(
                     .padding(top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                paragraphs.forEach { paragraph ->
+                BlocksOnDemand(paragraphs) { paragraph ->
                     Text(
                         text = paragraph,
                         style = readingStyle,

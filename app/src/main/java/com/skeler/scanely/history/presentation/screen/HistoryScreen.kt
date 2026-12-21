@@ -221,6 +221,8 @@ fun HistoryScreen() {
     }
 }
 
+private const val PREVIEW_CHARS = 400
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HistoryItemCard(
@@ -231,6 +233,8 @@ private fun HistoryItemCard(
     val locale = LocalLocale.current.platformLocale
     val formatter = remember(locale) { SimpleDateFormat("MMM dd, yyyy • HH:mm", locale) }
     val timestamp = remember(formatter, item.timestamp) { formatter.format(Date(item.timestamp)) }
+    // Two lines are shown, but Text measures all it is given, and a scan can be a hundred pages.
+    val preview = remember(item.text) { item.text.take(PREVIEW_CHARS) }
 
     Card(
         onClick = onClick,
@@ -246,7 +250,7 @@ private fun HistoryItemCard(
                 .padding(16.dp)
         ) {
             Text(
-                text = item.text,
+                text = preview,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge,

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -75,7 +76,7 @@ fun MarkdownContent(
                     .padding(top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                blocks.forEach { block -> MarkdownBlock(block, images) }
+                BlocksOnDemand(blocks) { block -> MarkdownBlock(block, images) }
             }
         }
     }
@@ -216,13 +217,21 @@ private fun MarkdownBlock(
 
 @Composable
 private fun MarkdownImage(block: MdBlock.Image, base64: String?) {
+    val screenWidth = LocalWindowInfo.current.containerSize.width
     val bitmap = rememberBackgroundValue<ImageBitmap?>(base64, null) {
         base64?.let { data ->
             runCatching {
                 // Mistral may return a full data URL; keep only its payload.
                 val payload = data.substringAfter("base64,", data)
                 val bytes = Base64.decode(payload, Base64.DEFAULT)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                // Never below the width it is drawn at; a page-sized figure is several times wider.
+                var sample = 1
+                while (screenWidth > 0 && options.outWidth / (sample * 2) >= screenWidth) sample *= 2
+                options.inSampleSize = sample
+                options.inJustDecodeBounds = false
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
             }.getOrNull()
         }
     }

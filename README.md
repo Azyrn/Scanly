@@ -1,5 +1,9 @@
 <div align="center">
 
+<a href="https://github.com/Azyrn/Scanly">
+  <img src="docs/images/star.svg" alt="A star helps others find Scanly. Enjoying the app? The Star button is at the top of this page." width="640">
+</a>
+
 # Scanly
 
 **Scanner & PDF editor for Android — one app, every page.**

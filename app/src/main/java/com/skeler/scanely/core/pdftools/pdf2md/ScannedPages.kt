@@ -9,7 +9,9 @@ package com.skeler.scanely.core.pdftools.pdf2md
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.util.Log
+import com.skeler.scanely.R
 import com.skeler.scanely.core.ocr.paddle.PaddleLineReader
+import com.skeler.scanely.core.pdftools.ToolNote
 import com.skeler.scanely.core.pdftools.pdf2office.exact.ExactPageLayout
 import com.skeler.scanely.core.pdftools.pdf2office.exact.ExactPageSource
 import com.skeler.scanely.core.pdftools.pdf2office.exact.ScanTextLayout
@@ -26,16 +28,35 @@ private const val TAG = "ScannedPages"
  * its few typed words must not pass for the page.
  */
 @Singleton
-class ScannedPages @Inject constructor(private val reader: PaddleLineReader) {
+class ScannedPages internal constructor(private val reader: PaddleLineReader, private val limit: Int) {
+
+    @Inject
+    constructor(reader: PaddleLineReader) : this(reader, MAX_READ)
+
+    fun allowance() = Allowance(limit)
 
     /**
-     * How many partly typed pages one document may still have read, and how many were [skipped] after that. Reading
-     * takes seconds a page, and a long document that already has its text must not take half an hour for the rest.
+     * The pages of one document read from their pictures, whole scans and partly typed ones alike, and those left
+     * out after the first [limit]. Reading is free, on the phone, but takes seconds a page: a long document must
+     * not take half an hour.
      */
-    class Allowance {
-        internal var left = MAX_PARTLY_TYPED
-        var skipped = 0
-            internal set
+    class Allowance internal constructor(private val limit: Int) {
+        private val read = ArrayList<Int>()
+        private val skipped = HashSet<Int>()
+
+        internal fun take(index: Int): Boolean {
+            val within = read.size < limit
+            if (within) read += index else skipped += index
+            return within
+        }
+
+        fun skipped(index: Int): Boolean = index in skipped
+
+        /** Which pages were read and how many were not; null when none was left out. */
+        fun note(): ToolNote? {
+            if (skipped.isEmpty()) return null
+            return ToolNote(R.string.pdf_tool_scans_skipped, skipped.size, pages = ranges(read))
+        }
     }
 
     /** [typed] with the text of the page's pictures added; null when it is all there is to read. */
@@ -84,10 +105,7 @@ class ScannedPages @Inject constructor(private val reader: PaddleLineReader) {
             val bitmap = source.renderForOcr(index, page.widthPt, page.heightPt) ?: return@withContext null
             try {
                 if (!hasInk(bitmap)) return@withContext null
-                if (!page.isEmpty && allowance.left-- <= 0) {
-                    allowance.skipped++
-                    return@withContext null
-                }
+                if (!allowance.take(index)) return@withContext null
                 val lines = runCatching { reader.read(bitmap) }
                     .onFailure { Log.w(TAG, "No text read from page $index", it) }
                     .getOrNull()
@@ -114,13 +132,24 @@ class ScannedPages @Inject constructor(private val reader: PaddleLineReader) {
         private const val MIN_READ = 200
 
         /** About three minutes of reading. */
-        private const val MAX_PARTLY_TYPED = 30
+        private const val MAX_READ = 30
         private const val INK_STEP = 4
         private const val DARK = 160
 
         /** One line of print inks about a thousandth of a page. */
         private const val MIN_INK = 0.0005f
     }
+}
+
+/** Page numbers from [indices], which are in order and count from 0: "1–3, 7". Isolated, so Arabic text can't turn them round. */
+internal fun ranges(indices: List<Int>): String {
+    val runs = ArrayList<IntRange>()
+    for (page in indices.map { it + 1 }) {
+        val last = runs.lastOrNull()
+        if (last != null && page == last.last + 1) runs[runs.lastIndex] = last.first..page else runs += page..page
+    }
+    val text = runs.joinToString(", ") { if (it.first == it.last) "${it.first}" else "${it.first}–${it.last}" }
+    return "\u2066$text\u2069"
 }
 
 private const val MIN_SENTENCE_LETTERS = 25

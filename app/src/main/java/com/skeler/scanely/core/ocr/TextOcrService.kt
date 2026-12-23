@@ -2,18 +2,14 @@ package com.skeler.scanely.core.ocr
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
-import com.skeler.scanely.R
 import com.skeler.scanely.core.common.UriNames
 import com.skeler.scanely.core.ocr.paddle.PaddleOcrService
 import com.skeler.scanely.settings.data.SettingsKeys
 import com.skeler.scanely.settings.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,19 +30,6 @@ class TextOcrService @Inject constructor(
     suspend fun recognize(bitmap: Bitmap): OcrResult = when (engine()) {
         TextOcrEngine.PADDLE -> paddle.recognize(bitmap).orFallback { mlKit.recognizeFromBitmap(bitmap) }
         TextOcrEngine.ML_KIT -> mlKit.recognizeFromBitmap(bitmap)
-    }
-
-    suspend fun recognizeFromUri(uri: Uri): OcrResult = when (engine()) {
-        TextOcrEngine.PADDLE -> {
-            val bitmap = loadBitmap(uri)
-            if (bitmap == null) {
-                OcrResult.Error(context.getString(R.string.ocr_err_load_image))
-            } else {
-                paddle.recognize(bitmap).orFallback { mlKit.recognizeFromBitmap(bitmap) }
-                    .also { bitmap.recycle() }
-            }
-        }
-        TextOcrEngine.ML_KIT -> mlKit.recognizeFromUri(uri)
     }
 
     /** [onPage] gets the zero-based index of each page as it finishes (whole-PDF runs only). */
@@ -107,11 +90,5 @@ class TextOcrService @Inject constructor(
         if (this !is OcrResult.Error) return this
         Log.w(TAG, "Paddle failed ($message), falling back to ML Kit")
         return block()
-    }
-
-    private suspend fun loadBitmap(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-        }.getOrNull()
     }
 }

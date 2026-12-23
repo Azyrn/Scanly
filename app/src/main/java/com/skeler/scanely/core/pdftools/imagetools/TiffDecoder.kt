@@ -120,12 +120,15 @@ internal object TiffTag {
     const val JPEG_TABLES = 347
 }
 
-/** Draws one page into a bitmap, strip by strip (or tile by tile). [fax] decodes a fax-coded piece. */
+/**
+ * Draws one page into a bitmap, strip by strip (or tile by tile). [fax] decodes a fax-coded piece and hands it
+ * back in bands, each with the row it starts at: one such strip is often the whole page, in thirty times less data.
+ */
 internal class TiffDecoder(
     private val input: RandomAccessFile,
     private val page: TiffDirectory,
     maxPixels: Long,
-    private val fax: suspend (FaxStrip) -> Bitmap
+    private val fax: suspend (FaxStrip, (Bitmap, Int) -> Unit) -> Unit
 ) {
     private val width = page.int(TiffTag.WIDTH, 0)
     private val height = page.int(TiffTag.HEIGHT, 0)
@@ -146,13 +149,19 @@ internal class TiffDecoder(
     private val hasAlpha = photometric == RGB && samples > RGB_SAMPLES &&
         page.int(TiffTag.EXTRA_SAMPLES, 0).let { it == 1 || it == 2 }
 
+    /** How many times smaller, each way, the page is drawn so that it fits in memory; 1 is its own size. */
+    val shrink: Int = generateSequence(1) { it * 2 }
+        .first { width.toLong() * height / it / it <= maxPixels || it > MAX_SHRINK }
+
     init {
-        val pixels = width.toLong() * height
-        val piece = pieceWidth.toLong() * pieceHeight
         val sides = listOf(width, height, pieceWidth, pieceHeight)
-        if (sides.any { it <= 0 } || maxOf(pixels, piece) > maxPixels) {
+        // A piece is unpacked whole, except a fax strip.
+        val bands = compression in FAXES && !tiled
+        val held = pieceWidth.toLong() * if (bands) min(pieceHeight, FaxStrip.BAND_ROWS) else pieceHeight
+        if (sides.any { it <= 0 } || shrink > MAX_SHRINK || held > maxPixels) {
             throw TiffException("unusable size ${width}x$height")
         }
+        if (tiled && (pieceWidth % shrink != 0 || pieceHeight % shrink != 0)) throw TiffException("odd tiles")
         val planar = samples > 1 && page.int(TiffTag.PLANAR, 1) != 1
         val enough = samples >= when (photometric) {
             RGB, YCBCR -> RGB_SAMPLES
@@ -181,12 +190,13 @@ internal class TiffDecoder(
         if (offsets == null || sizes == null || min(offsets.size, sizes.size).toLong() < across.toLong() * down) {
             throw TiffException("missing pieces")
         }
-        val bitmap = newPage(width, height)
+        val canvas = TiffCanvas(width, height, shrink)
+        val bitmap = canvas.bitmap
         var done = false
         try {
             for (i in 0 until across * down) {
                 val data = TiffDirectory.read(input, offsets[i].toUInt().toLong(), sizes[i])
-                piece(bitmap, data, i % across * pieceWidth, i / across * pieceHeight)
+                piece(canvas, data, i % across * pieceWidth, i / across * pieceHeight)
             }
             bitmap.setHasAlpha(hasAlpha)
             done = true
@@ -196,17 +206,23 @@ internal class TiffDecoder(
         return upright(bitmap)
     }
 
-    private suspend fun piece(page: Bitmap, data: ByteArray, left: Int, top: Int) {
+    private suspend fun piece(canvas: TiffCanvas, data: ByteArray, left: Int, top: Int) {
         val columns = min(pieceWidth, width - left)
         val rows = min(pieceHeight, height - top)
         // The last strip holds only the rows that are left; a tile is always whole.
         val coded = if (tiled) pieceHeight else rows
         when (compression) {
             JPEG -> {
-                val tables = this.page.bytes(TiffTag.JPEG_TABLES)
-                copy(jpegStrip(data, tables, photometric == RGB), page, left, top, columns, rows)
+                val strip = jpegStrip(data, page.bytes(TiffTag.JPEG_TABLES), photometric == RGB)
+                try {
+                    copy(strip, canvas, left, top, columns, rows)
+                } finally {
+                    strip.recycle()
+                }
             }
-            CCITT_RLE, FAX3, FAX4 -> copy(fax(faxStrip(data, coded)), page, left, top, columns, rows)
+            in FAXES -> fax(faxStrip(data, coded)) { band, first ->
+                copy(band, canvas, left, top + first, columns, min(band.height, rows - first))
+            }
             else -> {
                 val stride = (pieceWidth.toLong() * samples * bits + BYTE_BITS - 1) / BYTE_BITS
                 val raw = unpack(data, Math.toIntExact(stride * coded))
@@ -214,22 +230,18 @@ internal class TiffDecoder(
                 val line = IntArray(columns)
                 for (y in 0 until rows) {
                     colours(raw, y * stride.toInt(), line)
-                    page.setPixels(line, 0, columns, left, top + y, columns, 1)
+                    canvas.row(line, left, top + y)
                 }
             }
         }
     }
 
-    private fun copy(from: Bitmap, to: Bitmap, left: Int, top: Int, columns: Int, rows: Int) {
-        try {
-            if (from.width < columns || from.height < rows) throw TiffException("short piece")
-            val line = IntArray(columns)
-            for (y in 0 until rows) {
-                from.getPixels(line, 0, columns, 0, y, columns, 1)
-                to.setPixels(line, 0, columns, left, top + y, columns, 1)
-            }
-        } finally {
-            from.recycle()
+    private fun copy(from: Bitmap, to: TiffCanvas, left: Int, top: Int, columns: Int, rows: Int) {
+        if (from.width < columns || from.height < rows) throw TiffException("short piece")
+        val line = IntArray(columns)
+        for (y in 0 until rows) {
+            from.getPixels(line, 0, columns, 0, y, columns, 1)
+            to.row(line, left, top + y)
         }
     }
 
@@ -373,6 +385,10 @@ internal class TiffDecoder(
         const val DEFLATE = 8
         const val PACK_BITS = 32773
         const val OLD_DEFLATE = 32946
+        val FAXES = setOf(CCITT_RLE, FAX3, FAX4)
+
+        /** Four times each way brings a 1200 dpi A4 page, or a 600 dpi A2 one, down to what any phone can hold. */
+        const val MAX_SHRINK = 4
 
         const val WHITE_IS_ZERO = 0
         const val BLACK_IS_ZERO = 1

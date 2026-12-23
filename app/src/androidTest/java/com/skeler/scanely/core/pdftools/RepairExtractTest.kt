@@ -1,5 +1,9 @@
 package com.skeler.scanely.core.pdftools
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skeler.scanely.R
@@ -9,12 +13,20 @@ import com.skeler.scanely.core.ocr.paddle.PaddleOcrEngine
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
+import com.skeler.scanely.core.pdftools.pdf2md.DocumentFormat
+import com.skeler.scanely.core.pdftools.pdf2md.DocumentOptions
 import com.skeler.scanely.core.pdftools.pdf2md.ScannedPages
 import com.skeler.scanely.core.pdftools.pdf2md.StructuredTextJob
 import com.skeler.scanely.core.pdftools.pdf2office.ModelTables
 import com.skeler.scanely.core.pdftools.pdf2office.OfficePageSource
 import com.skeler.scanely.core.pdftools.repair.RepairJob
 import com.skeler.scanely.core.pdftools.text.ExtractTextJob
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -163,6 +175,46 @@ class RepairExtractTest {
         val text = result.outputs.single().file.readText(Charsets.UTF_8)
         // Every page keeps its marker, so the numbering never skips past an empty page.
         assertTrue(text.contains(context.getString(R.string.pdf_tool_extract_text_page_separator, 4)))
+    }
+
+    /** Whole scans count towards the limit too, and the note names the pages that were read. */
+    @Test
+    fun scansOverTheLimitAreLeftOutAndTheReadOnesNamed() = runBlocking {
+        val document = open(scanFixture("scans.pdf", pages = 4, blank = 1))
+        val limited = ScannedPages(PaddleLineReader(ocr), limit = 2)
+        val note = ToolNote(R.string.pdf_tool_scans_skipped, 1, pages = "\u20661, 3\u2069")
+
+        val text = ExtractTextJob(context, pageReader, workspace, structured, limited)
+            .extract(document, pageSeparators = false, run = workspace.newRun()) {}
+        val words = text.outputs.single().file.readText()
+        assertTrue(words, words.contains("INVOICE 1") && words.contains("INVOICE 3") && !words.contains("INVOICE 4"))
+        assertTrue("${text.notes}", note in text.notes)
+        // The blank page is the only one with nothing to read; the page left out is not one.
+        assertTrue("${text.notes}", ToolNote(R.plurals.pdf_tool_pdf_to_markdown_empty_pages, 1, plural = true) in text.notes)
+
+        val markdown = StructuredTextJob(context, workspace, OfficePageSource(pageReader, ModelTables(pageReader, ocr)), limited)
+            .convert(document, DocumentFormat.MARKDOWN, DocumentOptions(false, false), false, workspace.newRun()) {}
+        assertTrue("${markdown.notes}", note in markdown.notes)
+        assertTrue(
+            "${markdown.notes}",
+            ToolNote(R.plurals.pdf_tool_pdf_to_markdown_empty_pages, 1, plural = true) in markdown.notes
+        )
+    }
+
+    /** Pages that are pictures of large print, "INVOICE n"; page [blank] (0-based) is white. */
+    private fun scanFixture(name: String, pages: Int, blank: Int): File = File(dir, name).apply {
+        PDFBoxResourceLoader.init(context)
+        PDDocument().use { pdf ->
+            repeat(pages) { index ->
+                val picture = Bitmap.createBitmap(1000, 1400, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+                if (index != blank) {
+                    Canvas(picture).drawText("INVOICE ${index + 1}", 100f, 300f, Paint().apply { textSize = 90f })
+                }
+                val page = PDPage(PDRectangle(500f, 700f)).also(pdf::addPage)
+                PDPageContentStream(pdf, page).use { it.drawImage(JPEGFactory.createFromImage(pdf, picture), 0f, 0f, 500f, 700f) }
+            }
+            pdf.save(this)
+        }
     }
 
     @Test

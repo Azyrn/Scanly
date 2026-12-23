@@ -11,7 +11,11 @@ import com.skeler.scanely.core.pdftools.organize.PageRange
 import com.skeler.scanely.core.pdftools.organize.SplitJob
 import com.skeler.scanely.core.pdftools.organize.SplitMode
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -220,6 +224,17 @@ class MergeSplitTest {
     }
 
     @Test
+    fun bySizeOnADamagedFileFailsAndLeavesNothing() = runBlocking {
+        val junk = File(dir, "junk.pdf").apply { writeBytes(Random(7).nextBytes(5_000)) }
+        val run = workspace.newRun()
+
+        val failure = failureOf { split.split(document(junk, pages = 4), SplitMode.MaxSize(IMAGE_BYTES), run) {} }
+
+        assertTrue("$failure", failure is ToolFailure.Failed)
+        assertRunEmpty(run)
+    }
+
+    @Test
     fun bySizeKeepsEveryPartUnderTheLimitAndEveryPageInOrder() = runBlocking {
         val source = document(fixture("photos.pdf", pages = 8, imageSide = IMAGE_SIDE))
         val limit = 3L * IMAGE_BYTES + IMAGE_BYTES / 2
@@ -266,6 +281,37 @@ class MergeSplitTest {
             failureOf { SplitJob(qpdf, full).split(source, SplitMode.EveryN(1), run) {} }
         )
         assertRunEmpty(run)
+    }
+
+    /** A link may use /Dest, a form button only /A: with the wrong one the button does nothing. */
+    @Test
+    fun aButtonThatJumpsToAPageStillDoesAfterMergeSplitAndRemovingAPage() = runBlocking {
+        val source = document(File(dir, "buttons.pdf").apply { writeText(BUTTON_PDF) })
+        val other = document(fixture("other.pdf", pages = 1, widthBase = 500))
+
+        val merged = merge.merge(listOf(other, source), workspace.newRun()) {}.outputs.single().file
+        assertEquals("merged", 303, buttonTarget(merged, page = 1))
+
+        val part = split.split(source, SplitMode.EveryN(3), workspace.newRun()) {}.outputs.single().file
+        assertEquals("split", 303, buttonTarget(part, page = 0))
+
+        val shorter = File(dir, "shorter.pdf")
+        assertEquals(QpdfResult.Ok, qpdf.selectPages(source.file, shorter, listOf(0, 2)))
+        assertEquals("page removed", 303, buttonTarget(shorter, page = 0))
+    }
+
+    /** The width of the page the first button of [page] jumps to; the link beside it must agree. */
+    private fun buttonTarget(file: File, page: Int): Int = PDDocument.load(file).use { pdf ->
+        val (button, link) = pdf.getPage(page).annotations.map { it.cosObject }
+        val linked = link.getDictionaryObject(COSName.DEST) as COSArray
+        val action = button.getDictionaryObject(COSName.A) as? COSDictionary
+        assertNotNull("${file.name}: the button lost its action: $button", action)
+        assertEquals("GoTo", action!!.getNameAsString(COSName.S))
+        assertNotNull("the action after the jump is gone", action.getDictionaryObject(COSName.getPDFName("Next")))
+        val target = action.getDictionaryObject(COSName.D) as COSArray
+        assertEquals(linked.getObject(0), target.getObject(0))
+        assertTrue("jumps outside the document", pdf.pages.any { it.cosObject === target.getObject(0) })
+        PDPage(target.getObject(0) as COSDictionary).mediaBox.width.toInt()
     }
 
     private fun document(file: File, pages: Int? = null, password: String = ""): ToolDocument = ToolDocument(
@@ -367,6 +413,21 @@ class MergeSplitTest {
 
     private companion object {
         const val SECRET = "secret"
+
+        /** Three pages; the first has a form button and a link, both to the third. */
+        val BUTTON_PDF = """
+            %PDF-1.4
+            1 0 obj << /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >> endobj
+            2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >> endobj
+            3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 301 400] /Annots [6 0 R 7 0 R] >> endobj
+            4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 302 400] >> endobj
+            5 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 303 400] >> endobj
+            6 0 obj << /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) /Rect [10 10 90 40] /P 3 0 R
+              /A << /S /GoTo /D [5 0 R /Fit] /Next << /S /Named /N /Print >> >> >> endobj
+            7 0 obj << /Type /Annot /Subtype /Link /Rect [10 50 90 80] /Dest [5 0 R /Fit] >> endobj
+            trailer << /Root 1 0 R >>
+            %%EOF
+        """.trimIndent()
         const val MANY_FILES = 12
         const val PAGES_PER_FILE = 10
         const val LONG_PAGES = 120

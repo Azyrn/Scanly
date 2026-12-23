@@ -9,7 +9,7 @@
     <string name="pdf_tool_extract_text_separators_body">हर पेज के टेक्स्ट से पहले \"पेज 3\" जैसी एक लाइन जोड़ता है।</string>
     <string name="pdf_tool_extract_text_page_separator">----- पेज %d -----</string>
     <string name="pdf_tool_extract_text_action">निकालें</string>
-    <string name="pdf_tool_scans_skipped">चित्र वाले पेज जो नहीं पढ़े गए: %d। पढ़ने के लिए PDF बाँटें।</string>
+    <string name="pdf_tool_scans_skipped">पढ़े गए स्कैन पेज: %1$s। नहीं पढ़े: %2$d। पढ़ने के लिए PDF बाँटें।</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="one">%d स्कैन किया पेज OCR से पढ़ा गया। नाम और अंक जाँच लें।</item>
         <item quantity="other">%d स्कैन किए पेज OCR से पढ़े गए। नाम और अंक जाँच लें।</item>

@@ -50,8 +50,6 @@
     <string name="cmp_edit_text">編集</string>
     <string name="cmp_print">印刷</string>
     <string name="cmp_export">書き出し</string>
-    <string name="cmp_copy_text">コピー</string>
-    <string name="cmp_reading_options">表示オプション</string>
     <string name="cmp_show_preview">プレビュー表示</string>
     <string name="cmp_smaller_text">文字を小さく</string>
     <string name="cmp_zoom_percent">%1$d%%</string>

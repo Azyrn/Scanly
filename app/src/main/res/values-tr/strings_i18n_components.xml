@@ -56,8 +56,6 @@
     <string name="cmp_edit_text">Düzenle</string>
     <string name="cmp_print">Yazdır</string>
     <string name="cmp_export">Aktar</string>
-    <string name="cmp_copy_text">Kopyala</string>
-    <string name="cmp_reading_options">Okuma ayarları</string>
     <string name="cmp_show_preview">Önizlemeyi aç</string>
     <string name="cmp_smaller_text">Küçük metin</string>
     <string name="cmp_zoom_percent">%%%1$d</string>

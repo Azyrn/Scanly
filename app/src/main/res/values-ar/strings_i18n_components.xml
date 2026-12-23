@@ -80,8 +80,6 @@
     <string name="cmp_edit_text">تحرير النص</string>
     <string name="cmp_print">طباعة</string>
     <string name="cmp_export">تصدير</string>
-    <string name="cmp_copy_text">نسخ النص</string>
-    <string name="cmp_reading_options">خيارات القراءة</string>
     <string name="cmp_show_preview">إظهار المعاينة</string>
     <string name="cmp_smaller_text">نص أصغر</string>
     <string name="cmp_zoom_percent">%1$d%%</string>

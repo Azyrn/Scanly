@@ -9,6 +9,7 @@
         <item quantity="many">تعذّرت قراءة %d ملفًا فتم تخطيه</item>
         <item quantity="other">تعذّرت قراءة %d ملف فتم تخطيه</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">صور صُغّرت لأن حجمها كبير جدًا: %d.</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="zero">كانت %d صورة بأصغر حجم ممكن، فلم تتغيّر</item>
         <item quantity="one">كانت %d صورة بأصغر حجم ممكن، فلم تتغيّر</item>

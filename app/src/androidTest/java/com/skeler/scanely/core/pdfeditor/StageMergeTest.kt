@@ -5,11 +5,19 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skeler.scanely.core.pdfeditor.engine.EncryptionState
+import com.skeler.scanely.core.pdfeditor.engine.PdfEditResult
+import com.skeler.scanely.core.pdfeditor.engine.PdfPermissions
+import com.skeler.scanely.core.pdfeditor.engine.Qpdf
+import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
+import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import com.skeler.scanely.core.pdfeditor.engine.OverlayComposer
 import com.skeler.scanely.core.pdfeditor.engine.PdfEditorEngine
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdfeditor.signature.PdfSigner
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.pdmodel.PDDocument
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -71,8 +79,71 @@ class StageMergeTest {
         assertEquals(StageMergeResult.Unreadable, session().stageMerge(Uri.fromFile(junk)))
     }
 
+    /** A locked file must come out locked: same passwords, same permissions, whatever its cipher. */
+    @Test
+    fun addingAFileKeepsTheDocumentLocked() = runBlocking {
+        PDFBoxResourceLoader.init(context)
+        val plain = File(dir, "plain.pdf").apply { writeText(MINIMAL_PDF) }
+        CIPHERS.forEach { (name, cipher) ->
+            val locked = File(dir, "$name.pdf")
+            val made = Qpdf.run(
+                "--allow-weak-crypto", "--encrypt", "--user-password=$SECRET", "--owner-password=$OWNER", *cipher,
+                "--", plain.path, locked.path
+            )
+            assertEquals("$name fixture", QpdfResult.Ok, made)
+
+            // Opened with either password: the owner's must not become the only one that works.
+            listOf(SECRET, OWNER).forEach { password -> assertStaysLocked("$name opened with $password", locked, plain, password) }
+        }
+    }
+
+    /** No password to open, but no copying or editing either: that limit must survive too. */
+    @Test
+    fun addingAFileKeepsPermissionsOfADocumentThatOpensFreely() = runBlocking {
+        PDFBoxResourceLoader.init(context)
+        val plain = File(dir, "plain.pdf").apply { writeText(MINIMAL_PDF) }
+        val limited = File(dir, "limited.pdf")
+        QpdfEngine().encrypt(plain, limited, "", OWNER, PdfPermissions(printing = false))
+
+        assertStaysLocked("limited", limited, plain, "")
+    }
+
+    private suspend fun assertStaysLocked(case: String, source: File, added: File, password: String) {
+        val session = session()
+        session.open(Uri.fromFile(source))
+        assertEquals(case, PdfOpenResult.Opened, session.unlock(password))
+        val candidate = (session.stageMerge(Uri.fromFile(added)) as StageMergeResult.Staged).candidate
+        session.edits.push(PdfEdit.AppendDocument(candidate.path))
+        // A step after the append, so the password has to survive the append as well.
+        session.edits.push(PdfEdit.RotatePage(0, QUARTER_TURN))
+
+        val result = session.applyEdits()
+
+        assertTrue("$case: $result", result is PdfEditResult.Saved)
+        val saved = File(dir, "saved.pdf")
+        (result as PdfEditResult.Saved).file.copyTo(saved, overwrite = true)
+        assertEquals("$case lost its lock", lockOf(source, password), lockOf(saved, password))
+        session.adopt(saved, password)
+        assertEquals("$case: the session goes on with the saved file", 2, session.document.value?.pageCount)
+        session.close()
+    }
+
+    /** What decides who opens a file and what they may do; "unlocked" when nothing does. */
+    private fun lockOf(file: File, password: String): String = PDDocument.load(file, password).use { pdf ->
+        val lock = pdf.document.encryptionDictionary ?: return@use "unlocked"
+        listOf("V", "R", "P", "O", "U").joinToString { "$it=${lock.getDictionaryObject(COSName.getPDFName(it))}" }
+    }
+
     private companion object {
         const val SECRET = "secret"
+        const val OWNER = "owner"
+        const val QUARTER_TURN = 90
+        val CIPHERS = mapOf(
+            "rc4-40" to arrayOf("--bits=40", "--print=n", "--modify=n"),
+            "rc4-128" to arrayOf("--bits=128", "--use-aes=n", "--print=none", "--extract=n"),
+            "aes-128" to arrayOf("--bits=128", "--use-aes=y", "--print=low", "--modify=none"),
+            "aes-256" to arrayOf("--bits=256", "--print=none", "--modify=form", "--extract=n")
+        )
         val MINIMAL_PDF = """
             %PDF-1.4
             1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj

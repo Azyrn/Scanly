@@ -3,9 +3,13 @@ package com.skeler.scanely.core.pdftools
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
+import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.skeler.scanely.R
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdftools.image.ImagePageMargin
@@ -15,7 +19,9 @@ import com.skeler.scanely.core.pdftools.image.ImageToPdfJob
 import com.skeler.scanely.core.pdftools.image.ImageToPdfSettings
 import com.skeler.scanely.core.pdftools.image.JpgQuality
 import com.skeler.scanely.core.pdftools.image.PdfToJpgJob
+import com.skeler.scanely.core.pdftools.imagetools.ImageCodec
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
@@ -24,10 +30,12 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.DeflaterOutputStream
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -47,7 +55,7 @@ class PdfImagesTest {
     private val reader = PdfPageReader(context)
     private val workspace = ToolWorkspace(context)
     private val engine = PdfToolEngine(QpdfEngine(), reader, workspace)
-    private val toJpg = PdfToJpgJob(reader, workspace)
+    private val toJpg = PdfToJpgJob(reader, workspace, ImageCodec(context))
     private val toPdf = ImageToPdfJob(context, workspace)
 
     @After
@@ -85,7 +93,7 @@ class PdfImagesTest {
         val document = open(pdf("one.pdf", pages = 1))
         val run = full.newRun()
 
-        val failure = failureOf { PdfToJpgJob(reader, full).pagesToJpg(document, JpgQuality.NORMAL, run) {} }
+        val failure = failureOf { PdfToJpgJob(reader, full, ImageCodec(context)).pagesToJpg(document, JpgQuality.NORMAL, run) {} }
 
         assertEquals(ToolFailure.LowStorage, failure)
         assertRunEmpty(run)
@@ -143,7 +151,7 @@ class PdfImagesTest {
         val document = open(pdf("img.pdf", pages = 1, images = listOf(Image.Rgb(3, 2, RGB_SAMPLES))))
         val run = full.newRun()
 
-        assertEquals(ToolFailure.LowStorage, failureOf { PdfToJpgJob(reader, full).extractImages(document, run) {} })
+        assertEquals(ToolFailure.LowStorage, failureOf { PdfToJpgJob(reader, full, ImageCodec(context)).extractImages(document, run) {} })
         assertRunEmpty(run)
     }
 
@@ -202,6 +210,61 @@ class PdfImagesTest {
         assertEquals(200, page.height)
         assertColor(Color.RED, page.getPixel(50, 40))
         assertColor(Color.BLUE, page.getPixel(50, 160))
+    }
+
+    /** Without its profile a wide-gamut photo is read as sRGB and its colours come out dull. */
+    @Test
+    fun aDisplayP3PhotoSavedByAndroidKeepsItsProfile() = runBlocking {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+        val wide = Bitmap.createBitmap(60, 40, Bitmap.Config.ARGB_8888, true, ColorSpace.get(ColorSpace.Named.DISPLAY_P3))
+        wide.eraseColor(Color.RED)
+        val file = File(dir, "p3.jpg").apply { writeBytes(jpegBytes(wide)) }
+        val saved = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file))
+        assertEquals("the photo itself isn't P3", ColorSpace.get(ColorSpace.Named.DISPLAY_P3), saved.colorSpace)
+        val plain = File(dir, "srgb.jpg").apply { writeBytes(jpegBytes(solid(60, 40, Color.RED))) }
+
+        assertEquals("ICCBased", colourSpaceInPdf(file))
+        assertEquals("DeviceRGB", colourSpaceInPdf(plain))
+    }
+
+    private suspend fun colourSpaceInPdf(photo: File): String {
+        val output = toPdf.run(listOf(imported(photo)), ImageToPdfSettings(), workspace.newRun()) {}.outputs.single()
+        return PDDocument.load(output.file).use { pdf ->
+            val resources = pdf.getPage(0).resources
+            val image = resources.xObjectNames.map { resources.getXObject(it) }.filterIsInstance<PDImageXObject>().single()
+            assertEquals(COSName.DCT_DECODE, image.cosObject.filters)
+            when (val space = image.cosObject.getDictionaryObject(COSName.COLORSPACE)) {
+                is COSArray -> space.getName(0)
+                else -> (space as COSName).name
+            }
+        }
+    }
+
+    /** 18 million pixels, stored plain and as one-bit: both come out as large as they are in the PDF. */
+    @Test
+    fun aPictureOver16MegapixelsKeepsItsSize() = runBlocking {
+        val images = listOf(Image.Gray(BIG_WIDTH, BIG_HEIGHT, 8), Image.Gray(BIG_WIDTH, BIG_HEIGHT, 1))
+
+        val result = toJpg.extractImages(open(pdf("big.pdf", pages = 1, images = images)), workspace.newRun()) {}
+
+        val sizes = result.outputs.map { bounds(it.file).run { outWidth to outHeight } }
+        assertEquals(List(2) { BIG_WIDTH to BIG_HEIGHT }, sizes)
+        assertTrue("${result.notes}", result.notes.isEmpty())
+    }
+
+    /** A phone with little memory makes the picture smaller, and says so. */
+    @Test
+    fun aPictureTooLargeForMemoryIsMadeSmallerWithANote() = runBlocking {
+        val images = listOf(Image.Gray(BIG_WIDTH, BIG_HEIGHT, 8), Image.Gray(BIG_WIDTH, BIG_HEIGHT, 1), Image.Gray(50, 40, 8))
+        val small = PdfToJpgJob(reader, workspace) { SMALL_PHONE_PIXELS }
+
+        val result = small.extractImages(open(pdf("big.pdf", pages = 1, images = images)), workspace.newRun()) {}
+
+        val sizes = result.outputs.map { bounds(it.file).run { outWidth.toLong() * outHeight } }
+        assertEquals(3, sizes.size)
+        sizes.take(2).forEach { assertTrue("$it", it in SMALL_PHONE_PIXELS * 9 / 10..SMALL_PHONE_PIXELS * 11 / 10) }
+        assertEquals(50L * 40, sizes[2])
+        assertEquals(listOf(ToolNote(R.string.pdf_tool_pictures_shrunk, 2)), result.notes)
     }
 
     @Test
@@ -293,6 +356,9 @@ class PdfImagesTest {
         class Jpeg(val bytes: ByteArray, val width: Int, val height: Int) : Image
         class Rgb(val width: Int, val height: Int, val samples: ByteArray) : Image
         class Cmyk(val width: Int, val height: Int) : Image
+
+        /** White, in [bits] a pixel. */
+        class Gray(val width: Int, val height: Int, val bits: Int) : Image
     }
 
     /**
@@ -327,6 +393,16 @@ class PdfImagesTest {
                         "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${image.samples.size} >>",
                     image.samples
                 )
+                is Image.Gray -> {
+                    val raw = ByteArray((image.width * image.bits + 7) / 8 * image.height) { -1 }
+                    val packed = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out).use { it.write(raw) } }.toByteArray()
+                    add(
+                        "<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} " +
+                            "/ColorSpace /DeviceGray /BitsPerComponent ${image.bits} /Filter /FlateDecode " +
+                            "/Length ${packed.size} >>",
+                        packed
+                    )
+                }
                 is Image.Cmyk -> {
                     val samples = ByteArray(image.width * image.height * 4)
                     add(
@@ -379,6 +455,9 @@ class PdfImagesTest {
     private companion object {
         const val A4_WIDTH_PT = 595f
         const val COLOR_TOLERANCE = 60
+        const val BIG_WIDTH = 5000
+        const val BIG_HEIGHT = 3600
+        const val SMALL_PHONE_PIXELS = 4_000_000L
 
         /** 3×2 RGB: top row red, green, white; bottom row black, grey, blue. */
         val RGB_SAMPLES = byteArrayOf(

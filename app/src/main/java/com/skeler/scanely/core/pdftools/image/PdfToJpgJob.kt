@@ -21,6 +21,7 @@ import com.skeler.scanely.core.pdftools.ToolNote
 import com.skeler.scanely.core.pdftools.ToolOutput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
+import com.skeler.scanely.core.pdftools.imagetools.ImageCodec
 import com.skeler.scanely.core.pdftools.isOutOfSpace
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -52,10 +53,15 @@ enum class JpgQuality(val dpi: Int) { NORMAL(150), HIGH(300) }
  * delete everything they wrote if they fail or are cancelled.
  */
 @Singleton
-class PdfToJpgJob @Inject constructor(
+class PdfToJpgJob internal constructor(
     private val pageReader: PdfPageReader,
-    private val workspace: ToolWorkspace
+    private val workspace: ToolWorkspace,
+    /** The most pixels an extracted image may have in memory now; see [ImageCodec.maxPixels]. */
+    private val maxPixels: () -> Long
 ) {
+    @Inject
+    constructor(pageReader: PdfPageReader, workspace: ToolWorkspace, codec: ImageCodec) :
+        this(pageReader, workspace, { codec.maxPixels })
 
     /**
      * pdfium draws one page at a time while the pages before are being encoded, on as many threads
@@ -121,8 +127,8 @@ class PdfToJpgJob @Inject constructor(
     /**
      * Saves every image the document embeds, each once even when it repeats on every page. JPEGs
      * come out byte-identical; plain RGB and grey images come out as PNG; anything else (CMYK,
-     * indexed, JPEG 2000, fax) is drawn by pdfium at its own size. What even that can't read is
-     * counted in a note.
+     * indexed, JPEG 2000, fax) is drawn by pdfium at its own size, or smaller when that would not fit in
+     * memory. What was made smaller, and what even pdfium can't read, is counted in a note.
      *
      * qpdf does the reading in page chunks, which is where cancellation and progress land: the
      * native call itself can't be interrupted.
@@ -136,7 +142,7 @@ class PdfToJpgJob @Inject constructor(
         val scratch = File(run, "extract-${System.nanoTime()}").apply { mkdirs() }
         val outputs = mutableListOf<ToolOutput>()
         val seen = LongArrayList()
-        var skipped = 0
+        val tally = Tally()
         var delivered = false
         try {
             var first = 0
@@ -148,27 +154,29 @@ class PdfToJpgJob @Inject constructor(
 
                 val end = minOf(first + PAGES_PER_CHUNK, document.pageCount)
                 val chunk = extractChunk(document, scratch, first, end, seen)
-                skipped += chunk.skipped
+                tally.skipped += chunk.skipped
                 for (image in chunk.images) {
                     coroutineContext.ensureActive()
-                    val saved = save(image, run, base, outputs.size + 1)
-                    if (saved == null) skipped++ else outputs += saved
+                    val saved = save(image, run, base, outputs.size + 1, tally)
+                    if (saved == null) tally.skipped++ else outputs += saved
                 }
                 first = end
             }
             coroutineContext.ensureActive()
             if (outputs.isEmpty()) throw ToolException(ToolFailure.NothingFound)
             onProgress(1f)
-            val notes = if (skipped > 0) {
-                listOf(ToolNote(R.plurals.pdf_tool_jpg_images_skipped, skipped, plural = true))
-            } else {
-                emptyList()
-            }
             delivered = true
-            return ToolResult(outputs, document.sizeBytes, notes)
+            return ToolResult(outputs, document.sizeBytes, tally.notes())
         } finally {
             scratch.deleteRecursively()
             if (!delivered) outputs.forEach { it.file.delete() }
+        }
+    }
+
+    private class Tally(var skipped: Int = 0, var shrunk: Int = 0) {
+        fun notes(): List<ToolNote> = buildList {
+            if (shrunk > 0) add(ToolNote(R.string.pdf_tool_pictures_shrunk, shrunk))
+            if (skipped > 0) add(ToolNote(R.plurals.pdf_tool_jpg_images_skipped, skipped, plural = true))
         }
     }
 
@@ -186,7 +194,7 @@ class PdfToJpgJob @Inject constructor(
             first,
             end,
             seen.toArray(),
-            MAX_IMAGE_PIXELS
+            maxPixels()
         ) ?: throw engineFailure(Qpdf.nativeLastError())
         try {
             parseChunk(JSONObject(json), seen)
@@ -214,10 +222,10 @@ class PdfToJpgJob @Inject constructor(
     }
 
     /** Moves a JPEG into place as-is, wraps raw samples into a PNG, or draws the image; null when that fails. */
-    private suspend fun save(image: ExtractedImage, run: File, base: String, number: Int): ToolOutput? =
+    private suspend fun save(image: ExtractedImage, run: File, base: String, number: Int, tally: Tally): ToolOutput? =
         withContext(Dispatchers.IO) {
             val stem = "${base}_image-${number.toString().padStart(MIN_INDEX_DIGITS, '0')}"
-            if (image.kind == KIND_PAGE) return@withContext draw(image, run, stem)
+            if (image.kind == KIND_PAGE) return@withContext draw(image, run, stem, tally)
             if (image.kind == KIND_JPEG) {
                 val name = "$stem.jpg"
                 val target = File(run, name)
@@ -238,13 +246,14 @@ class PdfToJpgJob @Inject constructor(
             }
         }
 
-    /** The one-page PDF qpdf wrapped the image in, drawn pixel for pixel; a photo as JPEG, the rest as PNG. */
-    private suspend fun draw(image: ExtractedImage, run: File, stem: String): ToolOutput? {
+    /** The one-page PDF qpdf wrapped the image in, drawn pixel for pixel if it fits; a photo as JPEG, the rest as PNG. */
+    private suspend fun draw(image: ExtractedImage, run: File, stem: String, tally: Tally): ToolOutput? {
         val bitmap = try {
-            pageReader.renderPage(image.file, 0, image.width)
+            render(image)
         } finally {
             image.file.delete()
         } ?: return null
+        if (bitmap.width < image.width) tally.shrunk++
         val name = stem + if (image.isPhoto) ".jpg" else ".png"
         val target = File(run, name)
         try {
@@ -257,6 +266,13 @@ class PdfToJpgJob @Inject constructor(
             bitmap.recycle()
         }
         return ToolOutput(target, name, if (image.isPhoto) MIME_JPEG else MIME_PNG, target.length())
+    }
+
+    private suspend fun render(image: ExtractedImage): Bitmap? = try {
+        pageReader.renderPage(image.file, 0, image.width, maxPixels = maxPixels().toDouble())
+    } catch (e: OutOfMemoryError) {
+        Log.w(TAG, "No memory for an image at its own size", e)
+        pageReader.renderPage(image.file, 0, image.width)
     }
 
     /** Row by row, so the raw samples are never held alongside the bitmap. */
@@ -392,9 +408,8 @@ class PdfToJpgJob @Inject constructor(
 private const val POINTS_PER_INCH = 72f
 private const val MAX_EDGE_PX = 4000
 
-/** 16 MP: a 64 MB ARGB bitmap, the most one page or one extracted image may take. */
+/** 16 MP: a 64 MB ARGB bitmap, the most one page may take. */
 private const val MAX_RENDER_PIXELS = 16_000_000f
-private const val MAX_IMAGE_PIXELS = 16_000_000L
 
 private const val KIND_JPEG = "jpeg"
 private const val KIND_PAGE = "page"

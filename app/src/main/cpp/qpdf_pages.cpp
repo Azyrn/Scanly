@@ -208,9 +208,20 @@ void placeLinks(Object to, Object from, const Source& source, const Placed& plac
             continue;
         }
         Object target = placedDestination(source, placed, dest);
+        const bool byAction = original.getKey("/Dest").isNull();
+        Object action = link.getKey("/A");
         link.removeKey("/A");
         link.removeKey("/Dest");
-        if (!target.isNull()) {
+        if (target.isNull()) {
+            continue;
+        }
+        if (byAction && action.isDictionary()) {
+            // Only a link may name its target in /Dest: a form button does nothing without its action,
+            // which can also hold more to do after the jump. Copied, as two buttons may share one.
+            action = action.shallowCopy();
+            action.replaceKey("/D", target);
+            link.replaceKey("/A", action);
+        } else {
             link.replaceKey("/Dest", target);
         }
     }
@@ -813,10 +824,11 @@ std::vector<int> toInts(JNIEnv* env, jintArray values)
 
 } // namespace
 
-/** Joins whole documents, in order, into one unlocked document. */
+/** Joins whole documents, in order, into one. It is unlocked, or with [keepLock] locked just as the first one is. */
 extern "C" JNIEXPORT jint JNICALL
 Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeMerge(
-    JNIEnv* env, jclass, jobjectArray paths, jobjectArray passwords, jstring outPath, jobject controlBuffer)
+    JNIEnv* env, jclass, jobjectArray paths, jobjectArray passwords, jstring outPath, jboolean keepLock,
+    jobject controlBuffer)
 {
     g_last_error.clear();
     const JobControl control(env, controlBuffer);
@@ -852,6 +864,9 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeMerge(
         QPDFWriter writer(out, output.c_str());
         writer.setObjectStreamMode(qpdf_o_generate);
         writer.setMinimumPDFVersion(version);
+        if (QPDF& first = *sources.at(files.front())->pdf; keepLock && first.isEncrypted()) {
+            writer.copyEncryptionParameters(first);
+        }
         writer.registerProgressReporter(std::make_shared<QPDFWriter::FunctionProgressReporter>(
             [&](int percent) { control.progress(0.3 + 0.7 * percent / 100.0); }));
         writer.write();

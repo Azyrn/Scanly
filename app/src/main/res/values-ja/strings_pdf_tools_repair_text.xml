@@ -13,7 +13,7 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- %d ページ -----</string>
     <string name="pdf_tool_extract_text_action">抽出</string>
-    <string name="pdf_tool_scans_skipped">画像の文字を読み取っていないページ: %d。PDF を分割すると読み取れます。</string>
+    <string name="pdf_tool_scans_skipped">読み取ったスキャンページ: %1$s。未読: %2$d。PDF を分割してください。</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="other">スキャンされた %d ページを OCR で読み取りました。名前と数字をご確認ください。</item>
     </plurals>

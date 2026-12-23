@@ -10,6 +10,9 @@ import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
 import java.io.InputStream
+import java.nio.ByteBuffer
+import kotlin.math.abs
+import kotlin.math.min
 
 /**
  * What a PDF needs from a JPEG besides its frame: the colour profile its pixels are in, and where the
@@ -82,9 +85,24 @@ internal class JpegExtras private constructor(
             val text = String(icc, Charsets.ISO_8859_1)
             val usable = icc.size > PROFILE_HEADER && text.startsWith("RGB ", PROFILE_SPACE) &&
                 text.startsWith("acsp", PROFILE_MAGIC)
-            // The profile's name is ASCII in version 2 files and UTF-16 in version 4.
-            val plain = text.contains("sRGB") || text.contains("s\u0000R\u0000G\u0000B")
-            return icc.takeIf { usable && !plain }
+            // The profile's name is ASCII in version 2 files and UTF-16 in version 4. The name alone won't do:
+            // Android calls its P3 profile "Display P3 Gamut with sRGB Transfer".
+            val named = text.contains("sRGB") || text.contains("s\u0000R\u0000G\u0000B")
+            return icc.takeIf { usable && !(named && hasSrgbPrimaries(it)) }
+        }
+
+        /** Whether the profile's red, green and blue are sRGB's; true too when it doesn't say, as in a table-only one. */
+        private fun hasSrgbPrimaries(icc: ByteArray): Boolean {
+            val data = ByteBuffer.wrap(icc)
+            val tags = min(data.getInt(PROFILE_HEADER), (icc.size - PROFILE_HEADER - Int.SIZE_BYTES) / TAG_ENTRY)
+            return (0 until tags).all { i ->
+                val entry = PROFILE_HEADER + Int.SIZE_BYTES + i * TAG_ENTRY
+                val expected = SRGB_PRIMARIES[String(icc, entry, Int.SIZE_BYTES, Charsets.ISO_8859_1)]
+                val at = data.getInt(entry + Int.SIZE_BYTES)
+                expected == null || at !in 0..icc.size - XYZ_BYTES || expected.withIndex().all { (axis, value) ->
+                    abs(data.getInt(at + XYZ_VALUES + axis * Int.SIZE_BYTES) / FIXED_ONE - value) < PRIMARY_TOLERANCE
+                }
+            }
         }
     }
 }
@@ -102,3 +120,19 @@ private const val ICC_HEADER = 14
 private const val PROFILE_SPACE = 16
 private const val PROFILE_MAGIC = 36
 private const val PROFILE_HEADER = 128
+
+/** A tag table entry: its name, then where its value is and how long. */
+private const val TAG_ENTRY = 12
+
+/** An XYZ value: a type and four spare bytes, then three fixed-point numbers. */
+private const val XYZ_VALUES = 8
+private const val XYZ_BYTES = 20
+private const val FIXED_ONE = 65536f
+
+/** Profiles round differently in the third decimal; Display P3 is off by 0.05 and more. */
+private const val PRIMARY_TOLERANCE = 0.005f
+private val SRGB_PRIMARIES = mapOf(
+    "rXYZ" to floatArrayOf(0.4361f, 0.2225f, 0.0139f),
+    "gXYZ" to floatArrayOf(0.3851f, 0.7169f, 0.0971f),
+    "bXYZ" to floatArrayOf(0.1431f, 0.0606f, 0.7141f)
+)

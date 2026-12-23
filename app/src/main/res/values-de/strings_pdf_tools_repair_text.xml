@@ -14,7 +14,7 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- Seite %d -----</string>
     <string name="pdf_tool_extract_text_action">Auslesen</string>
-    <string name="pdf_tool_scans_skipped">Seiten mit ungelesenen Bildern: %d. Zum Lesen die PDF teilen.</string>
+    <string name="pdf_tool_scans_skipped">Gelesene Scans: Seite %1$s. Ungelesen: %2$d. Zum Lesen PDF teilen.</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="one">%d gescannte Seite wurde per OCR gelesen. Namen und Zahlen prüfen.</item>
         <item quantity="other">%d gescannte Seiten wurden per OCR gelesen. Namen und Zahlen prüfen.</item>

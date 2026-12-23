@@ -164,7 +164,6 @@
     <string name="scr_more">Mais</string>
     <string name="scr_rename">Renomear</string>
     <string name="scr_play">Tocar</string>
-    <string name="scr_actions">Ações</string>
     <string name="auth_err_credential_type">Tipo de login inesperado do Google. Tente de novo.</string>
     <string name="auth_err_sign_in_to_confirm">Entre e depois confirme o e-mail.</string>
     <string name="auth_err_sign_in_first">Entre antes.</string>

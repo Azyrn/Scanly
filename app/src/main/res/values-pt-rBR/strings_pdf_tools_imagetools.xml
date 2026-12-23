@@ -6,6 +6,7 @@
         <item quantity="many">%d arquivos não lidos e ignorados</item>
         <item quantity="other">%d arquivos não lidos e ignorados</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">Imagens reduzidas por serem grandes demais: %d.</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="one">%d imagem já no menor tamanho, inalterada</item>
         <item quantity="many">%d imagens já no menor tamanho, inalteradas</item>

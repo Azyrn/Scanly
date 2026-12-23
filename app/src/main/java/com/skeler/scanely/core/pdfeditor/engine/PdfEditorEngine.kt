@@ -200,9 +200,7 @@ class PdfEditorEngine @Inject constructor(
         }
         val target = run.next()
         // The appended files were unlocked when they were staged; only the document may be locked.
-        return target.takeIf { qpdf.merge(sources, it, listOf(run.password)) is QpdfResult.Ok }
-            // A joined document has no password, so the steps after this one must not send it.
-            ?.also { run.password = "" }
+        return target.takeIf { qpdf.merge(sources, it, listOf(run.password), keepLock = true) is QpdfResult.Ok }
     }
 
     private suspend fun applyMarkings(

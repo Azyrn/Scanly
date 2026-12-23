@@ -72,8 +72,8 @@ bool isForm(Object object)
 /** Follows cm, q, Q and Do, which is all that decides how large an image is drawn. */
 class DrawnImages : public Object::ParserCallbacks {
 public:
-    DrawnImages(ShownSizes& sizes, Object resources, Matrix start, int depth)
-        : sizes(sizes), resources(std::move(resources)), depth(depth)
+    DrawnImages(ShownSizes& sizes, Object resources, Matrix start, int depth, const JobControl& control)
+        : sizes(sizes), resources(std::move(resources)), depth(depth), control(control)
     {
         stack.push_back(start);
     }
@@ -84,6 +84,8 @@ public:
             if (operands.size() < 16) operands.push_back(object);
             return;
         }
+        // Here and not once a page: a map draws one symbol thousands of times, and each time it is gone through.
+        control.check();
         const std::string op = object.getOperatorValue();
         if (op == "q" && stack.size() < 1000) {
             stack.push_back(stack.back());
@@ -123,7 +125,7 @@ private:
                 matrix.getArrayItem(3).getValueAsNumber(own.d);
             }
             Object inner = drawn.getDict().getKey("/Resources");
-            DrawnImages callbacks(sizes, inner.isDictionary() ? inner : resources, own.then(at), depth + 1);
+            DrawnImages callbacks(sizes, inner.isDictionary() ? inner : resources, own.then(at), depth + 1, control);
             drawn.parseAsContents(&callbacks);
         }
     }
@@ -131,6 +133,7 @@ private:
     ShownSizes& sizes;
     Object resources;
     int depth;
+    const JobControl& control;
     std::vector<Matrix> stack;
     std::vector<Object> operands;
 };
@@ -487,8 +490,10 @@ std::vector<Object> findImages(QPDF& pdf, ShownSizes& sizes, const JobControl& c
         double unit = 1;
         page.getObjectHandle().getKey("/UserUnit").getValueAsNumber(unit);
         try {
-            DrawnImages callbacks(sizes, resources, {unit, 0, 0, unit}, 0);
+            DrawnImages callbacks(sizes, resources, {unit, 0, 0, unit}, 0, control);
             page.parseContents(&callbacks);
+        } catch (const Cancelled&) {
+            throw;
         } catch (const std::exception&) {
             // Unreadable content: its images have no known size here and keep their own.
         }

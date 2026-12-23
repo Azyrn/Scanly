@@ -4,6 +4,7 @@
     <plurals name="pdf_tool_img_skipped">
         <item quantity="other">読み取れないファイル %d 件をスキップ</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">大きすぎるため縮小した画像: %d。</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="other">%d 枚の画像はすでにこれ以上小さくできないため、変更されていません</item>
     </plurals>

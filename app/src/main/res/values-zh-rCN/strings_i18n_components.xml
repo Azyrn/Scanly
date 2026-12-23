@@ -50,8 +50,6 @@
     <string name="cmp_edit_text">编辑文字</string>
     <string name="cmp_print">打印</string>
     <string name="cmp_export">导出</string>
-    <string name="cmp_copy_text">复制文字</string>
-    <string name="cmp_reading_options">阅读选项</string>
     <string name="cmp_show_preview">显示预览</string>
     <string name="cmp_smaller_text">缩小文字</string>
     <string name="cmp_zoom_percent">%1$d%%</string>

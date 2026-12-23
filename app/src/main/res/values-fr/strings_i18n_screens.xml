@@ -164,7 +164,6 @@
     <string name="scr_more">Plus</string>
     <string name="scr_rename">Renommer</string>
     <string name="scr_play">Lire</string>
-    <string name="scr_actions">Actions</string>
     <string name="auth_err_credential_type">Type de connexion Google inattendu. Réessayez.</string>
     <string name="auth_err_sign_in_to_confirm">Connectez-vous, puis confirmez l\'e-mail.</string>
     <string name="auth_err_sign_in_first">Se connecter.</string>

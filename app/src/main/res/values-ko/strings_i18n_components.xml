@@ -46,8 +46,6 @@
     <string name="cmp_edit_text">텍스트 편집</string>
     <string name="cmp_print">인쇄</string>
     <string name="cmp_export">내보내기</string>
-    <string name="cmp_copy_text">텍스트 복사</string>
-    <string name="cmp_reading_options">읽기 옵션</string>
     <string name="cmp_show_preview">미리보기 보기</string>
     <string name="cmp_smaller_text">글자 작게</string>
     <string name="cmp_zoom_percent">%1$d%%</string>

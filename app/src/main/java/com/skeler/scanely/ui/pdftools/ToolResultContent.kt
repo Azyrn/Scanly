@@ -88,6 +88,8 @@ fun ToolDoneContent(
             Text(
                 text = if (note.plural) {
                     pluralStringResource(note.res, note.count, note.count)
+                } else if (note.pages.isNotEmpty()) {
+                    stringResource(note.res, note.pages, note.count)
                 } else if (note.count > 0) {
                     stringResource(note.res, note.count)
                 } else {

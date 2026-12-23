@@ -64,7 +64,7 @@ class StructuredTextJob @Inject constructor(
         val input = ToolJobInput(listOf(document), emptyList(), run, onProgress)
         return produceOfficeFile(workspace, input, extension, mime, "structured-text") { doc, output, scratch ->
             val pictures = File(scratch, IMAGES).takeIf { images }?.apply { mkdirs() }
-            val tally = Tally()
+            val tally = Tally(scans.allowance())
             val converter = ExactPageSource.open(
                 context,
                 doc.file,
@@ -85,9 +85,11 @@ class StructuredTextJob @Inject constructor(
         }
     }
 
-    private class Tally {
+    private class Tally(val allowance: ScannedPages.Allowance) {
         var unreadable = 0
-        val allowance = ScannedPages.Allowance()
+
+        /** Scans left unread: blank in the file, but not for want of text. */
+        var unread = 0
 
         fun notes(converter: DocumentConverter): List<ToolNote> = buildList {
             if (converter.ocrPages > 0) {
@@ -95,8 +97,8 @@ class StructuredTextJob @Inject constructor(
                     ToolNote(R.plurals.pdf_tool_pdf_to_markdown_ocr_pages, converter.ocrPages, plural = true)
                 )
             }
-            if (allowance.skipped > 0) add(ToolNote(R.string.pdf_tool_scans_skipped, allowance.skipped))
-            val empty = converter.emptyPages + unreadable
+            allowance.note()?.let(::add)
+            val empty = converter.emptyPages + unreadable - unread
             if (empty > 0) add(ToolNote(R.plurals.pdf_tool_pdf_to_markdown_empty_pages, empty, plural = true))
         }
     }
@@ -136,6 +138,7 @@ class StructuredTextJob @Inject constructor(
                 }
             }
             val kept = if (ocr) images.filterNot { it.wasRead(page) } else images
+            if (tally.allowance.skipped(index) && layout.isEmpty && kept.none { it.path != null }) tally.unread++
             converter.add(
                 MdPage(layout, pages.links(index), kept, ocr, if (ocr) emptyList() else page.rules, regions)
             )

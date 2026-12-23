@@ -16,7 +16,7 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">--- Сторінка %d ---</string>
     <string name="pdf_tool_extract_text_action">Витягти</string>
-    <string name="pdf_tool_scans_skipped">Непрочитаних сторінок-зображень: %d. Щоб прочитати, розділіть PDF.</string>
+    <string name="pdf_tool_scans_skipped">Прочитано скани: стор. %1$s. Не прочитано: %2$d. Розділіть PDF.</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="one">%d скан прочитано через OCR. Перевірте імена та числа.</item>
         <item quantity="few">%d скани прочитано через OCR. Перевірте імена та числа.</item>

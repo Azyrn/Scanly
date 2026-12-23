@@ -13,7 +13,7 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- 第 %d 页 -----</string>
     <string name="pdf_tool_extract_text_action">提取</string>
-    <string name="pdf_tool_scans_skipped">未读取图片文字的页数：%d。拆分 PDF 后即可读取。</string>
+    <string name="pdf_tool_scans_skipped">已读取的扫描页：%1$s。未读取：%2$d。拆分 PDF 后即可读取。</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="other">%d 页扫描页已通过 OCR 读取。请核对姓名和数字。</item>
     </plurals>

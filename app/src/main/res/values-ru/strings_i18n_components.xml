@@ -68,8 +68,6 @@
     <string name="cmp_edit_text">Изменить</string>
     <string name="cmp_print">Печать</string>
     <string name="cmp_export">Экспорт</string>
-    <string name="cmp_copy_text">Копировать</string>
-    <string name="cmp_reading_options">Опции чтения</string>
     <string name="cmp_show_preview">Предпросмотр</string>
     <string name="cmp_smaller_text">Меньше</string>
     <string name="cmp_zoom_percent">%1$d%%</string>

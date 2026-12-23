@@ -5,6 +5,7 @@
         <item quantity="one">%d Datei nicht lesbar, übersprungen.</item>
         <item quantity="other">%d Dateien nicht lesbar, übersprungen.</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">Zu große Bilder, verkleinert: %d.</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="one">%d Bild ist schon minimal klein und bleibt unverändert.</item>
         <item quantity="other">%d Bilder sind schon minimal klein und bleiben unverändert.</item>

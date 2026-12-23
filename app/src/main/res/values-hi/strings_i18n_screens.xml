@@ -144,7 +144,6 @@
     <string name="scr_more">और</string>
     <string name="scr_rename">नाम बदलें</string>
     <string name="scr_play">चलाएं</string>
-    <string name="scr_actions">कार्रवाइयाँ</string>
     <string name="auth_err_credential_type">Google ने साइन-इन का एक अनपेक्षित प्रकार भेजा। फिर से कोशिश करें।</string>
     <string name="auth_err_sign_in_to_confirm">पहले साइन इन करें, फिर अपना ईमेल कन्फ़र्म करें।</string>
     <string name="auth_err_sign_in_first">साइन इन करें।</string>

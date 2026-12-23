@@ -18,7 +18,7 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- صفحة %d -----</string>
     <string name="pdf_tool_extract_text_action">استخراج</string>
-    <string name="pdf_tool_scans_skipped">صفحات فيها صور لم يُقرأ نصها: %d. قسّم الملف لقراءتها أيضًا.</string>
+    <string name="pdf_tool_scans_skipped">صفحات ممسوحة قُرئت: %1$s. لم تُقرأ: %2$d. قسّم الملف لقراءتها.</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="zero">قُرئ نص %d صفحة ممسوحة ضوئيًا من صورتها. راجع الأسماء والأرقام.</item>
         <item quantity="one">قُرئ نص %d صفحة ممسوحة ضوئيًا من صورتها. راجع الأسماء والأرقام.</item>

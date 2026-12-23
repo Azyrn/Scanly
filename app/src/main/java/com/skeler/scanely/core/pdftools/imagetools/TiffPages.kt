@@ -18,6 +18,7 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import kotlin.coroutines.coroutineContext
+import kotlin.math.min
 
 private const val TAG = "TiffPages"
 
@@ -29,9 +30,18 @@ private const val TAG = "TiffPages"
  */
 class TiffPages(private val context: Context, private val maxPixels: Long) {
 
+    /** [shrunk]: those of [files] drawn smaller than they are in the TIFF, to fit in memory. */
+    class Expanded(val files: List<ImportedFile>, val shrunk: Set<File>)
+
+    private val shrunk = HashSet<File>()
+
     /** [files] with every readable TIFF replaced by its pages, written into [scratch]. */
-    suspend fun expand(files: List<ImportedFile>, scratch: File): List<ImportedFile> =
-        files.flatMapIndexed { index, file -> if (isTiff(file.file)) pages(file, scratch, index) else listOf(file) }
+    suspend fun expand(files: List<ImportedFile>, scratch: File): Expanded {
+        val all = files.flatMapIndexed { index, file ->
+            if (isTiff(file.file)) pages(file, scratch, index) else listOf(file)
+        }
+        return Expanded(all, shrunk.intersect(all.map { it.file }.toSet()))
+    }
 
     private fun isTiff(file: File): Boolean = runCatching {
         file.inputStream().use { input ->
@@ -48,8 +58,11 @@ class TiffPages(private val context: Context, private val maxPixels: Long) {
             RandomAccessFile(source.file, "r").use { input ->
                 for (page in TiffDirectory.readAll(input)) {
                     coroutineContext.ensureActive()
-                    val bitmap = TiffDecoder(input, page, maxPixels) { fax(it, scratch) }.decode()
-                    written += File(scratch, "tiff-$index-${written.size}.png").also { save(bitmap, it) }
+                    val decoder = TiffDecoder(input, page, maxPixels) { strip, rows -> fax(strip, scratch, rows) }
+                    val file = File(scratch, "tiff-$index-${written.size}.png")
+                    save(decoder.decode(), file)
+                    written += file
+                    if (decoder.shrink > 1) shrunk += file
                 }
             }
         } catch (e: TiffException) {
@@ -75,18 +88,24 @@ class TiffPages(private val context: Context, private val maxPixels: Long) {
         }
     }
 
-    /** pdfium has a fax decoder: the strip is wrapped as a one-page PDF and drawn at its own size. */
-    private suspend fun fax(strip: FaxStrip, scratch: File): Bitmap {
+    /**
+     * pdfium has a fax decoder: the strip is wrapped as a one-page PDF and drawn at its own size, a band at a
+     * time. A 600 dpi page is often one strip, and drawn whole it would take 140 MB beside the page itself.
+     */
+    private suspend fun fax(strip: FaxStrip, scratch: File, rows: (Bitmap, Int) -> Unit) {
         val pdf = File.createTempFile("fax", ".pdf", scratch)
+        val band = createBitmap(strip.width, min(FaxStrip.BAND_ROWS, strip.height))
         try {
             pdf.writeBytes(strip.asPdf())
-            val drawn = PdfPageReader(context).renderPage(pdf, 0, strip.width)
-            if (drawn == null || drawn.width != strip.width || drawn.height != strip.height) {
-                drawn?.recycle()
-                throw TiffException("fax strip not drawn")
+            val drawn = PdfPageReader(context).withPages(pdf) { pages ->
+                (0 until strip.height step FaxStrip.BAND_ROWS).all { top ->
+                    coroutineContext.ensureActive()
+                    pages.renderBand(0, band, top, strip.height).also { if (it) rows(band, top) }
+                }
             }
-            return drawn
+            if (drawn != true) throw TiffException("fax strip not drawn")
         } finally {
+            band.recycle()
             pdf.delete()
         }
     }
@@ -146,9 +165,11 @@ internal class FaxStrip(
         return out.toByteArray()
     }
 
-    private companion object {
-        const val PDF_OVERHEAD = 1024
-        const val OFFSET_DIGITS = 10
+    companion object {
+        /** How many rows of a strip are drawn at once. */
+        const val BAND_ROWS = 1024
+        private const val PDF_OVERHEAD = 1024
+        private const val OFFSET_DIGITS = 10
     }
 }
 
@@ -168,5 +189,3 @@ internal fun jpegStrip(data: ByteArray, tables: ByteArray?, isRgb: Boolean): Bit
 private const val JPEG_MARK = 2
 private val ADOBE_RGB = byteArrayOf(-1, 0xEE.toByte(), 0, 14) + "Adobe".toByteArray() +
     byteArrayOf(0, 100, 0, 0, 0, 0, 0)
-
-internal fun newPage(width: Int, height: Int): Bitmap = createBitmap(width, height)

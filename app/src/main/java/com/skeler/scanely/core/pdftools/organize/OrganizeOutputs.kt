@@ -35,9 +35,14 @@ internal fun QpdfResult.requireOk(label: String) {
         is QpdfResult.Failed -> message
         is QpdfResult.BadUsage -> message
     }
+    throw engineFailure(label, message)
+}
+
+/** What to throw when the engine failed with [message]. */
+internal fun engineFailure(label: String, message: String): ToolException {
     // qpdf messages name the file path and the failing object, never contents or passwords.
     Log.w(TAG, "$label failed: $message")
-    throw if (IOException(message).isOutOfSpace()) {
+    return if (IOException(message).isOutOfSpace()) {
         ToolException(ToolFailure.LowStorage)
     } else {
         ToolException(ToolFailure.Failed(message))

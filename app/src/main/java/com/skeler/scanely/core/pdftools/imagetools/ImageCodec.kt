@@ -87,7 +87,7 @@ class ImageCodec @Inject constructor(@param:ApplicationContext private val conte
         }
 
     /** [files] with TIFFs replaced by their pages; see [TiffPages]. The caller deletes [scratch]. */
-    suspend fun expandTiff(files: List<ImportedFile>, scratch: File): List<ImportedFile> =
+    suspend fun expandTiff(files: List<ImportedFile>, scratch: File): TiffPages.Expanded =
         TiffPages(context, maxPixels).expand(files, scratch)
 
     fun sniff(file: File): ImageFormat {

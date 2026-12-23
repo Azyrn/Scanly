@@ -2,7 +2,6 @@ package com.skeler.scanely.core.ocr
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import com.google.mlkit.vision.common.InputImage
@@ -30,18 +29,6 @@ class MlKitOcrService @Inject constructor(
     // Lazy: client construction is not safe on the main thread.
     private val recognizer: TextRecognizer by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    }
-
-    suspend fun recognizeFromUri(imageUri: Uri): OcrResult = withContext(Dispatchers.IO) {
-        try {
-            val bitmap = loadBitmapFromUri(imageUri)
-                ?: return@withContext OcrResult.Error(context.getString(R.string.ocr_err_load_image))
-
-            recognizeFromBitmap(bitmap)
-        } catch (e: Exception) {
-            Log.e(TAG, "Recognition failed", e)
-            OcrResult.Error(e.message ?: context.getString(R.string.ocr_err_unknown))
-        }
     }
 
     suspend fun recognizeFromBitmap(bitmap: Bitmap): OcrResult = suspendCancellableCoroutine { continuation ->
@@ -113,17 +100,6 @@ class MlKitOcrService @Inject constructor(
                 blocks = allBlocks,
                 confidence = if (successCount > 0) totalConfidence / successCount else 0f
             )
-        }
-    }
-
-    private fun loadBitmapFromUri(uri: Uri): Bitmap? {
-        return try {
-            context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                BitmapFactory.decodeStream(inputStream)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to load bitmap from URI", e)
-            null
         }
     }
 

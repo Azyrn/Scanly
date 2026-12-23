@@ -5,6 +5,7 @@
         <item quantity="one">%d dosya okunamadı ve atlandı</item>
         <item quantity="other">%d dosya okunamadı ve atlandı</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">Çok büyük olduğu için küçültülen resim: %d.</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="one">%d resim zaten en küçük haliyle olduğu için değiştirilmedi</item>
         <item quantity="other">%d resim zaten en küçük haliyle olduğu için değiştirilmedi</item>

@@ -3,6 +3,7 @@
     <plurals name="pdf_tool_img_skipped">
         <item quantity="other">파일 %d개는 읽을 수 없어 건너뛰었어요.</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">너무 커서 크기를 줄인 이미지: %d.</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="other">이미지 %d개는 이미 가장 작은 상태라 변경되지 않았어요.</item>
     </plurals>

@@ -27,6 +27,7 @@ import com.skeler.scanely.core.pdftools.ToolOutput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
 import com.skeler.scanely.core.pdftools.imagetools.ImageCodec
+import com.skeler.scanely.core.pdftools.imagetools.TiffPages
 import com.skeler.scanely.core.pdftools.isOutOfSpace
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.cos.COSArray
@@ -111,19 +112,14 @@ class ImageToPdfJob @Inject constructor(
         var delivered = false
         try {
             val pictures = ImageCodec(context).expandTiff(images, scratch)
-            val unreadable = buildPdf(pictures, settings, output, scratch, onProgress)
+            val tally = buildPdf(pictures, settings, output, scratch, onProgress)
             coroutineContext.ensureActive()
             if (!output.isFile || output.length() == 0L) {
                 throw ToolException(ToolFailure.Failed("save wrote no output"))
             }
             onProgress(1f)
-            val notes = if (unreadable > 0) {
-                listOf(ToolNote(R.plurals.pdf_tool_img2pdf_unreadable, unreadable, plural = true))
-            } else {
-                emptyList()
-            }
             delivered = true
-            ToolResult(listOf(ToolOutput(output, name, MIME_PDF, output.length())), inputBytes, notes)
+            ToolResult(listOf(ToolOutput(output, name, MIME_PDF, output.length())), inputBytes, tally.notes())
         } catch (e: IOException) {
             Log.w(TAG, "Building the PDF failed", e)
             throw ToolException(if (e.isOutOfSpace()) ToolFailure.LowStorage else ToolFailure.Failed(e.message), e)
@@ -133,35 +129,46 @@ class ImageToPdfJob @Inject constructor(
         }
     }
 
+    /** [shrunk] counts TIFF pages only: they are scans kept for their detail, and nothing else shows it is less. */
+    private class Tally(var unreadable: Int = 0, var shrunk: Int = 0) {
+        fun notes(): List<ToolNote> = buildList {
+            if (shrunk > 0) add(ToolNote(R.string.pdf_tool_pictures_shrunk, shrunk))
+            if (unreadable > 0) add(ToolNote(R.plurals.pdf_tool_img2pdf_unreadable, unreadable, plural = true))
+        }
+    }
+
     /**
      * Adds one page per image into a scratch-backed document and saves it to [output]; returns how
-     * many images couldn't be read. Fails as Unreadable when none could.
+     * many images couldn't be read or were made smaller. Fails as Unreadable when none could be read.
      */
     private suspend fun buildPdf(
-        images: List<ImportedFile>,
+        pictures: TiffPages.Expanded,
         settings: ImageToPdfSettings,
         output: File,
         scratch: File,
         onProgress: (Float?) -> Unit
-    ): Int {
-        var unreadable = 0
+    ): Tally {
+        val images = pictures.files
+        val tally = Tally()
         PDDocument(MemoryUsageSetting.setupTempFileOnly().setTempDir(scratch)).use { pdf ->
             images.forEachIndexed { index, image ->
                 coroutineContext.ensureActive()
                 onProgress(index.toFloat() / images.size)
                 val placed = loadImage(pdf, image)
                 if (placed == null) {
-                    unreadable++
+                    tally.unreadable++
                 } else {
+                    val fromTiff = image.file.parentFile == scratch
+                    if (image.file in pictures.shrunk || fromTiff && placed.xObject.width < placed.width) tally.shrunk++
                     addPage(pdf, placed, settings)
                 }
             }
             coroutineContext.ensureActive()
-            if (unreadable == images.size) throw ToolException(ToolFailure.Unreadable)
+            if (tally.unreadable == images.size) throw ToolException(ToolFailure.Unreadable)
             onProgress(null)
             pdf.save(output)
         }
-        return unreadable
+        return tally
     }
 
     /** Null for a file that isn't an image this phone can decode; the rest of the run goes on. */

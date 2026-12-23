@@ -4,6 +4,7 @@
         <item quantity="one">%d फ़ाइल पढ़ी नहीं जा सकी और छोड़ दी गई।</item>
         <item quantity="other">%d फ़ाइलें पढ़ी नहीं जा सकीं और छोड़ दी गईं।</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">बहुत बड़ी होने से छोटी की गई तस्वीरें: %d।</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="one">%d तस्वीर पहले से ही सबसे छोटी थी, इसलिए वह नहीं बदली गई।</item>
         <item quantity="other">%d तस्वीरें पहले से ही सबसे छोटी थीं, इसलिए वे नहीं बदली गईं।</item>

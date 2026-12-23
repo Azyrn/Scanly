@@ -100,7 +100,7 @@ class ExtractTextJob @Inject constructor(
             }
             coroutineContext.ensureActive()
             // An empty file with a note would pass for a result.
-            if (tally.empty == document.pageCount) throw ToolException(ToolFailure.NothingFound)
+            if (tally.blank == document.pageCount) throw ToolException(ToolFailure.NothingFound)
 
             val toolOutput = ToolOutput(output, fileName, MIME_TEXT, output.length())
             delivered = true
@@ -114,13 +114,15 @@ class ExtractTextJob @Inject constructor(
     }
 
     private class Tally {
+        /** Pages with nothing written, and those of them where nothing was found: the rest are scans left unread. */
+        var blank = 0
         var empty = 0
         var scanned = 0
-        var skipped = 0
+        var limit: ToolNote? = null
 
         fun notes(): List<ToolNote> = buildList {
             if (scanned > 0) add(ToolNote(R.plurals.pdf_tool_extract_text_scanned_pages, scanned, plural = true))
-            if (skipped > 0) add(ToolNote(R.string.pdf_tool_scans_skipped, skipped))
+            limit?.let(::add)
             if (empty > 0) add(ToolNote(R.plurals.pdf_tool_pdf_to_markdown_empty_pages, empty, plural = true))
         }
     }
@@ -145,12 +147,15 @@ class ExtractTextJob @Inject constructor(
                 } else if (text.any(::isRightToLeft)) {
                     text = layouts.text(index) ?: text
                 }
-                if (text.isEmpty()) tally.empty++
+                if (text.isEmpty()) {
+                    tally.blank++
+                    if (!layouts.skipped(index)) tally.empty++
+                }
                 writePage(writer, index, text, pageSeparators)
                 onProgress((index + 1f) / document.pageCount)
             }
         } ?: throw ToolException(ToolFailure.Damaged)
-        tally.skipped = layouts.skipped
+        tally.limit = layouts.limitNote()
         return tally
     }
 
@@ -187,9 +192,12 @@ class ExtractTextJob @Inject constructor(
     private inner class LayoutPages(private val document: ToolDocument, private val run: File) : AutoCloseable {
         private val scratch = File(run, "text-${System.nanoTime()}")
         private var opened = false
-        private val allowance = ScannedPages.Allowance()
-        val skipped: Int get() = allowance.skipped
+        private val allowance = scans.allowance()
         private var source: ExactPageSource? = null
+
+        fun skipped(index: Int): Boolean = allowance.skipped(index)
+
+        fun limitNote(): ToolNote? = allowance.note()
 
         fun text(index: Int): String? {
             val page = source()?.page(index) ?: return null

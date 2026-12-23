@@ -61,7 +61,7 @@ data class OpenPdf(
 
 sealed interface PdfOpenResult {
     data object Opened : PdfOpenResult
-    data object NeedsPassword : PdfOpenResult
+    data class NeedsPassword(val displayName: String) : PdfOpenResult
     data class Failed(val message: String) : PdfOpenResult
 }
 
@@ -272,7 +272,7 @@ class PdfEditorSession @Inject constructor(
      *
      * A password-protected document is asked for its password rather than rejected, and is
      * decrypted into the copy once it opens: the append step reads it by path alone, and the
-     * merged result is a new document anyway.
+     * result is locked, or not, as the open document is.
      */
     suspend fun stageMerge(uri: Uri, password: String = ""): StageMergeResult = withContext(Dispatchers.IO) {
         val target = File(workspace, "merge-${System.nanoTime()}.pdf")
@@ -385,7 +385,7 @@ class PdfEditorSession @Inject constructor(
             // is damaged or not a PDF, and asking for a password it never had sends the user
             // hunting for one that doesn't exist.
             return if (qpdf.isEncrypted(file, password) == true) {
-                PdfOpenResult.NeedsPassword
+                PdfOpenResult.NeedsPassword(displayName)
             } else {
                 PdfOpenResult.Failed(context.getString(R.string.pdf_open_damaged))
             }

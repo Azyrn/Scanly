@@ -14,7 +14,7 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- Page %d -----</string>
     <string name="pdf_tool_extract_text_action">Extract</string>
-    <string name="pdf_tool_scans_skipped">Pages with pictures not read for text: %d. Split the PDF to read them too.</string>
+    <string name="pdf_tool_scans_skipped">Scanned pages read: %1$s. Not read: %2$d. Split the PDF to read them too.</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="one">%d page was a scan, so its text was read from the picture. Check names and numbers.</item>
         <item quantity="other">%d pages were scans, so their text was read from the pictures. Check names and numbers.</item>

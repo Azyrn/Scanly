@@ -6,6 +6,7 @@
         <item quantity="many">%d fichiers illisibles, ignorés.</item>
         <item quantity="other">%d fichiers illisibles, ignorés.</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">Images réduites car trop grandes : %d.</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="one">%d image déjà au minimum, inchangée.</item>
         <item quantity="many">%d images déjà au minimum, inchangées.</item>

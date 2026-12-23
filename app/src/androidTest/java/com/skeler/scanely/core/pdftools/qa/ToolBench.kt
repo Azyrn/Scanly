@@ -267,8 +267,8 @@ class ToolBench {
             "protect" -> engine.protect(documents[0], o.getString("pw"), run)
             "unlock" -> engine.unlock(documents[0], run)
             "repair" -> RepairJob(context, reader, workspace).repair(input)
-            "pdf2jpg" -> PdfToJpgJob(reader, workspace).pagesToJpg(documents[0], JpgQuality.valueOf(o.optString("q", "NORMAL")), run, progress)
-            "images" -> PdfToJpgJob(reader, workspace).extractImages(documents[0], run, progress)
+            "pdf2jpg" -> PdfToJpgJob(reader, workspace, ImageCodec(context)).pagesToJpg(documents[0], JpgQuality.valueOf(o.optString("q", "NORMAL")), run, progress)
+            "images" -> PdfToJpgJob(reader, workspace, ImageCodec(context)).extractImages(documents[0], run, progress)
             "img2pdf" -> ImageToPdfJob(context, workspace).run(
                 files,
                 ImageToPdfSettings(

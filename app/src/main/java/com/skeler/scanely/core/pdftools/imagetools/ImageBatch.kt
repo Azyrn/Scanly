@@ -65,7 +65,8 @@ class ImageBatch @Inject constructor(
         var inputBytes = 0L
         var delivered = false
         try {
-            val files = codec.expandTiff(input.files, scratch)
+            val expanded = codec.expandTiff(input.files, scratch)
+            val files = expanded.files
             files.forEachIndexed { index, file ->
                 ensureActive()
                 input.onProgress(index.toFloat() / files.size)
@@ -83,7 +84,7 @@ class ImageBatch @Inject constructor(
             input.onProgress(1f)
             if (skipped > 0) Log.w(TAG, "$label skipped $skipped of ${files.size} images")
 
-            val notes = notesFor(keptOriginal, keptOriginalNote, skipped)
+            val notes = notesFor(keptOriginal, keptOriginalNote, skipped, expanded.shrunk.size)
             delivered = true
             ToolResult(outputs, inputBytes, notes, showSizeChange)
         } finally {
@@ -109,9 +110,15 @@ class ImageBatch @Inject constructor(
         null
     }
 
-    private fun notesFor(keptOriginal: Int, @PluralsRes keptOriginalNote: Int?, skipped: Int): List<ToolNote> =
+    private fun notesFor(
+        keptOriginal: Int,
+        @PluralsRes keptOriginalNote: Int?,
+        skipped: Int,
+        shrunk: Int
+    ): List<ToolNote> =
         buildList {
             if (keptOriginal > 0 && keptOriginalNote != null) add(ToolNote(keptOriginalNote, keptOriginal, true))
+            if (shrunk > 0) add(ToolNote(R.string.pdf_tool_pictures_shrunk, shrunk))
             if (skipped > 0) add(ToolNote(R.plurals.pdf_tool_img_skipped, skipped, plural = true))
         }
 

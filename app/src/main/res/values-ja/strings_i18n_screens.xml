@@ -146,7 +146,6 @@
     <string name="scr_more">その他</string>
     <string name="scr_rename">名前変更</string>
     <string name="scr_play">再生</string>
-    <string name="scr_actions">操作</string>
     <string name="auth_err_credential_type">Google の予期しない応答です。再試行してください。</string>
     <string name="auth_err_sign_in_to_confirm">先にサインインしてメール確認を。</string>
     <string name="auth_err_sign_in_first">要サインイン</string>

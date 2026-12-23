@@ -9,7 +9,6 @@ package com.skeler.scanely.core.pdftools.organize
 import com.skeler.scanely.R
 import com.skeler.scanely.core.pdfeditor.engine.Qpdf
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
-import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
 import com.skeler.scanely.core.pdftools.ToolDocument
 import com.skeler.scanely.core.pdftools.ToolException
 import com.skeler.scanely.core.pdftools.ToolFailure
@@ -211,7 +210,7 @@ class SplitJob @Inject constructor(
                 staging.absolutePath,
                 maxBytes,
                 control
-            ) ?: QpdfResult.Failed(Qpdf.nativeLastError()).requireOk("split").let { IntArray(0) }
+            ) ?: throw engineFailure("split", Qpdf.nativeLastError())
         }
         coroutineContext.ensureActive()
 

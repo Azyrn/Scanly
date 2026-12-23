@@ -173,7 +173,6 @@
     <string name="scr_more">Ещё</string>
     <string name="scr_rename">Имя</string>
     <string name="scr_play">Старт</string>
-    <string name="scr_actions">Меню</string>
     <string name="auth_err_credential_type">Google вернул неожиданный тип входа. Повторите.</string>
     <string name="auth_err_sign_in_to_confirm">Войдите, затем подтвердите почту.</string>
     <string name="auth_err_sign_in_first">Войдите.</string>

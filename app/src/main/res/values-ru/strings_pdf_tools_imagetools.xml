@@ -7,6 +7,7 @@
         <item quantity="many">%d файлов не прочитаны, пропущены.</item>
         <item quantity="other">%d файлов не прочитаны, пропущены.</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">Уменьшено слишком больших картинок: %d.</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="one">%d картинка уже минимальна, не изменена.</item>
         <item quantity="few">%d картинки уже минимальны, не изменены.</item>

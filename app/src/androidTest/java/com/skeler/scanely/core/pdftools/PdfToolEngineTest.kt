@@ -1,5 +1,6 @@
 package com.skeler.scanely.core.pdftools
 
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skeler.scanely.core.pdfeditor.engine.CompressionLevel
@@ -10,6 +11,7 @@ import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -186,6 +188,43 @@ class PdfToolEngineTest {
         assertRunEmpty(run)
     }
 
+    /** A map or a drawing repeats its symbols: stopping must not wait until the page has been gone through. */
+    @Test
+    fun compressStopsInsideAPageThatRepeatsOneSymbol() = runBlocking {
+        val document = open(symbolFixture("map.pdf"))
+        val run = workspace.newRun()
+
+        val job = launch(Dispatchers.Default) { engine.compress(document, CompressionLevel.SMALLEST, run) }
+        delay(CANCEL_AFTER_MS)
+        assertTrue("compress ended before it could be stopped", job.isActive)
+        val stopping = SystemClock.elapsedRealtime()
+        job.cancelAndJoin()
+        val waited = SystemClock.elapsedRealtime() - stopping
+
+        assertTrue("stopping took $waited ms", waited < MAX_STOP_MS)
+        assertRunEmpty(run)
+    }
+
+    /** One page that draws the same symbol [SYMBOL_USES] times; the symbol holds a small picture and many lines. */
+    private fun symbolFixture(name: String): File = File(dir, name).apply {
+        val symbol = "1 0 0 1 0 0 cm\n".repeat(SYMBOL_LINES) + "/Im Do"
+        val page = buildString { repeat(SYMBOL_USES) { append("q 1 0 0 1 ${it % 500} ${it / 500} cm /S Do Q\n") } }
+        writeText(
+            """
+            %PDF-1.4
+            1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+            2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+            3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /XObject << /S 5 0 R >> >> >> endobj
+            4 0 obj << /Length ${page.length} >> stream
+            """.trimIndent() + "\n$page\nendstream endobj\n" +
+                "5 0 obj << /Type /XObject /Subtype /Form /BBox [0 0 9 9] /Resources << /XObject << /Im 6 0 R >> >> " +
+                "/Length ${symbol.length} >> stream\n$symbol\nendstream endobj\n" +
+                "6 0 obj << /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray " +
+                "/BitsPerComponent 8 /Length 1 >> stream\n0\nendstream endobj\n" +
+                "trailer << /Root 1 0 R >>\n%%EOF\n"
+        )
+    }
+
     private suspend fun open(file: File, password: String = ""): ToolDocument {
         val result = engine.probe(imported(file), password)
         assertTrue("expected Opened, got $result", result is ProbeResult.Opened)
@@ -335,5 +374,8 @@ class PdfToolEngineTest {
         const val FILLER_CHUNK = 16 * 1024
         const val CANCEL_AFTER_MS = 60L
         const val NOISE_SIDE = 4000
+        const val SYMBOL_USES = 5000
+        const val SYMBOL_LINES = 200
+        const val MAX_STOP_MS = 1000L
     }
 }

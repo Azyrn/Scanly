@@ -155,7 +155,6 @@
     <string name="scr_more">Mehr</string>
     <string name="scr_rename">Benennen</string>
     <string name="scr_play">Start</string>
-    <string name="scr_actions">Aktionen</string>
     <string name="auth_err_credential_type">Unerwarteter Anmeldetyp von Google. Erneut versuchen.</string>
     <string name="auth_err_sign_in_to_confirm">Erst anmelden, dann E-Mail bestätigen.</string>
     <string name="auth_err_sign_in_first">Erst anmelden</string>

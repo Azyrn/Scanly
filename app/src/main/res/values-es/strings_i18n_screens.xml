@@ -164,7 +164,6 @@
     <string name="scr_more">Más</string>
     <string name="scr_rename">Nombrar</string>
     <string name="scr_play">Tocar</string>
-    <string name="scr_actions">Acciones</string>
     <string name="auth_err_credential_type">Google devolvió un tipo de acceso inesperado. Reintenta.</string>
     <string name="auth_err_sign_in_to_confirm">Inicia sesión y confirma tu correo.</string>
     <string name="auth_err_sign_in_first">Inicia sesión.</string>

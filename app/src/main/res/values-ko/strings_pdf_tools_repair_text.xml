@@ -8,7 +8,7 @@
     <string name="pdf_tool_extract_text_separators_body">각 페이지 텍스트 앞에 \"3페이지\" 같은 줄을 추가해요.</string>
     <string name="pdf_tool_extract_text_page_separator">----- %d페이지 -----</string>
     <string name="pdf_tool_extract_text_action">추출</string>
-    <string name="pdf_tool_scans_skipped">이미지 속 글자를 읽지 않은 페이지: %d. PDF를 나누면 읽을 수 있어요.</string>
+    <string name="pdf_tool_scans_skipped">읽은 스캔 페이지: %1$s. 읽지 않음: %2$d. PDF를 나누면 읽을 수 있어요.</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="other">스캔된 %d페이지를 OCR로 읽었어요. 이름과 숫자를 확인해 주세요.</item>
     </plurals>

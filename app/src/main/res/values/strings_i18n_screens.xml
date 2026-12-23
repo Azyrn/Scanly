@@ -159,7 +159,6 @@
     <string name="scr_more">More</string>
     <string name="scr_rename">Rename</string>
     <string name="scr_play">Play</string>
-    <string name="scr_actions">Actions</string>
     <string name="auth_err_credential_type">Google returned an unexpected sign-in type. Try again.</string>
     <string name="auth_err_sign_in_to_confirm">Sign in first, then confirm your email.</string>
     <string name="auth_err_sign_in_first">Sign in first.</string>

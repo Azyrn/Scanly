@@ -56,8 +56,6 @@
     <string name="cmp_edit_text">Editieren</string>
     <string name="cmp_print">Drucken</string>
     <string name="cmp_export">Export</string>
-    <string name="cmp_copy_text">Kopieren</string>
-    <string name="cmp_reading_options">Leseoptionen</string>
     <string name="cmp_show_preview">Vorschau</string>
     <string name="cmp_smaller_text">Kleinerer Text</string>
     <string name="cmp_zoom_percent">%1$d%%</string>

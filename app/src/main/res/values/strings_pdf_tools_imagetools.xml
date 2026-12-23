@@ -5,6 +5,7 @@
         <item quantity="one">%d file couldn\'t be read and was skipped</item>
         <item quantity="other">%d files couldn\'t be read and were skipped</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">Pictures made smaller because they were too large: %d.</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="one">%d image was already as small as it gets, so it\'s unchanged</item>
         <item quantity="other">%d images were already as small as they get, so they\'re unchanged</item>

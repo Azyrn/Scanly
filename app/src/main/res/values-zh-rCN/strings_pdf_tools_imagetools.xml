@@ -4,6 +4,7 @@
     <plurals name="pdf_tool_img_skipped">
         <item quantity="other">%d 个文件无法读取，已被跳过</item>
     </plurals>
+    <string name="pdf_tool_pictures_shrunk">因过大而缩小的图片：%d。</string>
     <plurals name="pdf_tool_img_already_small">
         <item quantity="other">%d 张图片已经不能再小了，因此保持不变</item>
     </plurals>

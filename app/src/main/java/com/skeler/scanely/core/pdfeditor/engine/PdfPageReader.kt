@@ -87,14 +87,18 @@ class PdfPageReader @Inject constructor(
             }
         }
 
-    /** [targetWidthPx] drives the render scale; height follows the page's aspect ratio. */
+    /**
+     * [targetWidthPx] drives the render scale; height follows the page's aspect ratio. A bitmap for the
+     * screen keeps to the usual [maxPixels]; one that is only saved may be as large as memory allows.
+     */
     suspend fun renderPage(
         file: File,
         pageIndex: Int,
         targetWidthPx: Int,
-        password: String = ""
+        password: String = "",
+        maxPixels: Double = MAX_RENDER_PIXELS
     ): Bitmap? = withDocument(file, password) { document ->
-        draw(document, pageIndex, targetWidthPx)
+        draw(document, pageIndex, targetWidthPx, maxPixels)
     }
 
     /**
@@ -110,6 +114,16 @@ class PdfPageReader @Inject constructor(
     inner class OpenPages internal constructor(private val document: io.legere.pdfiumandroid.PdfDocument) {
         fun render(pageIndex: Int, targetWidthPx: Int): Bitmap? = draw(document, pageIndex, targetWidthPx)
 
+        /**
+         * Fills [band] with the rows from [top] on of the page drawn as wide as [band] and [height] tall, so a
+         * page too large to hold can be read a part at a time.
+         */
+        fun renderBand(pageIndex: Int, band: Bitmap, top: Int, height: Int): Boolean =
+            document.openPage(pageIndex)?.use { page ->
+                band.eraseColor(Color.WHITE)
+                page.renderPageBitmap(band, 0, -top, band.width, height, renderAnnot = true, textMask = false)
+            } != null
+
         /** The page's text; null on a page with no text layer. */
         fun text(pageIndex: Int): String? = document.openPage(pageIndex)?.use { page ->
             page.openTextPage().use { textPage ->
@@ -119,14 +133,20 @@ class PdfPageReader @Inject constructor(
         }
     }
 
-    private fun draw(document: io.legere.pdfiumandroid.PdfDocument, pageIndex: Int, targetWidthPx: Int): Bitmap? {
+    private fun draw(
+        document: io.legere.pdfiumandroid.PdfDocument,
+        pageIndex: Int,
+        targetWidthPx: Int,
+        maxPixels: Double = MAX_RENDER_PIXELS
+    ): Bitmap? {
         if (pageIndex !in 0 until document.getPageCount()) return null
 
         return document.openPage(pageIndex)?.use { page ->
             val (width, height) = renderSize(
                 targetWidthPx,
                 page.getPageWidthPoint().toFloat(),
-                page.getPageHeightPoint().toFloat()
+                page.getPageHeightPoint().toFloat(),
+                maxPixels
             )
 
             createBitmap(width, height).apply {
@@ -216,17 +236,22 @@ class PdfPageReader @Inject constructor(
     internal companion object {
         /**
          * Width and height of the bitmap for a page: [targetWidthPx] wide, unless the page is so
-         * tall (a long receipt, a web capture) that the bitmap would pass [MAX_RENDER_PIXELS] —
+         * tall (a long receipt, a web capture) that the bitmap would pass [maxPixels] —
          * then both sides shrink together, keeping the page's shape. Callers scale by the bitmap's
          * own size, not the width they asked for.
          */
-        fun renderSize(targetWidthPx: Int, pageWidthPt: Float, pageHeightPt: Float): Pair<Int, Int> {
+        fun renderSize(
+            targetWidthPx: Int,
+            pageWidthPt: Float,
+            pageHeightPt: Float,
+            maxPixels: Double = MAX_RENDER_PIXELS
+        ): Pair<Int, Int> {
             val widthPt = pageWidthPt.coerceAtLeast(1f)
             val heightPt = pageHeightPt.coerceAtLeast(1f)
             var width = targetWidthPx.coerceAtLeast(1).toDouble()
             var height = width * heightPt / widthPt
-            if (width * height > MAX_RENDER_PIXELS) {
-                val scale = sqrt(MAX_RENDER_PIXELS / (width * height))
+            if (width * height > maxPixels) {
+                val scale = sqrt(maxPixels / (width * height))
                 width *= scale
                 height *= scale
             }

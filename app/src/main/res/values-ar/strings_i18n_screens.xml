@@ -191,7 +191,6 @@
     <string name="scr_more">المزيد</string>
     <string name="scr_rename">إعادة تسمية</string>
     <string name="scr_play">تشغيل</string>
-    <string name="scr_actions">إجراءات</string>
     <string name="auth_err_credential_type">أعادت Google نوع تسجيل دخول غير متوقع. حاول مرة أخرى.</string>
     <string name="auth_err_sign_in_to_confirm">سجّل الدخول أولًا، ثم أكِّد بريدك الإلكتروني.</string>
     <string name="auth_err_sign_in_first">سجّل دخولك.</string>

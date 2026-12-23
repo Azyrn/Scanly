@@ -75,7 +75,8 @@ class PdfOpenFailureTest {
 
         val result = session().open(Uri.fromFile(locked))
 
-        assertEquals(PdfOpenResult.NeedsPassword, result)
+        // A file:// address has no provider to name it.
+        assertEquals(PdfOpenResult.NeedsPassword("Document.pdf"), result)
     }
 
     private companion object {

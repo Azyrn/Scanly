@@ -11,7 +11,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -25,6 +24,7 @@ import com.skeler.scanely.core.pdftools.ToolException
 import com.skeler.scanely.core.pdftools.ToolFailure
 import com.skeler.scanely.core.pdftools.ToolJobInput
 import com.skeler.scanely.core.pdftools.ToolResult
+import com.skeler.scanely.core.pdftools.imagetools.ImageCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -147,19 +147,8 @@ class WatermarkJob @Inject constructor(
         }
     }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
 
-    @Suppress("CyclomaticComplexMethod")
     private fun upright(bitmap: Bitmap, orientation: Int): Bitmap {
-        val matrix = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(QUARTER_TURN)
-            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(HALF_TURN)
-            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(THREE_QUARTER_TURN)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-            ExifInterface.ORIENTATION_TRANSPOSE -> matrix.apply { postRotate(QUARTER_TURN) }.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_TRANSVERSE -> matrix.apply { postRotate(QUARTER_TURN) }.postScale(1f, -1f)
-            else -> return bitmap
-        }
+        val matrix = ImageCodec.orientationMatrix(orientation) ?: return bitmap
         val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
         if (turned !== bitmap) bitmap.recycle()
         return turned
@@ -264,9 +253,6 @@ private class MarkPainter(private val options: WatermarkOptions, private val bit
 private const val SUFFIX_WATERMARKED = "_watermarked"
 
 private const val MAX_IMAGE_EDGE = 2048
-private const val QUARTER_TURN = 90f
-private const val HALF_TURN = 180f
-private const val THREE_QUARTER_TURN = 270f
 
 /** Text is measured at this size and scaled from it. */
 private const val REFERENCE_TEXT_SIZE = 100f

@@ -98,6 +98,7 @@ internal object Qpdf {
         paths: Array<String>,
         passwords: Array<String>,
         outPath: String,
+        keepLock: Boolean,
         control: ByteBuffer
     ): Int
 

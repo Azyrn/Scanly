@@ -155,7 +155,6 @@
     <string name="scr_more">Diğer</string>
     <string name="scr_rename">Adlandır</string>
     <string name="scr_play">Oynat</string>
-    <string name="scr_actions">İşlemler</string>
     <string name="auth_err_credential_type">Google beklenmeyen tür döndürdü. Yeniden deneyin.</string>
     <string name="auth_err_sign_in_to_confirm">Önce oturum açıp e-postayı onaylayın.</string>
     <string name="auth_err_sign_in_first">Oturum açın.</string>

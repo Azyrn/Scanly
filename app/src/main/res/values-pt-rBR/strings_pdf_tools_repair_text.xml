@@ -15,7 +15,7 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- Página %d -----</string>
     <string name="pdf_tool_extract_text_action">Extrair</string>
-    <string name="pdf_tool_scans_skipped">Páginas com imagens não lidas: %d. Divida o PDF para lê-las.</string>
+    <string name="pdf_tool_scans_skipped">Páginas digitalizadas lidas: %1$s. Não lidas: %2$d. Divida o PDF.</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="one">%d página digitalizada lida com OCR. Confira nomes e números.</item>
         <item quantity="many">%d páginas digitalizadas lidas com OCR. Confira nomes e números.</item>

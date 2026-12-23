@@ -14,7 +14,7 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- Sayfa %d -----</string>
     <string name="pdf_tool_extract_text_action">Çıkar</string>
-    <string name="pdf_tool_scans_skipped">Resimleri okunmayan sayfa: %d. Okumak için PDF\'yi bölün.</string>
+    <string name="pdf_tool_scans_skipped">Okunan taranmış sayfalar: %1$s. Okunmayan: %2$d. PDF\'yi bölün.</string>
     <plurals name="pdf_tool_extract_text_scanned_pages">
         <item quantity="one">Taranmış %d sayfa OCR ile okundu. Adları ve sayıları kontrol edin.</item>
         <item quantity="other">Taranmış %d sayfa OCR ile okundu. Adları ve sayıları kontrol edin.</item>

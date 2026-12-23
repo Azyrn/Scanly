@@ -43,7 +43,8 @@ class MergeJob @Inject constructor(
         val output = File(run, baseName(documents.first().displayName) + SUFFIX_MERGED + PDF_EXTENSION)
         var delivered = false
         try {
-            val result = qpdf.merge(documents.map { it.file }, output, documents.map { it.password }, onProgress)
+            val passwords = documents.map { it.password }
+            val result = qpdf.merge(documents.map { it.file }, output, passwords, onProgress = onProgress)
             coroutineContext.ensureActive()
             result.requireOk("merge")
             val toolOutput = output.toPdfOutput("merge")

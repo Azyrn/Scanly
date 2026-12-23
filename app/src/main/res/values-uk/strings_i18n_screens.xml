@@ -173,7 +173,6 @@
     <string name="scr_more">Ще</string>
     <string name="scr_rename">Перейменувати</string>
     <string name="scr_play">Грати</string>
-    <string name="scr_actions">Дії</string>
     <string name="auth_err_credential_type">Google повернув невідомий тип входу. Спробуйте знову.</string>
     <string name="auth_err_sign_in_to_confirm">Увійдіть, потім підтвердіть email.</string>
     <string name="auth_err_sign_in_first">Увійдіть.</string>

@@ -86,13 +86,15 @@ enum class CompressionLevel(val settings: CompressionSettings) {
 class QpdfEngine @Inject constructor() {
 
     /**
-     * Joins whole documents into one unlocked document, with their bookmarks, links, form fields,
-     * layers and attachments. [passwords] opens the input at the same place; none for a plain one.
+     * Joins whole documents into one, with their bookmarks, links, form fields, layers and
+     * attachments. [passwords] opens the input at the same place; none for a plain one. The result
+     * is unlocked, unless [keepLock] gives it the first input's passwords and permissions.
      */
     suspend fun merge(
         inputs: List<File>,
         output: File,
         passwords: List<String> = emptyList(),
+        keepLock: Boolean = false,
         onProgress: (Float) -> Unit = {}
     ): QpdfResult {
         require(inputs.isNotEmpty()) { "merge needs at least one input" }
@@ -102,6 +104,7 @@ class QpdfEngine @Inject constructor() {
                     Array(inputs.size) { inputs[it].absolutePath },
                     Array(inputs.size) { passwords.getOrElse(it) { "" } },
                     output.absolutePath,
+                    keepLock,
                     control
                 )
             )

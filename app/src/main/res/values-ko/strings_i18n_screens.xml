@@ -135,7 +135,6 @@
     <string name="scr_more">더보기</string>
     <string name="scr_rename">이름 바꾸기</string>
     <string name="scr_play">재생</string>
-    <string name="scr_actions">작업</string>
     <string name="auth_err_credential_type">Google 로그인 형식이 잘못됐어요. 다시 시도하세요.</string>
     <string name="auth_err_sign_in_to_confirm">먼저 로그인한 다음 이메일을 확인하세요.</string>
     <string name="auth_err_sign_in_first">로그인 필요.</string>

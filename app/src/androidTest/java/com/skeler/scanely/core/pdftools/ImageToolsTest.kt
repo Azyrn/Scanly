@@ -9,6 +9,8 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skeler.scanely.R
+import com.skeler.scanely.core.pdftools.image.ImageToPdfJob
+import com.skeler.scanely.core.pdftools.image.ImageToPdfSettings
 import com.skeler.scanely.core.pdftools.imagetools.CompressImageJob
 import com.skeler.scanely.core.pdftools.imagetools.ConvertFromJpgJob
 import com.skeler.scanely.core.pdftools.imagetools.ConvertToJpgJob
@@ -17,7 +19,9 @@ import com.skeler.scanely.core.pdftools.imagetools.ImageCodec
 import com.skeler.scanely.core.pdftools.imagetools.ImageTarget
 import com.skeler.scanely.core.pdftools.imagetools.ResizeImageJob
 import com.skeler.scanely.core.pdftools.imagetools.ResizeMode
+import com.skeler.scanely.core.pdftools.imagetools.TiffPages
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -28,6 +32,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -67,6 +73,97 @@ class ImageToolsTest {
         val bitmap = decode(output.file)
         assertNear(Color.WHITE, bitmap.getPixel(5, 20))
         assertNear(Color.RED, bitmap.getPixel(35, 20))
+    }
+
+    /** 35 million pixels in one Group 4 strip, as office scanners write a 600 dpi A4 page (made with libtiff). */
+    @Test
+    fun a600DpiFaxInOneStripIsReadAtItsOwnSize() = runBlocking {
+        val fax = asset("fax_600dpi_one_strip.tif")
+
+        val output = ConvertToJpgJob(batch).convert(jobInput(fax)).outputs.single()
+
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(output.file.path, size)
+        assertEquals(4960 to 7016, size.outWidth to size.outHeight)
+        val small = BitmapFactory.decodeFile(output.file.path, BitmapFactory.Options().apply { inSampleSize = 8 })
+        // A black square in the top left and bottom right corners, white paper between.
+        assertNear(Color.BLACK, small.getPixel(200 / 8, 200 / 8))
+        assertNear(Color.BLACK, small.getPixel((4960 - 200) / 8, (7016 - 200) / 8))
+        assertNear(Color.WHITE, small.getPixel(4960 / 2 / 8, 200 / 8))
+    }
+
+    /** A phone that can't hold the page gets it at half size, not an unreadable file, and the user is told. */
+    @Test
+    fun aFaxTooLargeForMemoryIsReadSmaller() = runBlocking {
+        val fax = asset("fax_600dpi_one_strip.tif")
+
+        val expanded = TiffPages(context, ImageCodec.MIN_DECODE_PIXELS).expand(listOf(imported(fax)), File(dir, "tiff"))
+
+        val page = expanded.files.single().file
+        assertEquals(setOf(page), expanded.shrunk)
+        val bitmap = decode(page)
+        assertEquals(4960 / 2 to 7016 / 2, bitmap.width to bitmap.height)
+        assertNear(Color.BLACK, bitmap.getPixel(200 / 2, 200 / 2))
+        assertNear(Color.BLACK, bitmap.getPixel((4960 - 200) / 2, (7016 - 200) / 2))
+        assertNear(Color.WHITE, bitmap.getPixel(4960 / 2 / 2, 200 / 2))
+    }
+
+    /** Strips of seven rows, so halving has to join rows of two strips; the last column and row stand alone. */
+    @Test
+    fun halvingAveragesAcrossStrips() = runBlocking {
+        val tiff = asset("lzw_seven_row_strips.tif")
+
+        val whole = TiffPages(context, 101L * 71).expand(listOf(imported(tiff)), File(dir, "whole"))
+        val half = TiffPages(context, 101L * 71 - 1).expand(listOf(imported(tiff)), File(dir, "half"))
+
+        assertTrue(whole.shrunk.isEmpty())
+        assertEquals(1, half.shrunk.size)
+        val full = decode(whole.files.single().file)
+        val small = decode(half.files.single().file)
+        assertEquals(101 to 71, full.width to full.height)
+        assertEquals(51 to 36, small.width to small.height)
+        for (y in 0 until 30) {
+            assertNear(Color.rgb(200, 0, 0), small.getPixel(10, y))
+            assertNear(Color.rgb(0, 0, 200), small.getPixel(50, y))
+        }
+        // A chequered patch of single pixels averages to grey.
+        assertNear(Color.rgb(127, 127, 127), small.getPixel(20, 32))
+    }
+
+    /** Image to PDF keeps at most 4000 pixels a side, which takes detail from a 600 dpi scan. */
+    @Test
+    fun aLargeFaxMadeSmallerForAPdfSaysSo() = runBlocking {
+        val job = ImageToPdfJob(context, workspace)
+
+        val result = job.run(listOf(imported(asset("fax_600dpi_one_strip.tif"))), ImageToPdfSettings(), workspace.newRun()) {}
+
+        assertEquals(listOf(ToolNote(R.string.pdf_tool_pictures_shrunk, 1)), result.notes)
+        val small = job.run(listOf(imported(asset("lzw_seven_row_strips.tif"))), ImageToPdfSettings(), workspace.newRun()) {}
+        assertTrue("${small.notes}", small.notes.isEmpty())
+    }
+
+    /** The file's sizes are only a claim: one tile of two billion rows is refused, not drawn. */
+    @Test
+    fun aFaxTileOfAbsurdSizeIsRefusedAtOnce() = runBlocking {
+        val tags = listOf(256 to 64, 257 to 64, 258 to 1, 259 to 4, 262 to 0, 322 to 64, 323 to Int.MAX_VALUE, 324 to 0, 325 to 8)
+        val bytes = ByteBuffer.allocate(8 + 2 + tags.size * 12 + 4).order(ByteOrder.LITTLE_ENDIAN)
+        bytes.put("II".toByteArray()).putShort(42).putInt(8).putShort(tags.size.toShort())
+        tags.forEach { (tag, value) -> bytes.putShort(tag.toShort()).putShort(4).putInt(1).putInt(value) }
+        val file = File(inputs, "tile.tif").apply { writeBytes(bytes.array()) }
+
+        val expanded = withTimeout(5_000) {
+            TiffPages(context, ImageCodec.MIN_DECODE_PIXELS).expand(listOf(imported(file)), File(dir, "tile"))
+        }
+
+        assertEquals(file, expanded.files.single().file)
+    }
+
+    private fun imported(file: File) = ImportedFile(file, file.name, file.length())
+
+    private fun asset(name: String) = File(inputs, name).apply {
+        InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->
+            outputStream().use { input.copyTo(it) }
+        }
     }
 
     @Test

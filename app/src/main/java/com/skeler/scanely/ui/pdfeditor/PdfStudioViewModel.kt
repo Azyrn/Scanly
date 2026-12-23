@@ -383,6 +383,7 @@ class PdfStudioViewModel @Inject constructor(
                 is PdfOpenResult.Opened ->
                     state.copy(isLoading = false, needsPassword = false, passwordError = false)
                 is PdfOpenResult.NeedsPassword -> state.copy(
+                    displayName = result.displayName,
                     isLoading = false,
                     needsPassword = true,
                     passwordError = fromPasswordPrompt

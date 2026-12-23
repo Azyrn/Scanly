@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -90,16 +91,19 @@ internal fun ReadableTextContent(
                     .padding(top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                BlocksOnDemand(blocks) { block ->
-                    Text(
-                        text = block.text,
-                        style = block.headingLevel?.let { headingStyle(it, scale) } ?: readingStyle,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        // Full width, so a short line aligns by its own direction and not the app's.
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = if (block.headingLevel != null) 6.dp else 0.dp)
-                    )
+                val find = LocalTextFind.current
+                BlocksOnDemand(blocks, spacing = 10.dp, reveal = { find?.current?.block ?: -1 }) { index, block ->
+                    FindBlock(index) {
+                        FindableText(
+                            text = remember(block) { AnnotatedString(block.text) },
+                            style = block.headingLevel?.let { headingStyle(it, scale) } ?: readingStyle,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            // Full width, so a short line aligns by its own direction and not the app's.
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = if (block.headingLevel != null) 6.dp else 0.dp)
+                        )
+                    }
                 }
             }
         }
@@ -142,16 +146,19 @@ internal fun CodeTextContent(
                     .horizontalScroll(rememberScrollState())
                     .padding(12.dp)
             ) {
-                BlocksOnDemand(blocks) {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                val find = LocalTextFind.current
+                BlocksOnDemand(blocks, reveal = { find?.current?.block ?: -1 }) { index, lines ->
+                    FindBlock(index) {
+                        FindableText(
+                            text = remember(lines) { AnnotatedString(lines) },
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }

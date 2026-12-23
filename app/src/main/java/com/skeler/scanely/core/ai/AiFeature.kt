@@ -14,6 +14,7 @@ package com.skeler.scanely.core.ai
 enum class AiFeature(val label: String, val routing: CustomRouting, val slot: OwnKeySlot) {
     SCAN("AI Scan", CustomRouting.ON_YOUR_ENDPOINT, OwnKeySlot.SCAN_TRANSLATE),
     TRANSLATE("Translate", CustomRouting.ON_YOUR_ENDPOINT, OwnKeySlot.SCAN_TRANSLATE),
+    FIX_TEXT("Fix broken text", CustomRouting.ON_YOUR_ENDPOINT, OwnKeySlot.SCAN_TRANSLATE),
 
     /**
      * With a custom endpoint, the document assistant answers on the user's own model: the turn runs

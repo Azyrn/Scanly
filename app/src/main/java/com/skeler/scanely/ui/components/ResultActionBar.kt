@@ -16,16 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -45,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skeler.scanely.R
-import com.skeler.scanely.core.actions.ScanAction
 
 /**
  * Copy, save and edit, under the text instead of over it. [text] is null while the view is being
@@ -93,7 +88,7 @@ fun ResultRetryBar(onRescan: () -> Unit) {
 }
 
 @Composable
-private fun ResultBarFrame(buttons: @Composable RowScope.() -> Unit) {
+internal fun ResultBarFrame(buttons: @Composable RowScope.() -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(
@@ -124,9 +119,15 @@ private fun RowScope.BarPrimaryButton(icon: ImageVector, label: String, onClick:
 }
 
 @Composable
-private fun BarIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+internal fun BarIconButton(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
     FilledTonalIconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.size(48.dp),
         shape = RoundedCornerShape(16.dp),
         colors = neutralButtonColors()
@@ -136,7 +137,7 @@ private fun BarIconButton(icon: ImageVector, description: String, onClick: () ->
 }
 
 @Composable
-private fun neutralButtonColors() = IconButtonDefaults.filledTonalIconButtonColors(
+internal fun neutralButtonColors() = IconButtonDefaults.filledTonalIconButtonColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     contentColor = MaterialTheme.colorScheme.onSurface
 )
@@ -159,74 +160,4 @@ private fun ExportButton(export: ResultExport) {
             }
         }
     }
-}
-
-/** Everything about a result that is used now and then: reading size, preview, print, rescan, [actions]. */
-@Composable
-fun ResultMenu(
-    export: ResultExport,
-    modifier: Modifier = Modifier,
-    onPrint: ((ExportContent) -> Unit)? = null,
-    onRescan: (() -> Unit)? = null,
-    actions: List<ScanAction> = emptyList(),
-    onAction: (ScanAction) -> Unit = {}
-) {
-    var open by remember { mutableStateOf(false) }
-    var previewOpen by remember { mutableStateOf(false) }
-    val content = export.content
-
-    if (previewOpen && content != null) {
-        FilePreviewOverlay(
-            content = content,
-            formats = export.formats,
-            disabledFormats = export.disabledFormats,
-            onExport = { export.onExport(content, it) },
-            onDismiss = { previewOpen = false }
-        )
-    }
-
-    Box(modifier = modifier) {
-        FilledTonalIconButton(
-            onClick = { open = true },
-            shape = RoundedCornerShape(16.dp),
-            colors = neutralButtonColors()
-        ) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.scr_more))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val item: @Composable (ImageVector, String, () -> Unit) -> Unit = { icon, label, onClick ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                    onClick = {
-                        open = false
-                        onClick()
-                    }
-                )
-            }
-            TextSizeMenuItem()
-            MenuDivider()
-            item(Icons.Outlined.FindInPage, stringResource(R.string.cmp_show_preview)) { previewOpen = true }
-            if (onPrint != null) {
-                item(Icons.Rounded.Print, stringResource(R.string.cmp_print)) { content?.let(onPrint) }
-            }
-            if (onRescan != null) {
-                item(Icons.Rounded.Autorenew, stringResource(R.string.scr_results_rescan), onRescan)
-            }
-            if (actions.isNotEmpty()) {
-                MenuDivider()
-                actions.forEach { action ->
-                    item(action.icon, stringResource(action.label)) { onAction(action) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MenuDivider() {
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
-        modifier = Modifier.padding(vertical = 4.dp)
-    )
 }

@@ -84,7 +84,10 @@ internal fun MarkdownContent(
                     .padding(top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                BlocksOnDemand(blocks) { block -> MarkdownBlock(block, images) }
+                val find = LocalTextFind.current
+                BlocksOnDemand(blocks, spacing = 8.dp, reveal = { find?.current?.block ?: -1 }) { index, block ->
+                    FindBlock(index) { MarkdownBlock(block, images) }
+                }
             }
         }
     }
@@ -103,7 +106,7 @@ private fun MarkdownBlock(
                 3 -> MaterialTheme.typography.titleMedium
                 else -> MaterialTheme.typography.titleSmall
             }
-            Text(
+            FindableText(
                 text = inline(block.text),
                 style = style.copy(textDirection = TextDirection.Content),
                 fontWeight = FontWeight.SemiBold,
@@ -112,7 +115,7 @@ private fun MarkdownBlock(
             )
         }
 
-        is MdBlock.Paragraph -> Text(
+        is MdBlock.Paragraph -> FindableText(
             text = inline(block.lines.joinToString("\n")),
             style = bodyStyle(),
             color = MaterialTheme.colorScheme.onSurface
@@ -133,7 +136,7 @@ private fun MarkdownBlock(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.width(20.dp)
             )
-            Text(
+            FindableText(
                 text = inline(block.text),
                 style = bodyStyle(),
                 color = MaterialTheme.colorScheme.onSurface
@@ -151,7 +154,7 @@ private fun MarkdownBlock(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.width(26.dp)
             )
-            Text(
+            FindableText(
                 text = inline(block.text),
                 style = bodyStyle(),
                 color = MaterialTheme.colorScheme.onSurface
@@ -167,7 +170,7 @@ private fun MarkdownBlock(
                     .background(MaterialTheme.colorScheme.primary)
             )
             Spacer(modifier = Modifier.size(10.dp))
-            Text(
+            FindableText(
                 text = inline(block.lines.joinToString("\n")),
                 style = bodyStyle(),
                 fontStyle = FontStyle.Italic,
@@ -183,8 +186,8 @@ private fun MarkdownBlock(
                 .horizontalScroll(rememberScrollState())
                 .padding(12.dp)
         ) {
-            Text(
-                text = block.text,
+            FindableText(
+                text = remember(block) { AnnotatedString(block.text) },
                 style = bodyStyle().copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -201,8 +204,8 @@ private fun MarkdownBlock(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
-            val pretty = remember(block.latex) { MathText.prettify(block.latex) }
-            Text(
+            val pretty = remember(block.latex) { AnnotatedString(MathText.prettify(block.latex)) }
+            FindableText(
                 text = pretty,
                 style = bodyStyle().copy(
                     fontFamily = FontFamily.Serif,
@@ -317,9 +320,15 @@ private fun MarkdownTable(table: MdBlock.Table) {
                 widths = widths,
                 outline = outline,
                 background = MaterialTheme.colorScheme.surfaceContainerHigh,
-                bold = true
+                bold = true,
+                firstLeaf = 0
             )
-            BlocksOnDemand(remember(table) { table.rows.withIndex().toList() }) { (index, row) ->
+            val find = LocalBlockFind.current
+            // The header is the first row a search counts, so the rows after it are one behind.
+            BlocksOnDemand(
+                table.rows,
+                reveal = { find?.current?.let { it.leaf / table.header.size - 1 } ?: -1 }
+            ) { index, row ->
                 HorizontalDivider(thickness = 1.dp, color = outline)
                 TableRow(
                     cells = row,
@@ -330,7 +339,8 @@ private fun MarkdownTable(table: MdBlock.Table) {
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLow
                     },
-                    bold = false
+                    bold = false,
+                    firstLeaf = (index + 1) * table.header.size
                 )
             }
         }
@@ -343,7 +353,8 @@ private fun TableRow(
     widths: List<androidx.compose.ui.unit.Dp>,
     outline: Color,
     background: Color,
-    bold: Boolean
+    bold: Boolean,
+    firstLeaf: Int
 ) {
     Row(
         modifier = Modifier
@@ -359,8 +370,9 @@ private fun TableRow(
                         .background(outline)
                 )
             }
-            Text(
+            FindableText(
                 text = inline(cells.getOrElse(column) { "" }),
+                leaf = firstLeaf + column,
                 style = bodyStyle(),
                 fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -415,4 +427,24 @@ private fun styled(text: String, codeBackground: Color, linkColor: Color): Annot
             append(span.text)
         }
     }
+}
+
+/** The texts [MarkdownBlock] draws for each block, in order, as [FindableText] numbers them. */
+internal fun findableTexts(blocks: List<MdBlock>): List<List<String>> = blocks.map { block ->
+    if (block is MdBlock.Table) cellTexts(block) else listOfNotNull(blockText(block))
+}
+
+private fun cellTexts(table: MdBlock.Table): List<String> = (listOf(table.header) + table.rows).flatMap { row ->
+    table.header.indices.map { MarkdownParser.plain(row.getOrElse(it) { "" }) }
+}
+
+private fun blockText(block: MdBlock): String? = when (block) {
+    is MdBlock.Heading -> MarkdownParser.plain(block.text)
+    is MdBlock.Paragraph -> MarkdownParser.plain(block.lines.joinToString("\n"))
+    is MdBlock.Bullet -> MarkdownParser.plain(block.text)
+    is MdBlock.Numbered -> MarkdownParser.plain(block.text)
+    is MdBlock.Quote -> MarkdownParser.plain(block.lines.joinToString("\n"))
+    is MdBlock.Code -> block.text
+    is MdBlock.Equation -> MathText.prettify(block.latex)
+    else -> null
 }

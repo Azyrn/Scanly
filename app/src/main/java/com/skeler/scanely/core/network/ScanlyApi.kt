@@ -23,6 +23,7 @@ import retrofit2.http.Streaming
  * a *user* message under a system prompt the Worker owns, so this cannot be repurposed into a
  * general-purpose LLM endpoint spending our credit on arbitrary requests.
  */
+@Suppress("TooManyFunctions") // One function per route the Worker answers.
 interface ScanlyApi {
 
     /** Tier, remaining pages, plan catalogue. The only source of truth for quota. */
@@ -83,6 +84,15 @@ interface ScanlyApi {
     @POST("v1/translate")
     suspend fun translate(
         @Body request: TranslateRequest,
+        @Header(
+            "X-Idempotency-Key"
+        ) idempotencyKey: String
+    ): ResponseBody
+
+    @Streaming
+    @POST("v1/fix-text")
+    suspend fun fixText(
+        @Body request: FixTextRequest,
         @Header(
             "X-Idempotency-Key"
         ) idempotencyKey: String
@@ -435,6 +445,10 @@ data class TranslateRequest(
     val text: String,
     val targetLanguage: String
 )
+
+/** [text] is the document as `number|line` rows (TextFixes.numbered); the answer is corrections only. */
+@Serializable
+data class FixTextRequest(val text: String)
 
 /**
  * [sourceText] is a scan's text to lay out; omitted, the model writes the content too.

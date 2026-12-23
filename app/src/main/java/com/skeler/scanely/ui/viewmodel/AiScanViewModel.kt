@@ -285,9 +285,9 @@ class AiScanViewModel @Inject constructor(
         }
     }
 
-    fun updateText(newText: String) {
+    /** [language] names the translation being changed, or null for the scan itself. */
+    fun updateText(newText: String, language: String? = _aiState.value.currentLanguage) {
         val state = _aiState.value
-        val language = state.currentLanguage
         if (language != null) {
             _aiState.value = state.copy(
                 translationCache = state.translationCache + (language to newText)

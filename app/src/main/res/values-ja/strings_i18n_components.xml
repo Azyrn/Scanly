@@ -337,4 +337,15 @@
     <string name="pay_plan_checking">プランを確認中…</string>
     <string name="cmp_paywall_purchase_blocked">このアカウントでは購入できません。%1$s へご連絡ください。</string>
     <string name="cmp_copy_email">コピー</string>
+    <string name="cmp_find">検索</string>
+    <string name="cmp_find_hint">テキスト内検索</string>
+    <string name="cmp_find_none">一致なし</string>
+    <string name="cmp_find_previous">前の一致</string>
+    <string name="cmp_find_next">次の一致</string>
+    <string name="cmp_fix_text">誤字を修正</string>
+    <string name="cmp_fix_running">誤字を修正中…</string>
+    <string name="cmp_fix_none">誤字はありません</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="other">%1$d語を修正</item>
+    </plurals>
 </resources>

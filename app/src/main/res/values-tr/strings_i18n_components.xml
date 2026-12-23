@@ -367,4 +367,16 @@
     <string name="pay_plan_checking">Plan denetleniyor…</string>
     <string name="cmp_paywall_purchase_blocked">Bu hesap satın alamaz. Yardım için %1$s adresine yazın.</string>
     <string name="cmp_copy_email">Kopyala</string>
+    <string name="cmp_find">Ara</string>
+    <string name="cmp_find_hint">Metinde ara</string>
+    <string name="cmp_find_none">Sonuç yok</string>
+    <string name="cmp_find_previous">Önceki sonuç</string>
+    <string name="cmp_find_next">Sonraki</string>
+    <string name="cmp_fix_text">Metni onar</string>
+    <string name="cmp_fix_running">Metin onarılıyor…</string>
+    <string name="cmp_fix_none">Bozuk kelime yok</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="one">%1$d kelime düzeldi</item>
+        <item quantity="other">%1$d kelime düzeldi</item>
+    </plurals>
 </resources>

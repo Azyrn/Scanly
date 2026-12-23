@@ -482,4 +482,20 @@
     <string name="pay_plan_checking">جارٍ التحقق من خطتك…</string>
     <string name="cmp_paywall_purchase_blocked">الشراء غير متاح لهذا الحساب. تواصل مع %1$s للمساعدة.</string>
     <string name="cmp_copy_email">نسخ البريد</string>
+    <string name="cmp_find">بحث</string>
+    <string name="cmp_find_hint">ابحث في النص</string>
+    <string name="cmp_find_none">لا نتائج</string>
+    <string name="cmp_find_previous">النتيجة السابقة</string>
+    <string name="cmp_find_next">النتيجة التالية</string>
+    <string name="cmp_fix_text">إصلاح النص التالف</string>
+    <string name="cmp_fix_running">جارٍ إصلاح النص…</string>
+    <string name="cmp_fix_none">لا كلمات تالفة</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="zero">لم تُصلَح كلمات</item>
+        <item quantity="one">أُصلحت كلمة</item>
+        <item quantity="two">أُصلحت كلمتان</item>
+        <item quantity="few">أُصلحت %1$d كلمات</item>
+        <item quantity="many">أُصلحت %1$d كلمة</item>
+        <item quantity="other">أُصلحت %1$d كلمة</item>
+    </plurals>
 </resources>

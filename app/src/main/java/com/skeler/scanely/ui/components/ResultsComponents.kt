@@ -2,6 +2,7 @@
 
 package com.skeler.scanely.ui.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,18 @@ import com.skeler.scanely.core.common.LocalReadingTextScale
 import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MdBlock
 import kotlin.math.roundToInt
+
+/** The title both results screens scroll under their pinned buttons. */
+@Composable
+fun ResultsTitle() {
+    Box(modifier = Modifier.fillMaxWidth().height(RESULT_HEADER_HEIGHT), contentAlignment = Alignment.Center) {
+        Text(
+            text = stringResource(R.string.scr_results_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
 
 /**
  * Section title for a results screen. Kept deliberately short so the header costs little vertical
@@ -160,6 +174,12 @@ private sealed interface ResultBody {
     class Mono(val blocks: List<String>) : ResultBody
 }
 
+private fun ResultBody.findableTexts(): List<List<String>> = when (this) {
+    is ResultBody.Reading -> blocks.map { listOf(it.text) }
+    is ResultBody.Markdown -> findableTexts(blocks)
+    is ResultBody.Mono -> blocks.map { listOf(it) }
+}
+
 private data class ResultBodyInput(
     val text: String?,
     val markdown: Boolean,
@@ -187,7 +207,8 @@ fun ExtractedTextSection(
     markdown: Boolean = false,
     mono: Boolean = false,
     images: Map<String, String> = emptyMap(),
-    headings: Map<String, Int> = emptyMap()
+    headings: Map<String, Int> = emptyMap(),
+    find: TextFindState? = null
 ) {
     val shown = if (state.editing) state.draft else text
     // Counted off the main thread, and the last count stays up until the new one is ready:
@@ -199,6 +220,9 @@ fun ExtractedTextSection(
     }
     val input = ResultBodyInput(text, markdown, mono, headings)
     val body = rememberLatestValue(input, input.parser())
+    LaunchedEffect(find, find?.isOpen, body) {
+        if (find != null && find.isOpen && body != null) find.search { body.findableTexts() }
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (credential != null && !state.editing) {
@@ -209,11 +233,13 @@ fun ExtractedTextSection(
         if (state.editing) {
             EditableReadableText(value = state.draft, onValueChange = { state.draft = it })
         } else {
-            when (body) {
-                is ResultBody.Reading -> ReadableTextContent(body.blocks)
-                is ResultBody.Markdown -> MarkdownContent(body.blocks, images = images)
-                is ResultBody.Mono -> CodeTextContent(body.blocks)
-                null -> Unit
+            CompositionLocalProvider(LocalTextFind provides find) {
+                when (body) {
+                    is ResultBody.Reading -> ReadableTextContent(body.blocks)
+                    is ResultBody.Markdown -> MarkdownContent(body.blocks, images = images)
+                    is ResultBody.Mono -> CodeTextContent(body.blocks)
+                    null -> Unit
+                }
             }
         }
 

@@ -83,9 +83,10 @@ class FeatureSwitches internal constructor(
  * Features that stay hidden until the server says `true`, rather than until it says `false`.
  * Scanly launched without Document Agent (worker migration 0048), so a fresh install, an offline
  * phone, or a server that does not name it must never show it; turning the server's switch on is
- * all it takes to bring it back.
+ * all it takes to bring it back. "Fix broken text" waits for the same word: a server deployed before
+ * its route existed does not name it.
  */
-internal val OPT_IN_FEATURES: Set<AiFeature> = setOf(AiFeature.DESIGN)
+internal val OPT_IN_FEATURES: Set<AiFeature> = setOf(AiFeature.DESIGN, AiFeature.FIX_TEXT)
 
 /** Stored beside the disabled names when an opt-in feature is on; no AiFeature is called this. */
 private fun optInMarker(feature: AiFeature) = "+${feature.name}"

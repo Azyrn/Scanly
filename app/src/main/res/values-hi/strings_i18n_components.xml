@@ -318,4 +318,16 @@
     <string name="pay_plan_checking">प्लान जांचा जा रहा है…</string>
     <string name="cmp_paywall_purchase_blocked">इस खाते से खरीदारी नहीं हो सकती। मदद के लिए %1$s पर लिखें।</string>
     <string name="cmp_copy_email">ईमेल कॉपी करें</string>
+    <string name="cmp_find">खोजें</string>
+    <string name="cmp_find_hint">टेक्स्ट में खोजें</string>
+    <string name="cmp_find_none">कोई मेल नहीं</string>
+    <string name="cmp_find_previous">पिछला मेल</string>
+    <string name="cmp_find_next">अगला मेल</string>
+    <string name="cmp_fix_text">खराब टेक्स्ट सुधारें</string>
+    <string name="cmp_fix_running">टेक्स्ट सुधर रहा है…</string>
+    <string name="cmp_fix_none">कोई खराब शब्द नहीं</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="one">%1$d शब्द सुधारा</item>
+        <item quantity="other">%1$d शब्द सुधारे</item>
+    </plurals>
 </resources>

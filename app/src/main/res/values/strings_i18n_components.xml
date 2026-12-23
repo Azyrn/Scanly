@@ -367,4 +367,16 @@
     <string name="pay_plan_checking">Checking your plan…</string>
     <string name="cmp_paywall_purchase_blocked">Purchases are unavailable for this account. Contact %1$s for help.</string>
     <string name="cmp_copy_email">Copy email</string>
+    <string name="cmp_find">Search</string>
+    <string name="cmp_find_hint">Search in text</string>
+    <string name="cmp_find_none">No matches</string>
+    <string name="cmp_find_previous">Previous match</string>
+    <string name="cmp_find_next">Next match</string>
+    <string name="cmp_fix_text">Fix broken text</string>
+    <string name="cmp_fix_running">Fixing broken text…</string>
+    <string name="cmp_fix_none">No broken words found</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="one">Fixed %1$d word</item>
+        <item quantity="other">Fixed %1$d words</item>
+    </plurals>
 </resources>

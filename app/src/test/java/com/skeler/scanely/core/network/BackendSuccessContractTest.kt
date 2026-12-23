@@ -68,7 +68,7 @@ class BackendSuccessContractTest {
         val expected = mapOf("me" to "GET v1/me", "deleteAccount" to "DELETE v1/me",
             "sendVerificationEmail" to "POST v1/me/verify-email",
             "ocr" to "POST v1/ocr", "transcribe" to "POST v1/transcribe",
-            "translate" to "POST v1/translate",
+            "translate" to "POST v1/translate", "fixText" to "POST v1/fix-text",
             "design" to "POST v1/design", "designJob" to "GET v1/design/jobs/{id}",
             "designChat" to "POST v1/design", "designJobEvents" to "GET v1/design/jobs/{id}/events",
             "designOcr" to "POST v1/design/ocr", "designPrompt" to "POST v1/design/prompt",
@@ -82,7 +82,7 @@ class BackendSuccessContractTest {
                 ?: method.getAnnotation(DELETE::class.java)?.let { "DELETE ${it.value}" }
             assertEquals(method.name, expected[method.name], route)
         }
-        for (billed in listOf("designCompile", "transcribe")) {
+        for (billed in listOf("designCompile", "transcribe", "fixText")) {
             val method = ScanlyApi::class.java.declaredMethods.single { it.name == billed }
             assertTrue(billed, method.parameterAnnotations.flatten().filterIsInstance<Header>()
                 .any { it.value == "X-Idempotency-Key" })

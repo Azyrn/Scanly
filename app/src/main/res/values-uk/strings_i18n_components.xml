@@ -424,4 +424,18 @@
     <string name="pay_plan_checking">Перевіряємо план…</string>
     <string name="cmp_paywall_purchase_blocked">Покупки для облікового запису недоступні. Пишіть на %1$s.</string>
     <string name="cmp_copy_email">Копіювати</string>
+    <string name="cmp_find">Пошук</string>
+    <string name="cmp_find_hint">Пошук у тексті</string>
+    <string name="cmp_find_none">Не знайдено</string>
+    <string name="cmp_find_previous">Попередній</string>
+    <string name="cmp_find_next">Наступний</string>
+    <string name="cmp_fix_text">Поправити текст</string>
+    <string name="cmp_fix_running">Виправлення…</string>
+    <string name="cmp_fix_none">Помилок немає</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="one">%1$d виправлення</item>
+        <item quantity="few">%1$d виправлення</item>
+        <item quantity="many">%1$d виправлень</item>
+        <item quantity="other">%1$d виправлення</item>
+    </plurals>
 </resources>

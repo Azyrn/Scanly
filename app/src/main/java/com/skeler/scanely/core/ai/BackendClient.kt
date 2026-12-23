@@ -12,6 +12,7 @@ import com.skeler.scanely.core.network.DesignJobAccepted
 import com.skeler.scanely.core.network.DesignJobEvent
 import com.skeler.scanely.core.network.DesignJobPending
 import com.skeler.scanely.core.network.DesignRequest
+import com.skeler.scanely.core.network.FixTextRequest
 import com.skeler.scanely.core.network.OcrPageDto
 import com.skeler.scanely.core.network.ScanlyApi
 import com.skeler.scanely.core.network.TolerantJson
@@ -289,6 +290,15 @@ internal class BackendClient @Inject constructor(
             throw e.toAiException(context)
         }
         return stream(body, "translation", emit)
+    }
+
+    suspend fun fixText(numberedText: String, idempotencyKey: String): String {
+        val body: ResponseBody = try {
+            api.fixText(FixTextRequest(numberedText), idempotencyKey)
+        } catch (e: HttpException) {
+            throw e.toAiException(context)
+        }
+        return stream(body, "text fix", emit = {})
     }
 
     /**

@@ -36,7 +36,7 @@ class FeatureSwitchesTest {
     }
 
     private fun answer(vararg off: String): Pair<Int, String> {
-        val body = listOf("scan", "compose", "translate", "design", "transcribe")
+        val body = listOf("scan", "compose", "translate", "fix_text", "design", "transcribe")
             .joinToString(",") { "\"$it\":${it !in off}" }
         return 200 to """{"features":{$body}}"""
     }
@@ -50,7 +50,7 @@ class FeatureSwitchesTest {
         switches.refresh()
 
         assertEquals(setOf(AiFeature.DESIGN, AiFeature.TRANSCRIBE), switches.disabled.value)
-        assertEquals(setOf("DESIGN", "TRANSCRIBE"), store.names)
+        assertEquals(setOf("DESIGN", "TRANSCRIBE", "+FIX_TEXT"), store.names)
     }
 
     @Test
@@ -61,7 +61,7 @@ class FeatureSwitchesTest {
         off.refresh()
         assertFalse("not mentioned means off for the agent", off.agentEnabled.value)
 
-        worker.route("/v1/features") { 200 to """{"features":{"design":true,"agent":true}}""" }
+        worker.route("/v1/features") { 200 to """{"features":{"design":true,"agent":true,"fix_text":true}}""" }
         val on = FeatureSwitches(api, store)
         on.refresh()
         assertTrue(on.agentEnabled.value)
@@ -76,8 +76,8 @@ class FeatureSwitchesTest {
     @Test
     fun `a failed refresh keeps the last answer the server gave`() = runBlocking {
         worker.route("/v1/features") { 500 to """{"error":{"code":"internal","message":"x"}}""" }
-        // As stored after an answer of scan off, Document Agent on ("+DESIGN" marks an opt-in that is on).
-        val switches = FeatureSwitches(api, MemoryStore(setOf("SCAN", "+DESIGN")))
+        // As stored after an answer of scan off, both opt-ins on ("+DESIGN" marks one that is).
+        val switches = FeatureSwitches(api, MemoryStore(setOf("SCAN", "+DESIGN", "+FIX_TEXT")))
 
         switches.refresh()
 
@@ -85,12 +85,12 @@ class FeatureSwitchesTest {
     }
 
     @Test
-    fun `a feature the server does not name, or a name the app does not know, stays on - except Document Agent`() {
+    fun `a feature the server does not name, or a name the app does not know, stays on - except the opt-ins`() {
         val parsed = disabledFeatures(
             com.skeler.scanely.core.network.FeaturesResponse(mapOf("scan" to true, "holograms" to false))
         )
-        // Document Agent is opt-in since the OCR-only launch: off unless the server says true.
-        assertEquals(setOf(AiFeature.DESIGN), parsed)
+        // Document Agent is opt-in since the OCR-only launch, and a server older than /v1/fix-text does not name it.
+        assertEquals(setOf(AiFeature.DESIGN, AiFeature.FIX_TEXT), parsed)
     }
 
     @Test
@@ -99,7 +99,7 @@ class FeatureSwitchesTest {
         val store = MemoryStore()
         val fresh = FeatureSwitches(api, store)
         fresh.refresh()
-        assertEquals(setOf(AiFeature.DESIGN), fresh.disabled.value)
+        assertEquals(setOf(AiFeature.DESIGN, AiFeature.FIX_TEXT), fresh.disabled.value)
         assertFalse(fresh.documentAgentOffered.first())
 
         worker.route("/v1/features") { answer("design") }

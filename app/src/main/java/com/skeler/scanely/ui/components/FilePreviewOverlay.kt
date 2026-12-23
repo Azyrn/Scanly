@@ -448,7 +448,7 @@ private fun SheetBody(rows: List<List<String>>) {
             SheetCell(text = "", width = 44.dp, header = true)
             repeat(columns) { column -> SheetCell(text = columnLabel(column), header = true) }
         }
-        BlocksOnDemand(remember(rows) { rows.withIndex().toList() }) { (index, row) ->
+        BlocksOnDemand(rows) { index, row ->
             Row {
                 SheetCell(text = "${index + 1}", width = 44.dp, header = true)
                 repeat(columns) { column ->

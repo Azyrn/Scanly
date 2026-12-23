@@ -337,4 +337,15 @@
     <string name="pay_plan_checking">正在检查你的套餐…</string>
     <string name="cmp_paywall_purchase_blocked">此账号无法购买。如需帮助，请联系 %1$s。</string>
     <string name="cmp_copy_email">复制邮箱</string>
+    <string name="cmp_find">搜索</string>
+    <string name="cmp_find_hint">在文本中搜索</string>
+    <string name="cmp_find_none">无匹配项</string>
+    <string name="cmp_find_previous">上一个</string>
+    <string name="cmp_find_next">下一个</string>
+    <string name="cmp_fix_text">修复错字</string>
+    <string name="cmp_fix_running">正在修复错字…</string>
+    <string name="cmp_fix_none">没有发现错字</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="other">已修复 %1$d 处</item>
+    </plurals>
 </resources>

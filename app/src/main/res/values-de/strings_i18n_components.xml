@@ -366,4 +366,16 @@
     <string name="pay_plan_checking">Tarif wird geprüft…</string>
     <string name="cmp_paywall_purchase_blocked">Käufe sind für dieses Konto gesperrt. Hilfe gibt es unter %1$s.</string>
     <string name="cmp_copy_email">Kopieren</string>
+    <string name="cmp_find">Suchen</string>
+    <string name="cmp_find_hint">Im Text suchen</string>
+    <string name="cmp_find_none">Kein Treffer</string>
+    <string name="cmp_find_previous">Voriger Treffer</string>
+    <string name="cmp_find_next">Nächster</string>
+    <string name="cmp_fix_text">Text reparieren</string>
+    <string name="cmp_fix_running">Text wird repariert…</string>
+    <string name="cmp_fix_none">Keine Lesefehler</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="one">%1$d Fehler behoben</item>
+        <item quantity="other">%1$d Fehler behoben</item>
+    </plurals>
 </resources>

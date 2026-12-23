@@ -424,4 +424,18 @@
     <string name="pay_plan_checking">Проверка тарифа…</string>
     <string name="cmp_paywall_purchase_blocked">Покупки для аккаунта недоступны. Напишите на %1$s.</string>
     <string name="cmp_copy_email">Копировать</string>
+    <string name="cmp_find">Поиск</string>
+    <string name="cmp_find_hint">Поиск в тексте</string>
+    <string name="cmp_find_none">Не найдено</string>
+    <string name="cmp_find_previous">Предыдущее</string>
+    <string name="cmp_find_next">Следующее</string>
+    <string name="cmp_fix_text">Починить текст</string>
+    <string name="cmp_fix_running">Исправление…</string>
+    <string name="cmp_fix_none">Ошибок не найдено</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="one">%1$d правка</item>
+        <item quantity="few">%1$d правки</item>
+        <item quantity="many">%1$d правок</item>
+        <item quantity="other">%1$d правки</item>
+    </plurals>
 </resources>

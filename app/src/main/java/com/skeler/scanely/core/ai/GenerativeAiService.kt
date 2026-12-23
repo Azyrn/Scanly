@@ -25,6 +25,8 @@ import javax.inject.Singleton
 
 const val AI_PROVIDER_NAME = "Scanly AI"
 
+// One class on purpose: AiFeatureRoutingTest reads every AI entry point, and its routing, from this surface.
+@Suppress("TooManyFunctions", "LargeClass")
 @Singleton
 class GenerativeAiService @Inject internal constructor(
     @param:ApplicationContext private val context: Context,
@@ -355,12 +357,40 @@ class GenerativeAiService @Inject internal constructor(
             }
             MarkdownParser.unwrapAddedFence(text, result)
         }
+        return asText(outcome)
+    }
 
-        return when (outcome) {
-            is AiOutcome.Success -> AiResult.Success(outcome.value)
-            is AiOutcome.Fatal -> outcome.error
-            is AiOutcome.Exhausted -> AiResult.Error(exhaustedMessage(outcome))
+    /** The corrections for [numberedText] (TextFixes.numbered), as the model wrote them; TextFixes.apply checks them. */
+    @AiEntryPoint(AiFeature.FIX_TEXT)
+    suspend fun fixText(numberedText: String): AiResult =
+        withContext(Dispatchers.IO) {
+            if (!networkObserver.isCurrentlyOnline()) {
+                return@withContext AiResult.Error(context.getString(R.string.ai_err_offline))
+            }
+
+            route(
+                AiFeature.FIX_TEXT,
+                onCustomEndpoint = { config -> asResult(customScanner.fixText(numberedText, config)) { it.markdown } },
+                onScanlyBackend = { fixTextOnScanly(numberedText) },
+                onRefused = { it }
+            )
         }
+
+    private suspend fun fixTextOnScanly(numberedText: String): AiResult {
+        val key = UUID.randomUUID().toString()
+        return asText(
+            executor.run(emit = {}) {
+                client.fixText(numberedText, key).ifBlank {
+                    throw FatalAiException(AiResult.Error(context.getString(R.string.ai_err_generic)))
+                }
+            }
+        )
+    }
+
+    private fun asText(outcome: AiOutcome<String>): AiResult = when (outcome) {
+        is AiOutcome.Success -> AiResult.Success(outcome.value)
+        is AiOutcome.Fatal -> outcome.error
+        is AiOutcome.Exhausted -> AiResult.Error(exhaustedMessage(outcome))
     }
 
     private fun exhaustedMessage(outcome: AiOutcome.Exhausted): String = when {

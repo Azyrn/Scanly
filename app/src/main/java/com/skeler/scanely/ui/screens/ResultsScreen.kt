@@ -4,6 +4,7 @@ package com.skeler.scanely.ui.screens
 
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -42,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -66,14 +65,19 @@ import com.skeler.scanely.ui.components.EmptyResultContent
 import com.skeler.scanely.ui.components.ExportContent
 import com.skeler.scanely.ui.components.ExtractedFieldsCard
 import com.skeler.scanely.ui.components.ExtractedTextSection
+import com.skeler.scanely.ui.components.FixTextStrip
 import com.skeler.scanely.ui.components.LanguageChipRow
 import com.skeler.scanely.ui.components.PaywallSheet
 import com.skeler.scanely.ui.components.ProcessingContent
 import com.skeler.scanely.ui.components.ResultActionBar
 import com.skeler.scanely.ui.components.ResultExport
+import com.skeler.scanely.ui.components.ResultFindBar
+import com.skeler.scanely.ui.components.ResultFindField
 import com.skeler.scanely.ui.components.ResultMenu
+import com.skeler.scanely.ui.components.ResultMenuActions
 import com.skeler.scanely.ui.components.ResultPhaseContent
 import com.skeler.scanely.ui.components.ResultRetryBar
+import com.skeler.scanely.ui.components.ResultsTitle
 import com.skeler.scanely.ui.components.STRUCTURED_EXPORT_FORMATS
 import com.skeler.scanely.ui.components.ScanResultSkeleton
 import com.skeler.scanely.ui.components.SignInRequiredSheet
@@ -89,8 +93,10 @@ import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
 import com.skeler.scanely.ui.components.rememberMarkdownPrinter
 import com.skeler.scanely.ui.components.rememberTextExporter
+import com.skeler.scanely.ui.components.rememberTextFindState
 import com.skeler.scanely.ui.components.unavailableFormats
 import com.skeler.scanely.ui.viewmodel.AiScanViewModel
+import com.skeler.scanely.ui.viewmodel.FixTextViewModel
 import com.skeler.scanely.ui.viewmodel.OcrViewModel
 import com.skeler.scanely.ui.viewmodel.PaywallViewModel
 import com.skeler.scanely.ui.viewmodel.aiDisplayText
@@ -176,11 +182,16 @@ fun ResultsScreen() {
     // real reason instead of a generic pitch.
     // A translation refused for the same class of reason gets the same sheet, instead of a toast
     // telling the user to retry a call their plan will refuse again.
+    val fixer: FixTextViewModel = hiltViewModel()
+    val fixState by fixer.state.collectAsStateWithLifecycle()
+    val fixUpgrade by fixer.upgrade.collectAsStateWithLifecycle()
     val upgradeError = (aiState.result as? AiResult.Error)
         ?.takeIf { it.isUpgradePath }
         ?: aiState.translationUpgrade
+        ?: fixUpgrade
     val upgradeReason = upgradeError?.message
-    var paywallDismissed by remember(upgradeReason) { mutableStateOf(false) }
+    // By the refusal and not its words: the same tool tapped again opens the sheet again.
+    var paywallDismissed by remember(upgradeError) { mutableStateOf(false) }
 
     var showLanguageMenu by remember { mutableStateOf(false) }
     val languages = TranslationLanguages.ALL
@@ -197,7 +208,34 @@ fun ResultsScreen() {
         }
     }
 
-    val onBack: () -> Unit = { navigator.back() }
+    val onFixText: () -> Unit = {
+        if (displayText != null) {
+            scanViewModel.triggerAiWithRateLimit {
+                fixer.fix(displayText) { fixed ->
+                    val undo: () -> Unit
+                    when {
+                        currentLanguage != null || (historyText == null && isAiResult) -> {
+                            undo = { aiViewModel.updateText(displayText, currentLanguage) }
+                            aiViewModel.updateText(fixed.text, currentLanguage)
+                        }
+                        historyText != null -> {
+                            undo = { scanViewModel.updateHistoryText(displayText) }
+                            scanViewModel.updateHistoryText(fixed.text)
+                        }
+                        else -> {
+                            val scanned = ocrState.result as? OcrResult.Success
+                            undo = { scanned?.let(ocrViewModel::restore) }
+                            ocrViewModel.applyFixes(fixed)
+                        }
+                    }
+                    undo
+                }
+            }
+        }
+    }
+    val find = rememberTextFindState()
+
+    val onBack: () -> Unit = { if (find.isOpen) find.close() else navigator.back() }
 
     // Discarded when the screen is actually gone, rather than on a timer sized to outlast the pop
     // animation, so a cancelled back gesture doesn't wipe the result the user is still reading.
@@ -223,6 +261,7 @@ fun ResultsScreen() {
                 paywallDismissed = true
                 paywallViewModel.consumeMessage()
                 aiViewModel.consumeTranslationUpgrade()
+                fixer.consumeUpgrade()
             },
             onRedeem = { key -> paywallViewModel.redeem(key) },
             onRestore = { paywallViewModel.restorePurchase() },
@@ -254,6 +293,7 @@ fun ResultsScreen() {
         aiState.lastImageUri != null
 
     val onRescan: () -> Unit = {
+        fixer.dismiss()
         aiViewModel.getRescanParams()?.let { params ->
             scanViewModel.triggerAiWithRateLimit {
                 aiViewModel.processImage(params.uri, params.mode, params.pageRange, params.extractPreset)
@@ -297,6 +337,10 @@ fun ResultsScreen() {
     val shownPhase = rememberPhaseAcrossPreparation(phase)
     // Kept through the preparing frames, so switching view does not make the bar blink.
     val showBar = shownPhase == ResultsPhase.CONTENT || shownPhase == ResultsPhase.PREPARING_VIEW
+    val finding = showBar && find.isOpen
+    BackHandler(enabled = finding, onBack = find::close)
+    // An edit starts from the text on screen, so a correction must not land in it, or be undone over it.
+    LaunchedEffect(textState.editing) { if (textState.editing) fixer.dismiss() }
 
     Box(
         modifier = Modifier
@@ -309,6 +353,7 @@ fun ResultsScreen() {
                 .statusBarsPadding()
                 .imePadding()
         ) {
+            if (finding) ResultFindField(find)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -316,27 +361,7 @@ fun ResultsScreen() {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = SCREEN_MARGIN)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.scr_results_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    if (showBar && !textState.editing) {
-                        ResultMenu(
-                            export = export,
-                            onPrint = { printText(it.text, it.isMarkdown) },
-                            onRescan = onRescan.takeIf { showRescan },
-                            // The button's touch target is wider than its shape, which lines up with the text.
-                            modifier = Modifier.align(Alignment.CenterEnd).offset(x = 4.dp)
-                        )
-                    }
-                }
+                if (!finding) ResultsTitle()
                 // What the wait showed last: the view fading out keeps it instead of redrawing
                 // itself from a state that has already finished.
                 val processing = rememberLastWhile(aiState, aiState.isProcessing)
@@ -481,7 +506,8 @@ fun ResultsScreen() {
                                 markdown = markdownMode,
                                 mono = jsonMode,
                                 images = (aiState.result as? AiResult.Success)?.images.orEmpty(),
-                                headings = shownParsed.headings
+                                headings = shownParsed.headings,
+                                find = find
                             )
                         }
                         ResultsPhase.EMPTY -> {
@@ -493,7 +519,15 @@ fun ResultsScreen() {
                 Spacer(modifier = Modifier.navigationBarsPadding().height(24.dp))
             }
 
-            if (showBar) {
+            if (finding) {
+                ResultFindBar(find)
+            } else if (showBar) {
+                FixTextStrip(
+                    state = fixState,
+                    onUndo = fixer::undo,
+                    onDismiss = fixer::dismiss,
+                    onShow = find::open
+                )
                 ResultActionBar(
                     state = textState,
                     text = visibleText,
@@ -520,6 +554,18 @@ fun ResultsScreen() {
                 .padding(start = 16.dp, top = 8.dp)
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.pdf_tools_back))
+        }
+
+        if (showBar && !finding && !textState.editing) {
+            ResultMenu(
+                export = export,
+                actions = ResultMenuActions(
+                    onFind = { find.open() },
+                    onFixText = onFixText.takeIf { AiFeature.FIX_TEXT in offeredFeatures },
+                    onPrint = { printText(it.text, it.isMarkdown) },
+                    onRescan = onRescan.takeIf { showRescan }
+                )
+            )
         }
     }
 }

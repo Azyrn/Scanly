@@ -3,6 +3,7 @@
 package com.skeler.scanely.ui.screens
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +33,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,25 +44,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.skeler.scanely.R
 import com.skeler.scanely.core.actions.ActionExecutor
 import com.skeler.scanely.core.actions.ScanAction
+import com.skeler.scanely.core.ai.AiFeature
+import com.skeler.scanely.navigation.Destination
 import com.skeler.scanely.navigation.LocalNavigator
 import com.skeler.scanely.navigation.OnScreenExit
+import com.skeler.scanely.ui.ScanViewModel
 import com.skeler.scanely.ui.components.BatchScanProgress
 import com.skeler.scanely.ui.components.EmptyResultContent
 import com.skeler.scanely.ui.components.ExportContent
 import com.skeler.scanely.ui.components.ExtractedTextSection
+import com.skeler.scanely.ui.components.FixTextStrip
 import com.skeler.scanely.ui.components.PADDLE_EXPORT_FORMATS
 import com.skeler.scanely.ui.components.ResultActionBar
 import com.skeler.scanely.ui.components.ResultExport
+import com.skeler.scanely.ui.components.ResultFindBar
+import com.skeler.scanely.ui.components.ResultFindField
 import com.skeler.scanely.ui.components.ResultMenu
+import com.skeler.scanely.ui.components.ResultMenuActions
 import com.skeler.scanely.ui.components.ResultPhaseContent
 import com.skeler.scanely.ui.components.ResultsSectionHeader
+import com.skeler.scanely.ui.components.ResultsTitle
 import com.skeler.scanely.ui.components.ScanActionCard
 import com.skeler.scanely.ui.components.ScanResultSkeleton
 import com.skeler.scanely.ui.components.TEXT_EXPORT_FORMATS
@@ -71,7 +79,10 @@ import com.skeler.scanely.ui.components.markdownHeadings
 import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
 import com.skeler.scanely.ui.components.rememberTextExporter
+import com.skeler.scanely.ui.components.rememberTextFindState
 import com.skeler.scanely.ui.components.unavailableFormats
+import com.skeler.scanely.ui.viewmodel.AiScanViewModel
+import com.skeler.scanely.ui.viewmodel.FixTextViewModel
 import com.skeler.scanely.ui.viewmodel.UnifiedScanViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,7 +120,26 @@ fun UnifiedResultsScreen() {
     }
     val export = ResultExport(preview, exportFormats, disabledFormats, exportText)
 
-    val onBack: () -> Unit = { navigator.back() }
+    val aiViewModel: AiScanViewModel = hiltViewModel(activity)
+    val scanViewModel: ScanViewModel = hiltViewModel(activity)
+    val offeredFeatures by aiViewModel.offeredFeatures.collectAsState()
+    val fixer: FixTextViewModel = hiltViewModel()
+    val fixState by fixer.state.collectAsState()
+    // The structured view is corrected, and the plain one made from it, so the scan keeps both.
+    val onFixText: () -> Unit = {
+        scanViewModel.triggerAiWithRateLimit {
+            fixer.fix(extracted) { fixed ->
+                val scanned = unifiedViewModel.uiState.value
+                unifiedViewModel.applyFixes(fixed)
+                val undo = { unifiedViewModel.restoreText(scanned) }
+                undo
+            }
+        }
+    }
+    FixTextSheets(fixer, scanViewModel, onSignIn = { navigator.go(Destination.Auth) })
+
+    val find = rememberTextFindState()
+    val onBack: () -> Unit = { if (find.isOpen) find.close() else navigator.back() }
 
     // Cleared on the way out rather than in the back button's onClick: the gesture and the button
     // are the same exit, and onClick would only cover the button.
@@ -141,6 +171,10 @@ fun UnifiedResultsScreen() {
         hasText = uiState.hasText
     )
     val showBar = phase == UnifiedPhase.CONTENT && sections.showText
+    val finding = showBar && find.isOpen
+    BackHandler(enabled = finding, onBack = find::close)
+    // An edit starts from the text on screen, so a correction must not land in it, or be undone over it.
+    LaunchedEffect(textState.editing) { if (textState.editing) fixer.dismiss() }
 
     Box(
         modifier = Modifier
@@ -153,6 +187,7 @@ fun UnifiedResultsScreen() {
                 .statusBarsPadding()
                 .imePadding()
         ) {
+            if (finding) ResultFindField(find)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -160,27 +195,7 @@ fun UnifiedResultsScreen() {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.scr_results_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    if (showBar && !textState.editing) {
-                        ResultMenu(
-                            export = export,
-                            actions = quickActions,
-                            onAction = { ActionExecutor.execute(context, it) },
-                            // The button's touch target is wider than its shape, which lines up with the text.
-                            modifier = Modifier.align(Alignment.CenterEnd).offset(x = 4.dp)
-                        )
-                    }
-                }
+                if (!finding) ResultsTitle()
 
                 ResultPhaseContent(phase = phase) { shown ->
                     when (shown) {
@@ -262,7 +277,8 @@ fun UnifiedResultsScreen() {
                                     state = textState,
                                     text = visibleText,
                                     markdown = markdownMode,
-                                    headings = headings
+                                    headings = headings,
+                                    find = find
                                 )
                             }
                         }
@@ -272,7 +288,15 @@ fun UnifiedResultsScreen() {
                 Spacer(modifier = Modifier.navigationBarsPadding().height(24.dp))
             }
 
-            if (showBar) {
+            if (finding) {
+                ResultFindBar(find)
+            } else if (showBar) {
+                FixTextStrip(
+                    state = fixState,
+                    onUndo = fixer::undo,
+                    onDismiss = fixer::dismiss,
+                    onShow = find::open
+                )
                 ResultActionBar(
                     state = textState,
                     text = visibleText,
@@ -296,6 +320,18 @@ fun UnifiedResultsScreen() {
                 .padding(start = 16.dp, top = 8.dp)
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.pdf_tools_back))
+        }
+
+        if (showBar && !finding && !textState.editing) {
+            ResultMenu(
+                export = export,
+                actions = ResultMenuActions(
+                    onFind = { find.open() },
+                    onFixText = onFixText.takeIf { AiFeature.FIX_TEXT in offeredFeatures },
+                    quick = quickActions,
+                    onQuick = { ActionExecutor.execute(context, it) }
+                )
+            )
         }
     }
 }

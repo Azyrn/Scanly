@@ -85,9 +85,9 @@ class AiFeatureRoutingTest {
             .map { it.label }
 
         assertEquals(
-            "\"What each feature uses\" offers a key for scans and translation, Document Agent and " +
+            "\"What each feature uses\" offers a key for scans, translation and text fixes, Document Agent and " +
                 "Audio to Text. Change those rows before changing this list.",
-            listOf(AiFeature.SCAN.label, AiFeature.TRANSLATE.label, AiFeature.DESIGN.label, AiFeature.TRANSCRIBE.label),
+            listOf(AiFeature.SCAN.label, AiFeature.TRANSLATE.label, AiFeature.FIX_TEXT.label, AiFeature.DESIGN.label, AiFeature.TRANSCRIBE.label),
             onEndpoint
         )
     }
@@ -108,6 +108,7 @@ class AiFeatureRoutingTest {
             mapOf(
                 AiFeature.SCAN to OwnKeySlot.SCAN_TRANSLATE,
                 AiFeature.TRANSLATE to OwnKeySlot.SCAN_TRANSLATE,
+                AiFeature.FIX_TEXT to OwnKeySlot.SCAN_TRANSLATE,
                 AiFeature.DESIGN to OwnKeySlot.AGENT,
                 AiFeature.TRANSCRIBE to OwnKeySlot.AUDIO
             ),

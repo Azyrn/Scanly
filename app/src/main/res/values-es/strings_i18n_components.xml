@@ -395,4 +395,17 @@
     <string name="pay_plan_checking">Comprobando tu plan…</string>
     <string name="cmp_paywall_purchase_blocked">Esta cuenta no puede comprar. Escribe a %1$s para recibir ayuda.</string>
     <string name="cmp_copy_email">Copiar</string>
+    <string name="cmp_find">Buscar</string>
+    <string name="cmp_find_hint">Buscar en texto</string>
+    <string name="cmp_find_none">Sin resultados</string>
+    <string name="cmp_find_previous">Anterior</string>
+    <string name="cmp_find_next">Siguiente</string>
+    <string name="cmp_fix_text">Reparar texto</string>
+    <string name="cmp_fix_running">Reparando texto…</string>
+    <string name="cmp_fix_none">Sin palabras rotas</string>
+    <plurals name="cmp_fix_done">
+        <item quantity="one">%1$d corregida</item>
+        <item quantity="many">%1$d corregidas</item>
+        <item quantity="other">%1$d corregidas</item>
+    </plurals>
 </resources>

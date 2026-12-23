@@ -34,7 +34,6 @@
     <string name="scr_home_ai_scan_subtitle">텍스트뿐 아니라 필드와 표도</string>
     <string name="scr_home_this_pdf">이 PDF</string>
     <string name="scr_results_title">결과</string>
-    <string name="scr_results_extracted_text">추출된 텍스트</string>
     <string name="scr_results_rescan">다시 스캔</string>
     <string name="scr_results_scan_failed">스캔이 완료되지 않았어요</string>
     <string name="scr_results_scan_failed_retry">%1$s\n\n아래 버튼을 눌러 다시 시도하세요.</string>

@@ -45,7 +45,6 @@
     <string name="scr_home_this_pdf">Этот PDF</string>
     <!-- Results -->
     <string name="scr_results_title">Итоги</string>
-    <string name="scr_results_extracted_text">Текст</string>
     <string name="scr_results_rescan">Заново</string>
     <string name="scr_results_scan_failed">Скан не завершён</string>
     <string name="scr_results_scan_failed_retry">%1$s\n\nНажмите «Повторить» ниже.</string>

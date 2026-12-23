@@ -48,7 +48,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,22 +65,14 @@ import com.skeler.scanely.navigation.LocalScreenArrived
 import kotlinx.coroutines.flow.first
 
 @Composable
-fun ReadableTextContent(
-    text: String,
+internal fun ReadableTextContent(
+    blocks: List<ReadingBlock>,
     modifier: Modifier = Modifier
 ) {
     val customSelectionColors = TextSelectionColors(
         handleColor = MaterialTheme.colorScheme.primary,
         backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
     )
-
-    val paragraphs = rememberBackgroundValue(text, emptyList<String>()) {
-        text.trim()
-            .split(Regex("\\n\\s*\\n"))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .ifEmpty { listOf(text.trim()) }
-    }
 
     val scale = LocalReadingTextScale.current.value
     val readingStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -96,11 +90,15 @@ fun ReadableTextContent(
                     .padding(top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                BlocksOnDemand(paragraphs) { paragraph ->
+                BlocksOnDemand(blocks) { block ->
                     Text(
-                        text = paragraph,
-                        style = readingStyle,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = block.text,
+                        style = block.headingLevel?.let { headingStyle(it, scale) } ?: readingStyle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        // Full width, so a short line aligns by its own direction and not the app's.
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = if (block.headingLevel != null) 6.dp else 0.dp)
                     )
                 }
             }
@@ -109,8 +107,23 @@ fun ReadableTextContent(
 }
 
 @Composable
-fun CodeTextContent(
-    text: String,
+private fun headingStyle(level: Int, scale: Float): TextStyle {
+    val style = when (level) {
+        1 -> MaterialTheme.typography.titleLarge
+        2 -> MaterialTheme.typography.titleMedium
+        else -> MaterialTheme.typography.titleSmall
+    }
+    return style.copy(
+        fontSize = style.fontSize * scale,
+        lineHeight = style.lineHeight * scale,
+        fontWeight = FontWeight.SemiBold,
+        textDirection = TextDirection.Content
+    )
+}
+
+@Composable
+internal fun CodeTextContent(
+    blocks: List<String>,
     modifier: Modifier = Modifier
 ) {
     val selectionColors = TextSelectionColors(
@@ -120,7 +133,7 @@ fun CodeTextContent(
 
     CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
         SelectionContainer {
-            Box(
+            Column(
                 modifier = modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp, bottom = 16.dp)
@@ -129,15 +142,17 @@ fun CodeTextContent(
                     .horizontalScroll(rememberScrollState())
                     .padding(12.dp)
             ) {
-                TextOnDemand(
-                    text = text,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                BlocksOnDemand(blocks) {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
     }

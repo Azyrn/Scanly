@@ -41,7 +41,6 @@
     <string name="scr_home_this_pdf">This PDF</string>
     <!-- Results -->
     <string name="scr_results_title">Results</string>
-    <string name="scr_results_extracted_text">Extracted Text</string>
     <string name="scr_results_rescan">Rescan</string>
     <string name="scr_results_scan_failed">The scan didn\'t finish</string>
     <string name="scr_results_scan_failed_retry">%1$s\n\nTap the button below to try again.</string>

@@ -16,7 +16,8 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 
-private const val BLOCKS_PER_STEP = 16
+// One-line blocks at the smallest text size still fill a screen in the first step.
+private const val BLOCKS_PER_STEP = 32
 private const val SCREENS_AHEAD = 2
 private const val LINES_PER_BLOCK = 40
 
@@ -40,12 +41,13 @@ internal fun <T> BlocksOnDemand(blocks: List<T>, block: @Composable (T) -> Unit)
     }
 }
 
+internal fun lineBlocks(text: String): List<String> =
+    text.lineSequence().chunked(LINES_PER_BLOCK) { it.joinToString("\n") }.toList()
+
 /** One long [text] as [BlocksOnDemand], split only at its own line breaks so it looks the same. */
 @Composable
 internal fun TextOnDemand(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
-    val blocks = rememberBackgroundValue(text, emptyList<String>()) {
-        text.lineSequence().chunked(LINES_PER_BLOCK) { it.joinToString("\n") }.toList()
-    }
+    val blocks = rememberBackgroundValue(text, emptyList<String>()) { lineBlocks(text) }
     Column(modifier) {
         BlocksOnDemand(blocks) { Text(text = it, style = style, color = color) }
     }

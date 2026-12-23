@@ -62,7 +62,15 @@ fun MarkdownContent(
     modifier: Modifier = Modifier,
     images: Map<String, String> = emptyMap()
 ) {
-    val blocks = rememberBackgroundValue(text, emptyList<MdBlock>()) { MarkdownParser.parse(text) }
+    MarkdownContent(rememberBackgroundValue(text, emptyList()) { MarkdownParser.parse(text) }, modifier, images)
+}
+
+@Composable
+internal fun MarkdownContent(
+    blocks: List<MdBlock>,
+    modifier: Modifier = Modifier,
+    images: Map<String, String> = emptyMap()
+) {
     val selectionColors = TextSelectionColors(
         handleColor = MaterialTheme.colorScheme.primary,
         backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)

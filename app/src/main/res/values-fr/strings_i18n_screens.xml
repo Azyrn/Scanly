@@ -43,7 +43,6 @@
     <string name="scr_home_this_pdf">Ce PDF</string>
     <!-- Results -->
     <string name="scr_results_title">Résultats</string>
-    <string name="scr_results_extracted_text">Texte extrait</string>
     <string name="scr_results_rescan">Refaire</string>
     <string name="scr_results_scan_failed">Analyse non terminée</string>
     <string name="scr_results_scan_failed_retry">%1$s\n\nTouchez ci-dessous pour réessayer.</string>

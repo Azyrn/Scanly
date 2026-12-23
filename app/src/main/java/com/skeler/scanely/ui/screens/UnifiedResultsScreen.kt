@@ -13,24 +13,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -58,9 +55,11 @@ import com.skeler.scanely.navigation.OnScreenExit
 import com.skeler.scanely.ui.components.BatchScanProgress
 import com.skeler.scanely.ui.components.EmptyResultContent
 import com.skeler.scanely.ui.components.ExportContent
-import com.skeler.scanely.ui.components.ExtractedTextActions
 import com.skeler.scanely.ui.components.ExtractedTextSection
 import com.skeler.scanely.ui.components.PADDLE_EXPORT_FORMATS
+import com.skeler.scanely.ui.components.ResultActionBar
+import com.skeler.scanely.ui.components.ResultExport
+import com.skeler.scanely.ui.components.ResultMenu
 import com.skeler.scanely.ui.components.ResultPhaseContent
 import com.skeler.scanely.ui.components.ResultsSectionHeader
 import com.skeler.scanely.ui.components.ScanActionCard
@@ -68,6 +67,7 @@ import com.skeler.scanely.ui.components.ScanResultSkeleton
 import com.skeler.scanely.ui.components.TEXT_EXPORT_FORMATS
 import com.skeler.scanely.ui.components.TextExportFormat
 import com.skeler.scanely.ui.components.copyText
+import com.skeler.scanely.ui.components.markdownHeadings
 import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
 import com.skeler.scanely.ui.components.rememberTextExporter
@@ -104,7 +104,10 @@ fun UnifiedResultsScreen() {
     val disabledFormats = rememberBackgroundValue(preview, setOf(TextExportFormat.CSV)) { unavailableFormats(preview) }
 
     val textState = rememberExtractedTextState(visibleText)
-    val onCopyExtracted = { copyText(context, visibleText) }
+    val headings = rememberBackgroundValue(markdownSource, emptyMap()) {
+        markdownSource?.let(::markdownHeadings).orEmpty()
+    }
+    val export = ResultExport(preview, exportFormats, disabledFormats, exportText)
 
     val onBack: () -> Unit = { navigator.back() }
 
@@ -127,6 +130,18 @@ fun UnifiedResultsScreen() {
             .distinctBy { "${it::class.simpleName}:${it.detail}" }
     }
 
+    val phase = when {
+        uiState.isLoading -> UnifiedPhase.LOADING
+        uiState.failure != null -> UnifiedPhase.FAILURE
+        uiState.isEmpty -> UnifiedPhase.EMPTY
+        else -> UnifiedPhase.CONTENT
+    }
+    val sections = resultsSections(
+        hasBarcodes = barcodeActions.isNotEmpty(),
+        hasText = uiState.hasText
+    )
+    val showBar = phase == UnifiedPhase.CONTENT && sections.showText
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -136,161 +151,136 @@ fun UnifiedResultsScreen() {
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .imePadding()
         ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.scr_results_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            val phase = when {
-                uiState.isLoading -> UnifiedPhase.LOADING
-                uiState.failure != null -> UnifiedPhase.FAILURE
-                uiState.isEmpty -> UnifiedPhase.EMPTY
-                else -> UnifiedPhase.CONTENT
-            }
-            ResultPhaseContent(phase = phase) { shown ->
-                when (shown) {
-                    UnifiedPhase.LOADING -> {
-                        uiState.progress?.let { progress ->
-                            BatchScanProgress(
-                                progress = progress,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
-                            )
-                        }
-                        ScanResultSkeleton(modifier = Modifier.padding(top = 8.dp))
-                    }
-                    UnifiedPhase.FAILURE -> {
-                        EmptyResultContent(failure = uiState.failure)
-                    }
-                    UnifiedPhase.EMPTY -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 120.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.scr_unified_none_detected),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                    UnifiedPhase.CONTENT -> {
-                        val sections = resultsSections(
-                            hasBarcodes = barcodeActions.isNotEmpty(),
-                            hasText = uiState.hasText
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.scr_results_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (showBar && !textState.editing) {
+                        ResultMenu(
+                            export = export,
+                            actions = quickActions,
+                            onAction = { ActionExecutor.execute(context, it) },
+                            // The button's touch target is wider than its shape, which lines up with the text.
+                            modifier = Modifier.align(Alignment.CenterEnd).offset(x = 4.dp)
                         )
+                    }
+                }
 
-                        // The view chips already carry 8dp of touch-target padding above and below.
-                        if (sections.showBarcodes || markdownSource == null) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                        }
-
-                        if (sections.showBarcodes) {
-                            ResultsSectionHeader(
-                                icon = Icons.Rounded.QrCode2,
-                                title = pluralStringResource(
-                                    R.plurals.scr_unified_scanned_codes,
-                                    barcodeActions.size,
-                                    barcodeActions.size
-                                )
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            barcodeActions.forEach { action ->
-                                ScanActionCard(
-                                    action = action,
-                                    onClick = { ActionExecutor.execute(context, action) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 8.dp)
+                ResultPhaseContent(phase = phase) { shown ->
+                    when (shown) {
+                        UnifiedPhase.LOADING -> {
+                            uiState.progress?.let { progress ->
+                                BatchScanProgress(
+                                    progress = progress,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
                                 )
                             }
-                            if (sections.showText) {
-                                Spacer(modifier = Modifier.height(24.dp))
-                            }
+                            ScanResultSkeleton(modifier = Modifier.padding(top = 8.dp))
                         }
-
-                        if (markdownSource != null && sections.showText) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = !markdownMode,
-                                    onClick = { markdownView = false },
-                                    label = { Text(stringResource(R.string.cmp_chip_original)) }
-                                )
-                                FilterChip(
-                                    selected = markdownMode,
-                                    onClick = { markdownView = true },
-                                    label = { Text("Markdown") }
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
+                        UnifiedPhase.FAILURE -> {
+                            EmptyResultContent(failure = uiState.failure)
                         }
-
-                        if (sections.showText) {
-                            val hasActions = quickActions.isNotEmpty()
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                        UnifiedPhase.EMPTY -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 120.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                ResultsSectionHeader(
-                                    icon = Icons.AutoMirrored.Rounded.Notes,
-                                    title = stringResource(R.string.scr_results_extracted_text)
+                                Text(
+                                    text = stringResource(R.string.scr_unified_none_detected),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
                                 )
-                                // ExtractedTextActions emits one sibling per button, so it needs its
-                                // own Row — in the SpaceBetween parent the buttons would spread apart.
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    ExtractedTextActions(
-                                        state = textState,
-                                        text = visibleText,
-                                        onCopy = onCopyExtracted,
-                                        onExport = { exportText(preview, it) },
-                                        exportFormats = exportFormats,
-                                        disabledFormats = disabledFormats,
-                                        onSaveEdit = { unifiedViewModel.updateExtractedText(it) },
-                                        previewContent = preview,
-                                        compact = true,
-                                        leading = if (hasActions) {
-                                            {
-                                                ActionsButton(
-                                                    actions = quickActions,
-                                                    onExecute = { ActionExecutor.execute(context, it) },
-                                                    compact = true
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        }
+                            }
+                        }
+                        UnifiedPhase.CONTENT -> {
+                            // The view chips already carry 8dp of touch-target padding above and below.
+                            if (sections.showBarcodes || markdownSource == null) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+
+                            if (sections.showBarcodes) {
+                                ResultsSectionHeader(
+                                    icon = Icons.Rounded.QrCode2,
+                                    title = pluralStringResource(
+                                        R.plurals.scr_unified_scanned_codes,
+                                        barcodeActions.size,
+                                        barcodeActions.size
                                     )
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                barcodeActions.forEach { action ->
+                                    ScanActionCard(
+                                        action = action,
+                                        onClick = { ActionExecutor.execute(context, action) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 8.dp)
+                                    )
+                                }
+                                if (sections.showText) {
+                                    Spacer(modifier = Modifier.height(24.dp))
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Spacer(modifier = Modifier.height(12.dp))
-                            ExtractedTextSection(
-                                state = textState,
-                                text = visibleText,
-                                markdown = markdownMode
-                            )
+                            if (markdownSource != null && sections.showText) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = !markdownMode,
+                                        onClick = { markdownView = false },
+                                        label = { Text(stringResource(R.string.tx_fmt_text)) }
+                                    )
+                                    FilterChip(
+                                        selected = markdownMode,
+                                        onClick = { markdownView = true },
+                                        label = { Text("Markdown") }
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                            }
+
+                            if (sections.showText) {
+                                ExtractedTextSection(
+                                    state = textState,
+                                    text = visibleText,
+                                    markdown = markdownMode,
+                                    headings = headings
+                                )
+                            }
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.navigationBarsPadding().height(24.dp))
             }
 
-            Spacer(modifier = Modifier.height(48.dp))
+            if (showBar) {
+                ResultActionBar(
+                    state = textState,
+                    text = visibleText,
+                    export = export,
+                    onCopy = { copyText(context, it) },
+                    onSaveEdit = { unifiedViewModel.updateExtractedText(it) }
+                )
+            }
         }
 
         FilledTonalIconButton(
@@ -303,49 +293,9 @@ fun UnifiedResultsScreen() {
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(start = 12.dp, top = 8.dp)
+                .padding(start = 16.dp, top = 8.dp)
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.pdf_tools_back))
-        }
-    }
-}
-
-@Composable
-private fun ActionsButton(
-    actions: List<ScanAction>,
-    onExecute: (ScanAction) -> Unit,
-    compact: Boolean = false
-) {
-    Box {
-        var open by remember { mutableStateOf(false) }
-        FilledTonalIconButton(
-            onClick = { open = true },
-            modifier = if (compact) Modifier.size(34.dp) else Modifier,
-            shape = RoundedCornerShape(14.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            )
-        ) {
-            Icon(
-                Icons.Rounded.MoreHoriz,
-                contentDescription = stringResource(R.string.scr_actions),
-                modifier = Modifier.size(if (compact) 18.dp else 20.dp)
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            actions.forEach { action ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(action.label)) },
-                    leadingIcon = {
-                        Icon(action.icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                    },
-                    onClick = {
-                        open = false
-                        onExecute(action)
-                    }
-                )
-            }
         }
     }
 }

@@ -14,22 +14,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -67,13 +65,15 @@ import com.skeler.scanely.ui.components.DocumentLinksCard
 import com.skeler.scanely.ui.components.EmptyResultContent
 import com.skeler.scanely.ui.components.ExportContent
 import com.skeler.scanely.ui.components.ExtractedFieldsCard
-import com.skeler.scanely.ui.components.ExtractedTextActions
 import com.skeler.scanely.ui.components.ExtractedTextSection
 import com.skeler.scanely.ui.components.LanguageChipRow
 import com.skeler.scanely.ui.components.PaywallSheet
 import com.skeler.scanely.ui.components.ProcessingContent
+import com.skeler.scanely.ui.components.ResultActionBar
+import com.skeler.scanely.ui.components.ResultExport
+import com.skeler.scanely.ui.components.ResultMenu
 import com.skeler.scanely.ui.components.ResultPhaseContent
-import com.skeler.scanely.ui.components.ResultsSectionHeader
+import com.skeler.scanely.ui.components.ResultRetryBar
 import com.skeler.scanely.ui.components.STRUCTURED_EXPORT_FORMATS
 import com.skeler.scanely.ui.components.ScanResultSkeleton
 import com.skeler.scanely.ui.components.SignInRequiredSheet
@@ -82,7 +82,9 @@ import com.skeler.scanely.ui.components.TextExportFormat
 import com.skeler.scanely.ui.components.TranslatingContent
 import com.skeler.scanely.ui.components.TranslationLanguages
 import com.skeler.scanely.ui.components.UnclearPassagesNotice
+import com.skeler.scanely.ui.components.bleed
 import com.skeler.scanely.ui.components.copyText
+import com.skeler.scanely.ui.components.markdownHeadings
 import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
 import com.skeler.scanely.ui.components.rememberMarkdownPrinter
@@ -139,17 +141,19 @@ fun ResultsScreen() {
         displayText?.let { text ->
             val markdown = isAiResult && MarkdownParser.looksLikeMarkdown(text)
             val plain = if (markdown) MarkdownParser.toPlainText(text) else text
-            ParsedResult(plain, structuredMarkdown ?: text.takeIf { markdown })
+            val source = structuredMarkdown ?: text.takeIf { markdown }
+            ParsedResult(plain, source, source?.let(::markdownHeadings).orEmpty())
         }
     }
     val markdownSource = parsed?.markdown
-    val hasMarkdown = markdownSource != null
+    // The chips stay as they were while another language is parsed, instead of dropping out for a frame.
+    val shownParsed = rememberLastWhile(parsed, parsed != null)
+    val hasMarkdown = shownParsed?.markdown != null
     val markdownMode = resultView == ResultView.MARKDOWN && hasMarkdown
     val jsonMode = resultView == ResultView.JSON && hasMarkdown
-    val jsonText = if (jsonMode) {
-        rememberBackgroundValue<String?>(markdownSource, null) { DocumentJson.fromMarkdown(markdownSource) }
-    } else {
-        null
+    // Made with the result, not on the tap, so the JSON chip has something to show at once.
+    val jsonText = rememberBackgroundValue<String?>(markdownSource, null) {
+        markdownSource?.let(DocumentJson::fromMarkdown)
     }
     val printText = rememberMarkdownPrinter()
 
@@ -249,6 +253,51 @@ fun ResultsScreen() {
         ((displayText != null && isAiResult) || retryableError) &&
         aiState.lastImageUri != null
 
+    val onRescan: () -> Unit = {
+        aiViewModel.getRescanParams()?.let { params ->
+            scanViewModel.triggerAiWithRateLimit {
+                aiViewModel.processImage(params.uri, params.mode, params.pageRange, params.extractPreset)
+            }
+        }
+    }
+
+    // Copy, export, print, edit and the body all follow the visible view.
+    val visibleText = when {
+        parsed == null -> null
+        jsonMode -> jsonText
+        markdownMode -> markdownSource
+        else -> parsed.plain
+    }
+    // The JSON view exports the document, not the JSON string: Save as JSON
+    // then matches the screen and the other formats keep their layout.
+    val preview = remember(visibleText, markdownSource, markdownMode, jsonMode, paddleResult) {
+        visibleText?.let { text ->
+            ExportContent(
+                text = if (jsonMode) markdownSource.orEmpty() else text,
+                isMarkdown = jsonMode || markdownMode,
+                tableSource = markdownSource.takeUnless { jsonMode },
+                blocks = paddleResult?.blocks.orEmpty()
+            )
+        }
+    }
+    val disabledFormats = rememberBackgroundValue(preview, setOf(TextExportFormat.CSV)) {
+        preview?.let(::unavailableFormats).orEmpty()
+    }
+    val export = ResultExport(preview, exportFormats, disabledFormats, exportText)
+
+    val phase = when {
+        aiState.isProcessing -> ResultsPhase.AI_PROCESSING
+        isProcessing -> ResultsPhase.OCR_PROCESSING
+        isTranslating -> ResultsPhase.TRANSLATING
+        aiError != null -> ResultsPhase.ERROR
+        displayText != null && parsed == null -> ResultsPhase.PREPARING_VIEW
+        displayText != null -> ResultsPhase.CONTENT
+        else -> ResultsPhase.EMPTY
+    }
+    val shownPhase = rememberPhaseAcrossPreparation(phase)
+    // Kept through the preparing frames, so switching view does not make the bar blink.
+    val showBar = shownPhase == ResultsPhase.CONTENT || shownPhase == ResultsPhase.PREPARING_VIEW
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -258,18 +307,19 @@ fun ResultsScreen() {
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = 20.dp)
+                .imePadding()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
+                    .padding(horizontal = SCREEN_MARGIN)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 14.dp),
+                        .height(64.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -277,21 +327,20 @@ fun ResultsScreen() {
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Medium
                     )
-                }
-                val phase = when {
-                    aiState.isProcessing -> ResultsPhase.AI_PROCESSING
-                    isProcessing -> ResultsPhase.OCR_PROCESSING
-                    isTranslating -> ResultsPhase.TRANSLATING
-                    aiError != null -> ResultsPhase.ERROR
-                    displayText != null && (parsed == null || (jsonMode && jsonText == null)) ->
-                        ResultsPhase.PREPARING_VIEW
-                    displayText != null -> ResultsPhase.CONTENT
-                    else -> ResultsPhase.EMPTY
+                    if (showBar && !textState.editing) {
+                        ResultMenu(
+                            export = export,
+                            onPrint = { printText(it.text, it.isMarkdown) },
+                            onRescan = onRescan.takeIf { showRescan },
+                            // The button's touch target is wider than its shape, which lines up with the text.
+                            modifier = Modifier.align(Alignment.CenterEnd).offset(x = 4.dp)
+                        )
+                    }
                 }
                 // What the wait showed last: the view fading out keeps it instead of redrawing
                 // itself from a state that has already finished.
                 val processing = rememberLastWhile(aiState, aiState.isProcessing)
-                ResultPhaseContent(phase = rememberPhaseAcrossPreparation(phase)) { shown ->
+                ResultPhaseContent(phase = shownPhase) { shown ->
                     when (shown) {
                         ResultsPhase.AI_PROCESSING -> {
                             ProcessingContent(
@@ -327,7 +376,7 @@ fun ResultsScreen() {
                         ResultsPhase.PREPARING_VIEW -> {
                             androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
-                        ResultsPhase.CONTENT -> if (displayText != null && parsed != null) {
+                        ResultsPhase.CONTENT -> if (displayText != null && shownParsed != null) {
                             val runInfo = aiState.runInfo
                             val freshAiSuccess = isAiResult && historyText == null && aiState.result is AiResult.Success
                             val credential: (@Composable () -> Unit)? =
@@ -369,7 +418,9 @@ fun ResultsScreen() {
                                     showJson = hasMarkdown,
                                     jsonSelected = jsonMode,
                                     onSelectJson = { resultView = ResultView.JSON },
-                                    showTranslate = AiFeature.TRANSLATE in offeredFeatures
+                                    showTranslate = AiFeature.TRANSLATE in offeredFeatures,
+                                    modifier = Modifier.bleed(SCREEN_MARGIN),
+                                    contentPadding = SCREEN_MARGIN
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                             } else if (hasMarkdown) {
@@ -378,7 +429,7 @@ fun ResultsScreen() {
                                     FilterChip(
                                         selected = !markdownMode && !jsonMode,
                                         onClick = { resultView = ResultView.PLAIN },
-                                        label = { Text(stringResource(R.string.cmp_chip_original)) }
+                                        label = { Text(stringResource(R.string.tx_fmt_text)) }
                                     )
                                     FilterChip(
                                         selected = markdownMode,
@@ -423,71 +474,14 @@ fun ResultsScreen() {
                                 }
                             }
 
-                            // Copy, export, print, edit and the body all follow the visible view.
-                            val visibleText = when {
-                                jsonMode -> jsonText
-                                markdownMode -> markdownSource
-                                else -> parsed.plain
-                            } ?: displayText
-                            // The JSON view exports the document, not the JSON string: Save as JSON
-                            // then matches the screen and the other formats keep their layout.
-                            val preview = remember(visibleText, markdownMode, jsonMode, paddleResult) {
-                                if (jsonMode) {
-                                    ExportContent(
-                                        text = markdownSource,
-                                        isMarkdown = true,
-                                        blocks = paddleResult?.blocks.orEmpty()
-                                    )
-                                } else {
-                                    ExportContent(
-                                        text = visibleText,
-                                        isMarkdown = markdownMode,
-                                        tableSource = markdownSource,
-                                        blocks = paddleResult?.blocks.orEmpty()
-                                    )
-                                }
-                            }
-                            val disabledFormats = rememberBackgroundValue(preview, setOf(TextExportFormat.CSV)) {
-                                unavailableFormats(preview)
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                ResultsSectionHeader(
-                                    icon = Icons.AutoMirrored.Rounded.Notes,
-                                    title = stringResource(R.string.scr_results_extracted_text)
-                                )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    ExtractedTextActions(
-                                        state = textState,
-                                        text = visibleText,
-                                        onCopy = { copyText(context, visibleText) },
-                                        onExport = { format -> exportText(preview, format) },
-                                        exportFormats = exportFormats,
-                                        disabledFormats = disabledFormats,
-                                        // JSON is a generated view of the result, not editable text.
-                                        onSaveEdit = if (jsonMode) null else onSaveExtracted,
-                                        onPrint = { printText(preview.text, preview.isMarkdown) },
-                                        previewContent = preview,
-                                        compact = true
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Spacer(modifier = Modifier.height(12.dp))
-
                             ExtractedTextSection(
                                 state = textState,
                                 text = visibleText,
                                 credential = credential,
                                 markdown = markdownMode,
                                 mono = jsonMode,
-                                images = (aiState.result as? AiResult.Success)?.images.orEmpty()
+                                images = (aiState.result as? AiResult.Success)?.images.orEmpty(),
+                                headings = shownParsed.headings
                             )
                         }
                         ResultsPhase.EMPTY -> {
@@ -496,35 +490,20 @@ fun ResultsScreen() {
                     }
                 }
 
-                Spacer(modifier = Modifier.height(100.dp))
+                Spacer(modifier = Modifier.navigationBarsPadding().height(24.dp))
             }
-        }
 
-        if (showRescan) {
-            FilledTonalIconButton(
-                onClick = {
-                    aiViewModel.getRescanParams()?.let { params ->
-                        scanViewModel.triggerAiWithRateLimit {
-                            aiViewModel.processImage(params.uri, params.mode, params.pageRange, params.extractPreset)
-                        }
-                    }
-                },
-                shape = RoundedCornerShape(18.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 20.dp, bottom = 24.dp)
-                    .size(56.dp)
-            ) {
-                Icon(
-                    Icons.Rounded.Autorenew,
-                    contentDescription = stringResource(R.string.scr_results_rescan),
-                    modifier = Modifier.size(26.dp)
+            if (showBar) {
+                ResultActionBar(
+                    state = textState,
+                    text = visibleText,
+                    export = export,
+                    onCopy = { copyText(context, it) },
+                    // JSON is a generated view of the result, not editable text.
+                    onSaveEdit = if (jsonMode) null else onSaveExtracted
                 )
+            } else if (shownPhase == ResultsPhase.ERROR && showRescan) {
+                ResultRetryBar(onRescan = onRescan)
             }
         }
 
@@ -538,19 +517,22 @@ fun ResultsScreen() {
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(start = 12.dp, top = 8.dp)
+                .padding(start = 16.dp, top = 8.dp)
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.pdf_tools_back))
         }
     }
 }
 
+private val SCREEN_MARGIN = 20.dp
+
 /** What the body of the screen is showing; each change crossfades. */
 private enum class ResultsPhase {
     AI_PROCESSING, OCR_PROCESSING, TRANSLATING, ERROR, PREPARING_VIEW, CONTENT, EMPTY
 }
 
-private val WAITING_PHASES = setOf(
+private val PHASES_KEPT_WHILE_PREPARING = setOf(
+    ResultsPhase.CONTENT,
     ResultsPhase.AI_PROCESSING,
     ResultsPhase.OCR_PROCESSING,
     ResultsPhase.TRANSLATING
@@ -558,13 +540,13 @@ private val WAITING_PHASES = setOf(
 
 /**
  * [phase], except that a result whose view is still being prepared in the background (a frame or
- * two of Markdown parsing) leaves the wait on screen. Shown on its own, that step flashed a blank
- * screen with a bare progress line between the spinner and the text.
+ * two of Markdown parsing) leaves the wait, or the text before it, on screen. Shown on its own, that
+ * step flashed a blank screen with a bare progress line in between.
  */
 @Composable
 private fun rememberPhaseAcrossPreparation(phase: ResultsPhase): ResultsPhase {
     val shown = remember { arrayOf(phase) }
-    if (phase != ResultsPhase.PREPARING_VIEW || shown[0] !in WAITING_PHASES) shown[0] = phase
+    if (phase != ResultsPhase.PREPARING_VIEW || shown[0] !in PHASES_KEPT_WHILE_PREPARING) shown[0] = phase
     return shown[0]
 }
 
@@ -578,7 +560,7 @@ private fun <T> rememberLastWhile(value: T, keep: Boolean): T {
 }
 
 /** Three readings of the same result: prose, rendered Markdown, or typed JSON elements. */
-private data class ParsedResult(val plain: String, val markdown: String?)
+private data class ParsedResult(val plain: String, val markdown: String?, val headings: Map<String, Int>)
 
 private enum class ResultView { PLAIN, MARKDOWN, JSON }
 

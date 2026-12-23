@@ -41,7 +41,6 @@
     <string name="scr_home_this_pdf">Bu PDF</string>
     <!-- Results -->
     <string name="scr_results_title">Sonuçlar</string>
-    <string name="scr_results_extracted_text">Çıkarılan metin</string>
     <string name="scr_results_rescan">Tara</string>
     <string name="scr_results_scan_failed">Tarama bitmedi</string>
     <string name="scr_results_scan_failed_retry">%1$s\n\nTekrar için düğmeye dokunun.</string>

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -41,16 +42,16 @@ class LongResultDeviceTest {
     }
 
     @Test
-    fun plainTextOpensSmoothly() = opensSmoothly("plain") { ReadableTextContent(it) }
+    fun plainTextOpensSmoothly() = opensSmoothly("plain") { Section(it) }
 
     @Test
-    fun markdownOpensSmoothly() = opensSmoothly("markdown") { MarkdownContent(it) }
+    fun markdownOpensSmoothly() = opensSmoothly("markdown") { Section(it, markdown = true) }
 
     @Test
-    fun jsonOpensSmoothly() = opensSmoothly("json") { CodeTextContent(it) }
+    fun jsonOpensSmoothly() = opensSmoothly("json") { Section(it, mono = true) }
 
     @Test
-    fun tableOpensSmoothly() = opensSmoothly("table", TABLE) { MarkdownContent(it) }
+    fun tableOpensSmoothly() = opensSmoothly("table", TABLE) { Section(it, markdown = true) }
 
     private fun opensSmoothly(name: String, document: String = DOCUMENT, content: @Composable (String) -> Unit) {
         val shown = mutableStateOf("warm up")
@@ -128,16 +129,16 @@ class LongResultScrollTest {
     }
 
     @Test
-    fun plainText() = scrollsToTheEnd { ReadableTextContent(it) }
+    fun plainText() = scrollsToTheEnd { Section(it) }
 
     @Test
-    fun markdown() = scrollsToTheEnd { MarkdownContent(it) }
+    fun markdown() = scrollsToTheEnd { Section(it, markdown = true) }
 
     @Test
-    fun json() = scrollsToTheEnd { CodeTextContent(it) }
+    fun json() = scrollsToTheEnd { Section(it, mono = true) }
 
     @Test
-    fun table() = scrollsToTheEnd(TABLE) { MarkdownContent(it) }
+    fun table() = scrollsToTheEnd(TABLE) { Section(it, markdown = true) }
 
     private fun scrollsToTheEnd(document: String = DOCUMENT, content: @Composable (String) -> Unit) {
         val scroll = ScrollState(0)
@@ -152,6 +153,11 @@ class LongResultScrollTest {
         const val SCROLL_STEP_PX = 4_000f
         const val TIMEOUT_MS = 30_000L
     }
+}
+
+@Composable
+private fun Section(text: String, markdown: Boolean = false, mono: Boolean = false) {
+    ExtractedTextSection(remember { ExtractedTextState("") }, text, markdown = markdown, mono = mono)
 }
 
 private const val PAGES = 100

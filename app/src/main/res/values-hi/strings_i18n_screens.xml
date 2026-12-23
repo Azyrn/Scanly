@@ -36,7 +36,6 @@
     <string name="scr_home_ai_scan_subtitle">सिर्फ़ टेक्स्ट नहीं, फ़ील्ड और टेबल भी</string>
     <string name="scr_home_this_pdf">यह PDF</string>
     <string name="scr_results_title">नतीजे</string>
-    <string name="scr_results_extracted_text">निकाला गया टेक्स्ट</string>
     <string name="scr_results_rescan">फिर स्कैन</string>
     <string name="scr_results_scan_failed">स्कैन पूरा नहीं हुआ</string>
     <string name="scr_results_scan_failed_retry">%1$s\n\nफिर से कोशिश करने के लिए नीचे का बटन दबाएं।</string>

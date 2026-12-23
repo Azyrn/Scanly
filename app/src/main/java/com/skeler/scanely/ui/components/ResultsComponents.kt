@@ -2,11 +2,9 @@
 
 package com.skeler.scanely.ui.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,22 +13,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +44,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.skeler.scanely.R
 import com.skeler.scanely.core.ai.AiRunInfo
 import com.skeler.scanely.core.common.LocalReadingTextScale
+import com.skeler.scanely.core.text.MarkdownParser
+import com.skeler.scanely.core.text.MdBlock
 import kotlin.math.roundToInt
 
 /**
@@ -84,221 +76,9 @@ fun rememberExtractedTextState(text: String): ExtractedTextState {
     return remember(holder, text) { holder.stateFor(text) }
 }
 
-@Composable
-fun RowScope.ExtractedTextActions(
-    state: ExtractedTextState,
-    text: String,
-    onCopy: () -> Unit,
-    onExport: ((TextExportFormat) -> Unit)? = null,
-    exportFormats: List<TextExportFormat> = TEXT_EXPORT_FORMATS,
-    disabledFormats: Set<TextExportFormat> = emptySet(),
-    onSaveEdit: ((String) -> Unit)? = null,
-    onPrint: (() -> Unit)? = null,
-    previewContent: ExportContent? = null,
-    compact: Boolean = false,
-    leading: (@Composable () -> Unit)? = null
-) {
-    val btnModifier = if (compact) Modifier.size(34.dp) else Modifier
-    val iconSize = if (compact) 18.dp else 20.dp
-    val gap = if (compact) 6.dp else 8.dp
-    var previewOpen by remember { mutableStateOf(false) }
-
-    if (previewOpen && previewContent != null && onExport != null) {
-        FilePreviewOverlay(
-            content = previewContent,
-            formats = exportFormats,
-            disabledFormats = disabledFormats,
-            onExport = onExport,
-            onDismiss = { previewOpen = false }
-        )
-    }
-
-    if (state.editing) {
-        FilledTonalIconButton(
-            onClick = {
-                state.draft = text
-                state.editing = false
-            },
-            modifier = btnModifier,
-            shape = RoundedCornerShape(14.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            )
-        ) {
-            Icon(
-                Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.chat_cancel),
-                modifier = Modifier.size(iconSize)
-            )
-        }
-        Spacer(modifier = Modifier.size(gap))
-        FilledTonalIconButton(
-            onClick = {
-                state.editing = false
-                if (state.draft != text) onSaveEdit?.invoke(state.draft)
-            },
-            modifier = btnModifier,
-            shape = RoundedCornerShape(14.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
-        ) {
-            Icon(
-                Icons.Rounded.Check,
-                contentDescription = stringResource(R.string.chat_save),
-                modifier = Modifier.size(iconSize)
-            )
-        }
-    } else {
-        if (leading != null) {
-            leading()
-            Spacer(modifier = Modifier.size(gap))
-        }
-        if (onSaveEdit != null) {
-            FilledTonalIconButton(
-                onClick = {
-                    state.draft = text
-                    state.editing = true
-                },
-                modifier = btnModifier,
-                shape = RoundedCornerShape(14.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-            ) {
-                Icon(
-                    Icons.Rounded.Edit,
-                    contentDescription = stringResource(R.string.cmp_edit_text),
-                    modifier = Modifier.size(iconSize)
-                )
-            }
-            Spacer(modifier = Modifier.size(gap))
-        }
-        if (onPrint != null) {
-            FilledTonalIconButton(
-                onClick = onPrint,
-                modifier = btnModifier,
-                shape = RoundedCornerShape(14.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-            ) {
-                Icon(
-                    Icons.Rounded.Print,
-                    contentDescription = stringResource(R.string.cmp_print),
-                    modifier = Modifier.size(iconSize)
-                )
-            }
-            Spacer(modifier = Modifier.size(gap))
-        }
-        if (onExport != null) {
-            Box {
-                var exportMenuOpen by remember { mutableStateOf(false) }
-                FilledTonalIconButton(
-                    onClick = { exportMenuOpen = true },
-                    modifier = btnModifier,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                ) {
-                    Icon(
-                        SaveIcon,
-                        contentDescription = stringResource(R.string.cmp_export),
-                        modifier = Modifier.size(iconSize)
-                    )
-                }
-                DropdownMenu(
-                    expanded = exportMenuOpen,
-                    onDismissRequest = { exportMenuOpen = false }
-                ) {
-                    exportFormats.forEach { format ->
-                        ExportMenuItem(
-                            format = format,
-                            enabled = format !in disabledFormats,
-                            onClick = {
-                                exportMenuOpen = false
-                                onExport(format)
-                            }
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.size(gap))
-        }
-        FilledTonalIconButton(
-            onClick = onCopy,
-            modifier = btnModifier,
-            shape = RoundedCornerShape(14.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
-        ) {
-            Icon(
-                CopyIcon,
-                contentDescription = stringResource(R.string.cmp_copy_text),
-                modifier = Modifier.size(iconSize)
-            )
-        }
-        if (!state.editing) {
-            Spacer(modifier = Modifier.size(gap))
-            Box {
-                var readingMenuOpen by remember { mutableStateOf(false) }
-                FilledTonalIconButton(
-                    onClick = { readingMenuOpen = true },
-                    modifier = btnModifier,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    Icon(
-                        Icons.Rounded.MoreVert,
-                        contentDescription = stringResource(R.string.cmp_reading_options),
-                        modifier = Modifier.size(iconSize)
-                    )
-                }
-                DropdownMenu(
-                    expanded = readingMenuOpen,
-                    onDismissRequest = { readingMenuOpen = false }
-                ) {
-                    TextSizeMenuItem()
-                    if (previewContent != null && onExport != null) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.cmp_show_preview)) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Outlined.FindInPage,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            },
-                            onClick = {
-                                readingMenuOpen = false
-                                previewOpen = true
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** Steps the reading font scale. Stays open so the reader can settle on a size by eye. */
 @Composable
-private fun TextSizeMenuItem() {
+internal fun TextSizeMenuItem() {
     val scale = LocalReadingTextScale.current
 
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -373,23 +153,52 @@ fun ExportMenuItem(
     )
 }
 
+/** What a result view draws, parsed ahead so the view before it stays up until this one is ready. */
+private sealed interface ResultBody {
+    class Reading(val blocks: List<ReadingBlock>) : ResultBody
+    class Markdown(val blocks: List<MdBlock>) : ResultBody
+    class Mono(val blocks: List<String>) : ResultBody
+}
+
+private data class ResultBodyInput(
+    val text: String?,
+    val markdown: Boolean,
+    val mono: Boolean,
+    val headings: Map<String, Int>
+)
+
+private fun ResultBodyInput.parser(): (() -> ResultBody)? = text?.let { source ->
+    {
+        when {
+            markdown -> ResultBody.Markdown(MarkdownParser.parse(source))
+            mono -> ResultBody.Mono(lineBlocks(source))
+            else -> ResultBody.Reading(readingBlocks(source, headings))
+        }
+    }
+}
+
+/** [text] is null while the chosen view is being prepared; what was shown before stays until then. */
 @Composable
 fun ExtractedTextSection(
     state: ExtractedTextState,
-    text: String,
+    text: String?,
     modifier: Modifier = Modifier,
     credential: (@Composable () -> Unit)? = null,
     markdown: Boolean = false,
     mono: Boolean = false,
-    images: Map<String, String> = emptyMap()
+    images: Map<String, String> = emptyMap(),
+    headings: Map<String, Int> = emptyMap()
 ) {
     val shown = if (state.editing) state.draft else text
     // Counted off the main thread, and the last count stays up until the new one is ready:
     // resetting it on every change would make "0 words" flicker under the text while it is edited.
     var counts by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(shown) {
+        if (shown == null) return@LaunchedEffect
         counts = computeForDisplay { shown.trim().split(Regex("\\s+")).count { it.isNotBlank() } to shown.length }
     }
+    val input = ResultBodyInput(text, markdown, mono, headings)
+    val body = rememberLatestValue(input, input.parser())
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (credential != null && !state.editing) {
@@ -397,15 +206,19 @@ fun ExtractedTextSection(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        when {
-            state.editing ->
-                EditableReadableText(value = state.draft, onValueChange = { state.draft = it })
-            markdown -> MarkdownContent(text = text, images = images)
-            mono -> CodeTextContent(text = text)
-            else -> ReadableTextContent(text = text)
+        if (state.editing) {
+            EditableReadableText(value = state.draft, onValueChange = { state.draft = it })
+        } else {
+            when (body) {
+                is ResultBody.Reading -> ReadableTextContent(body.blocks)
+                is ResultBody.Markdown -> MarkdownContent(body.blocks, images = images)
+                is ResultBody.Mono -> CodeTextContent(body.blocks)
+                null -> Unit
+            }
         }
 
-        counts?.let { (words, chars) ->
+        // Never above an empty body: the count alone would jump down when the text arrives.
+        counts?.takeIf { state.editing || body != null }?.let { (words, chars) ->
             Text(
                 text = stringResource(
                     R.string.cmp_word_char_counts,

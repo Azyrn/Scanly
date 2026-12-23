@@ -49,7 +49,6 @@
     <string name="scr_home_this_pdf">هذا الملف</string>
     <!-- Results -->
     <string name="scr_results_title">النتائج</string>
-    <string name="scr_results_extracted_text">النص المستخرج</string>
     <string name="scr_results_rescan">أعِد المسح</string>
     <string name="scr_results_scan_failed">لم يكتمل المسح</string>
     <string name="scr_results_scan_failed_retry">%1$s\n\nانقر على الزر أدناه لإعادة المحاولة.</string>

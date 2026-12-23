@@ -78,6 +78,7 @@
     <string name="pdf_tool_compress_smallest">सबसे छोटा</string>
     <string name="pdf_tool_compress_smallest_body">तस्वीरों की क्वालिटी कम, फ़ाइल सबसे छोटी</string>
     <string name="pdf_tool_compress_action">कंप्रेस करें</string>
+    <string name="pdf_tool_compress_little">यह PDF पहले से छोटा था, इसलिए ज़्यादा बचत नहीं हुई।</string>
     <string name="pdf_tool_protect_body">सुरक्षित कॉपी खोलने वाले को यह पासवर्ड चाहिए होगा। यह AES-256 से एन्क्रिप्ट होती है।</string>
     <string name="pdf_tool_protect_confirm">पासवर्ड की पुष्टि करें</string>
     <string name="pdf_tool_protect_mismatch">पासवर्ड मेल नहीं खाते।</string>

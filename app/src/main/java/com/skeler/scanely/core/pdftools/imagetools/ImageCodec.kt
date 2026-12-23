@@ -6,6 +6,8 @@
  */
 package com.skeler.scanely.core.pdftools.imagetools
 
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -16,10 +18,12 @@ import android.os.Build
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.exifinterface.media.ExifInterface
+import com.skeler.scanely.core.pdftools.ImportedFile
 import com.skeler.scanely.core.pdftools.MIME_GIF
 import com.skeler.scanely.core.pdftools.MIME_JPEG
 import com.skeler.scanely.core.pdftools.MIME_PNG
 import com.skeler.scanely.core.pdftools.MIME_WEBP
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -68,7 +72,23 @@ class DecodedImage(val bitmap: Bitmap, val fullSize: ImageSize)
  * though the input copies carry them.
  */
 @Singleton
-class ImageCodec @Inject constructor() {
+class ImageCodec @Inject constructor(@param:ApplicationContext private val context: Context) {
+
+    /**
+     * The most pixels decoded at once. A 50 MP photo needs 200 MB: phones with that much to spare keep
+     * it whole, the rest halve it. A flatten or a scaled copy still fits beside it.
+     */
+    val maxPixels: Long
+        get() {
+            val memory = ActivityManager.MemoryInfo()
+            context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+            val free = (memory.availMem - memory.threshold).coerceAtLeast(0)
+            return (free / (BYTES_PER_PIXEL * MEMORY_SHARE)).coerceIn(MIN_DECODE_PIXELS, MAX_DECODE_PIXELS)
+        }
+
+    /** [files] with TIFFs replaced by their pages; see [TiffPages]. The caller deletes [scratch]. */
+    suspend fun expandTiff(files: List<ImportedFile>, scratch: File): List<ImportedFile> =
+        TiffPages(context, maxPixels).expand(files, scratch)
 
     fun sniff(file: File): ImageFormat {
         val head = ByteArray(SNIFF_BYTES)
@@ -87,7 +107,7 @@ class ImageCodec @Inject constructor() {
     /**
      * Decodes [file] upright. [sampleFor] gets the full upright size and returns the power-of-two
      * subsampling the caller can live with (1 for full size); the decoder may go further when the
-     * image would not fit [MAX_DECODE_PIXELS]. Returns null when the file isn't an image this
+     * image would not fit [maxPixels]. Returns null when the file isn't an image this
      * phone can read.
      *
      * API 28+ goes through ImageDecoder, which already applies EXIF orientation and reads HEIF;
@@ -114,7 +134,7 @@ class ImageCodec @Inject constructor() {
             full = size
             // Software so the pixels can be read back (GIF) and re-encoded without a GPU copy.
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            decoder.setTargetSampleSize(budgetedSample(size, sampleFor(size)))
+            decoder.setTargetSampleSize(budgetedSample(size, sampleFor(size), maxPixels))
         }
         val size = full ?: return null.also { bitmap.recycle() }
         return DecodedImage(bitmap, upright(size, bitmap))
@@ -134,7 +154,7 @@ class ImageCodec @Inject constructor() {
         }
 
         val options = BitmapFactory.Options().apply {
-            inSampleSize = budgetedSample(size, sampleFor(size))
+            inSampleSize = budgetedSample(size, sampleFor(size), maxPixels)
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val raw = BitmapFactory.decodeFile(file.path, options) ?: return null
@@ -219,35 +239,36 @@ class ImageCodec @Inject constructor() {
         }
     }
 
-    private fun orientationMatrix(orientation: Int): Matrix? {
-        val matrix = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(HALF_TURN)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
-            ExifInterface.ORIENTATION_TRANSPOSE -> {
-                matrix.setRotate(QUARTER_TURN)
-                matrix.postScale(-1f, 1f)
-            }
-            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(QUARTER_TURN)
-            ExifInterface.ORIENTATION_TRANSVERSE -> {
-                matrix.setRotate(-QUARTER_TURN)
-                matrix.postScale(-1f, 1f)
-            }
-            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-QUARTER_TURN)
-            else -> return null
-        }
-        return matrix
-    }
-
     companion object {
-        /**
-         * The most pixels decoded at once: ~96 MB as ARGB, so a flatten or a scaled copy still fits
-         * beside it. A 48 MP photo is halved once; anything a normal camera bins to stays whole.
-         */
-        const val MAX_DECODE_PIXELS = 24_000_000L
+        /** What any phone can hold (96 MB as ARGB), and the most any is asked to: a 108 MP photo. */
+        const val MIN_DECODE_PIXELS = 24_000_000L
+        const val MAX_DECODE_PIXELS = 110_000_000L
+        private const val BYTES_PER_PIXEL = 4L
+        private const val MEMORY_SHARE = 3L
 
         const val MAX_QUALITY = 100
+
+        /** The turn or flip that puts a picture with this EXIF (or TIFF) orientation upright; null when it is. */
+        fun orientationMatrix(orientation: Int): Matrix? {
+            val matrix = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(HALF_TURN)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    matrix.setRotate(QUARTER_TURN)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(QUARTER_TURN)
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    matrix.setRotate(-QUARTER_TURN)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-QUARTER_TURN)
+                else -> return null
+            }
+            return matrix
+        }
 
         /** Largest power-of-two sample that keeps [size] at least [minWidth] x [minHeight]. */
         fun sampleToFit(size: ImageSize, minWidth: Int, minHeight: Int): Int {
@@ -256,9 +277,9 @@ class ImageCodec @Inject constructor() {
             return sample
         }
 
-        internal fun budgetedSample(size: ImageSize, requested: Int): Int {
+        internal fun budgetedSample(size: ImageSize, requested: Int, maxPixels: Long): Int {
             var sample = Integer.highestOneBit(requested.coerceAtLeast(1))
-            while ((size.width / sample).toLong() * (size.height / sample) > MAX_DECODE_PIXELS) sample *= 2
+            while ((size.width / sample).toLong() * (size.height / sample) > maxPixels) sample *= 2
             return sample
         }
 

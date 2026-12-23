@@ -328,9 +328,8 @@ class PdfEditorSession @Inject constructor(
         if (originalIndices.isEmpty()) return@withContext null
 
         val target = File(workspace, "extract.pdf")
-        val spec = originalIndices.joinToString(",") { (it + 1).toString() }
         target.takeIf {
-            qpdf.selectPages(current.file, it, spec, current.password) is QpdfResult.Ok
+            qpdf.selectPages(current.file, it, originalIndices, current.password) is QpdfResult.Ok
         }
     }
 

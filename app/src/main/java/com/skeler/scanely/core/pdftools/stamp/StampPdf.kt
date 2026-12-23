@@ -12,7 +12,7 @@ import android.util.Log
 import com.skeler.scanely.core.pdf.ScanExporter
 import com.skeler.scanely.core.pdfeditor.engine.PageGeometry
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
-import com.skeler.scanely.core.pdfeditor.engine.Qpdf
+import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
 import com.skeler.scanely.core.pdftools.ToolDocument
 import com.skeler.scanely.core.pdftools.ToolException
@@ -66,20 +66,18 @@ class StampPlan(
  *
  * Rotated pages need nothing here, and that is deliberate: pdfium reports a page's size as
  * displayed (/Rotate already applied), the stamp is drawn upright at that size, and qpdf places
- * each overlay with its inverse-transformation option on — it undoes the destination's /Rotate so
- * the stamp lands upright on the page as the reader sees it. qpdf centres the overlay in the trim
- * box and only ever shrinks it, so a stamp drawn at the visible size maps 1:1.
+ * each stamp with the destination's /Rotate undone, filling the page as the reader sees it.
  */
 @Singleton
 class StampRunner @Inject constructor(
     private val pageReader: PdfPageReader,
+    private val qpdf: QpdfEngine,
     private val workspace: ToolWorkspace
 ) {
 
     /**
      * Runs one stamping pass on [document] into [ToolJobInput.run]. [plan] is built from the
-     * document's displayed page sizes. Progress covers drawing the stamp; qpdf's single native call
-     * reports no progress, so the flow shows "working" for it. Nothing is left in the run directory
+     * document's displayed page sizes. Nothing is left in the run directory
      * on failure or cancellation.
      */
     suspend fun stamp(
@@ -104,11 +102,12 @@ class StampRunner @Inject constructor(
         try {
             writeStamp(stampPlan, stamp, input.onProgress)
             coroutineContext.ensureActive()
-            input.onProgress(null)
-            applyStamp(document, stamp, output, layer, stampPlan, label)
+            applyStamp(document, stamp, output, layer, stampPlan, label) {
+                input.onProgress(DRAW_PROGRESS_SHARE + it * (1 - DRAW_PROGRESS_SHARE))
+            }
             delivered = true
             return ToolResult(
-                listOf(ToolOutput(output, fileName, ScanExporter.PDF_MIME_TYPE, output.length())),
+                listOf(ToolOutput(output, fileName, ScanExporter.PDF_MIME_TYPE, output.length(), document.password)),
                 document.sizeBytes
             )
         } finally {
@@ -127,17 +126,19 @@ class StampRunner @Inject constructor(
         return geometries
     }
 
+    @Suppress("LongParameterList")
     private suspend fun applyStamp(
         document: ToolDocument,
         stamp: File,
         output: File,
         layer: StampLayer,
         plan: StampPlan,
-        label: String
+        label: String,
+        onProgress: (Float) -> Unit
     ) {
-        val result = withContext(Dispatchers.IO) {
-            Qpdf.run(*qpdfArgs(document, stamp, output, layer, plan))
-        }
+        val targets = plan.targets.map { (page, stampPage) -> page - 1 to stampPage - 1 }
+        val under = layer == StampLayer.UNDER
+        val result = qpdf.overlay(document.file, stamp, output, targets, under, document.password, onProgress)
         coroutineContext.ensureActive()
         failureOf(result, label)?.let { throw it }
         if (!output.isFile || output.length() == 0L) {
@@ -180,33 +181,6 @@ class StampRunner @Inject constructor(
         }
     }
 
-    private fun qpdfArgs(
-        document: ToolDocument,
-        stamp: File,
-        output: File,
-        layer: StampLayer,
-        plan: StampPlan
-    ): Array<String> {
-        val to = pageRangeSpec(plan.targets.map { it.first })
-        // One stamp page for every target: --repeat reuses it without listing it N times.
-        val pick = if (plan.sizes.size == 1 && plan.targets.all { it.second == 1 }) {
-            arrayOf("--from=", "--repeat=1")
-        } else {
-            arrayOf("--from=" + pageRangeSpec(plan.targets.map { it.second }))
-        }
-        val password = if (document.password.isEmpty()) emptyArray() else arrayOf("--password=${document.password}")
-        return arrayOf(
-            *password,
-            document.file.absolutePath,
-            if (layer == StampLayer.OVER) "--overlay" else "--underlay",
-            stamp.absolutePath,
-            "--to=$to",
-            *pick,
-            "--",
-            output.absolutePath
-        )
-    }
-
     /** The exception a non-Ok [result] maps to, or null when qpdf succeeded. */
     private fun failureOf(result: QpdfResult, label: String): ToolException? = when (result) {
         QpdfResult.Ok -> null
@@ -222,31 +196,6 @@ class StampRunner @Inject constructor(
             ToolException(ToolFailure.LowStorage)
         } else {
             ToolException(ToolFailure.Failed(message))
-        }
-    }
-
-    companion object {
-        /**
-         * qpdf page-range text for [pages] (1-based) in the given order, folding ascending runs
-         * ("1,2,3,5" → "1-3,5") so a 2000-page document doesn't become a 10 KB argument. Repeats
-         * stay listed one by one; qpdf accepts a page more than once.
-         */
-        fun pageRangeSpec(pages: List<Int>): String {
-            require(pages.isNotEmpty()) { "empty page range" }
-            val parts = mutableListOf<String>()
-            var start = pages.first()
-            var previous = start
-            for (page in pages.drop(1)) {
-                if (page == previous + 1) {
-                    previous = page
-                    continue
-                }
-                parts += if (start == previous) "$start" else "$start-$previous"
-                start = page
-                previous = page
-            }
-            parts += if (start == previous) "$start" else "$start-$previous"
-            return parts.joinToString(",")
         }
     }
 }

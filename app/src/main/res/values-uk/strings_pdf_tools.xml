@@ -94,6 +94,7 @@
     <string name="pdf_tool_compress_smallest">Мінімум</string>
     <string name="pdf_tool_compress_smallest_body">Нижча якість, найменший файл</string>
     <string name="pdf_tool_compress_action">Стиснути</string>
+    <string name="pdf_tool_compress_little">PDF уже був компактним, стискати майже нічого.</string>
 
     <!-- Protect -->
     <string name="pdf_tool_protect_body">Потрібен цей пароль. Шифрування AES-256.</string>

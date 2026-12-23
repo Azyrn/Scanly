@@ -121,12 +121,25 @@ class HtmlToPdfJob @Inject constructor(
         currentCoroutineContext().ensureActive()
         val pages = pageReader.pageCount(output) ?: 0
         if (pages <= 0) throw ToolException(ToolFailure.BrokenOutput("printed pdf does not open"))
+        nameEmoji(output, pages)
         val checks = finishPaged(output, pages, report)
         Log.w(
             TAG,
             "Printed $pages pages from ${prepared.kind}; ${report.blocked.size} blocked, ${report.missing.size} missing"
         )
         return report to checks
+    }
+
+    /** An extra, like the ones below: a print it can't improve is delivered as it is. */
+    private suspend fun nameEmoji(output: File, pages: Int) {
+        val named = File(output.parentFile, output.nameWithoutExtension + ".named.pdf")
+        try {
+            if (qpdf.nameEmoji(output, named) && pageReader.pageCount(named) == pages) {
+                withContext(Dispatchers.IO) { named.copyTo(output, overwrite = true) }
+            }
+        } finally {
+            withContext(Dispatchers.IO) { named.delete() }
+        }
     }
 
     /** Running strings stamped, footnotes checked, bookmarks added: all on the delivered file. */
@@ -154,7 +167,7 @@ class HtmlToPdfJob @Inject constructor(
         if (strings == null) return false
         val stamped = File(output.parentFile, output.nameWithoutExtension + ".stamped.pdf")
         try {
-            val result = qpdf.overlay(output, strings, stamped)
+            val result = qpdf.overlay(output, strings, stamped, List(pages) { it to it })
             val ok = result == QpdfResult.Ok && pageReader.pageCount(stamped) == pages
             if (ok) withContext(Dispatchers.IO) { stamped.copyTo(output, overwrite = true) }
             Log.w(TAG, "Overlay ${strings.name} stamped=$ok")

@@ -15,10 +15,11 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- Página %d -----</string>
     <string name="pdf_tool_extract_text_action">Extraer</string>
-    <plurals name="pdf_tool_extract_text_empty_pages">
-        <item quantity="one">%d página sin texto seleccionable (escaneo). Usa PDF a texto en inicio.</item>
-        <item quantity="many">%d páginas sin texto seleccionable (escaneos). Usa PDF a texto en inicio.</item>
-        <item quantity="other">%d páginas sin texto seleccionable (escaneos). Usa PDF a texto en inicio.</item>
+    <string name="pdf_tool_scans_skipped">Páginas con imágenes sin leer: %d. Divide el PDF para leerlas.</string>
+    <plurals name="pdf_tool_extract_text_scanned_pages">
+        <item quantity="one">%d página escaneada leída con OCR. Revisa nombres y cifras.</item>
+        <item quantity="many">%d páginas escaneadas leídas con OCR. Revisa nombres y cifras.</item>
+        <item quantity="other">%d páginas escaneadas leídas con OCR. Revisa nombres y cifras.</item>
     </plurals>
 
     <!-- PDF to Markdown: Extract text's Markdown and HTML formats (one job, two tiles). -->

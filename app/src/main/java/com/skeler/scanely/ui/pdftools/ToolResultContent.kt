@@ -10,6 +10,7 @@ import android.text.format.Formatter
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -71,9 +76,9 @@ fun ToolDoneContent(
         )
         Text(stringResource(R.string.pdf_tool_done), style = MaterialTheme.typography.headlineSmall)
 
-        result.outputs.forEachIndexed { index, output ->
-            OutputRow(output = output, onOpen = { onOpen(index) })
-        }
+        // Dozens of files would push Save off the screen, so then the list comes last.
+        val many = result.outputs.size > ROWS_ABOVE_SAVE
+        if (many) OutputsSummary(result.outputs) else OutputRows(result.outputs, onOpen)
 
         if (result.showSizeChange && result.outputs.size == 1 && result.inputBytes > 0) {
             SizeChange(before = result.inputBytes, after = result.outputs.single().sizeBytes)
@@ -83,6 +88,8 @@ fun ToolDoneContent(
             Text(
                 text = if (note.plural) {
                     pluralStringResource(note.res, note.count, note.count)
+                } else if (note.count > 0) {
+                    stringResource(note.res, note.count)
                 } else {
                     stringResource(note.res)
                 },
@@ -109,6 +116,33 @@ fun ToolDoneContent(
                     if (result.outputs.size > 1) R.string.pdf_tool_flow_share_all else R.string.pdf_tool_share
                 )
             )
+        }
+        if (many) OutputRows(result.outputs, onOpen)
+    }
+}
+
+@Composable
+private fun OutputsSummary(outputs: List<ToolOutput>) {
+    Text(
+        text = stringResource(
+            R.string.pdf_tool_merge_summary,
+            pluralStringResource(R.plurals.pdf_tool_merge_files, outputs.size, outputs.size),
+            Formatter.formatShortFileSize(LocalContext.current, outputs.sumOf { it.sizeBytes })
+        ),
+        style = MaterialTheme.typography.titleMedium
+    )
+}
+
+/** A long document's pages come [ROWS_AT_ONCE] at a time: laying out 1,500 rows at once would freeze the screen. */
+@Composable
+private fun ColumnScope.OutputRows(outputs: List<ToolOutput>, onOpen: (index: Int) -> Unit) {
+    var shown by rememberSaveable(outputs.size) { mutableIntStateOf(ROWS_AT_ONCE) }
+    outputs.take(shown).forEachIndexed { index, output ->
+        OutputRow(output = output, onOpen = { onOpen(index) })
+    }
+    if (shown < outputs.size) {
+        TextButton(onClick = { shown += ROWS_AT_ONCE }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text(stringResource(R.string.chat_log_show_more))
         }
     }
 }
@@ -230,6 +264,8 @@ private val ToolFailure.messageRes: Int
 private val CARD_SHAPE = RoundedCornerShape(16.dp)
 private val CARD_PADDING = 16.dp
 private val GAP = 12.dp
+private const val ROWS_ABOVE_SAVE = 4
+private const val ROWS_AT_ONCE = 30
 private val OPEN_END = 4.dp
 private val ICON_SIZE = 56.dp
 private val BUTTON_SPINNER = 18.dp

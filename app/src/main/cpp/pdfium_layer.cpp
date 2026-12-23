@@ -13,6 +13,8 @@
 // global lock (PdfiumCoreU.lock), which PdfiumLayer.kt does; the wrapper has also initialised the
 // library by then, so FPDF_InitLibrary is never called here.
 
+#include "jni_support.h"
+
 #include <jni.h>
 #include <android/bitmap.h>
 #include <android/log.h>
@@ -511,11 +513,9 @@ Java_com_skeler_scanely_core_pdfeditor_engine_PdfiumLayer_nativeOpen(
         JNIEnv* env, jclass, jstring path, jstring password) {
     Api& a = api();
     if (!a.ready) return 0;
-    const char* p = env->GetStringUTFChars(path, nullptr);
-    const char* pw = env->GetStringUTFChars(password, nullptr);
-    Doc doc = a.LoadDocument(p, pw[0] ? pw : nullptr);
-    env->ReleaseStringUTFChars(path, p);
-    env->ReleaseStringUTFChars(password, pw);
+    const std::string file = jstringToUtf8(env, path);
+    const std::string pw = jstringToUtf8(env, password);
+    Doc doc = a.LoadDocument(file.c_str(), pw.empty() ? nullptr : pw.c_str());
     return reinterpret_cast<jlong>(doc);
 }
 

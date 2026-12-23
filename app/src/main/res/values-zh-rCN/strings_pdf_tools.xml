@@ -91,6 +91,7 @@
     <string name="pdf_tool_compress_smallest">最小</string>
     <string name="pdf_tool_compress_smallest_body">图片画质较低，文件最小</string>
     <string name="pdf_tool_compress_action">压缩</string>
+    <string name="pdf_tool_compress_little">此 PDF 本身已很紧凑，可压缩的空间不大。</string>
 
     <!-- Protect -->
     <string name="pdf_tool_protect_body">打开受保护副本的人都需要此密码。文件使用 AES-256 加密。</string>

@@ -104,7 +104,7 @@ class PdfEditorEngine @Inject constructor(
         run.remap = surviving.withIndex().associate { (newIndex, old) -> old to newIndex }
         if (surviving == List(originalPageCount) { it }) return null
         return run.rewrite { input, target ->
-            qpdf.selectPages(input, target, surviving.joinToString(",") { (it + 1).toString() }, run.password)
+            qpdf.selectPages(input, target, surviving, run.password)
         }
     }
 
@@ -115,7 +115,7 @@ class PdfEditorEngine @Inject constructor(
         run.current = applyMarkings(plan, run.remap, run.current, run.password, run.workspace, stampBitmaps, run::next)
             ?: return failure()
         run.current = applyCrops(plan, run.remap, run.current, run.password, run::next) ?: return failure()
-        run.current = applyAppends(plan, run.current, run::next) ?: return failure()
+        run.current = applyAppends(plan, run) ?: return failure()
         if (!applyRotations(plan, run)) return failure()
         return null
     }
@@ -183,31 +183,26 @@ class PdfEditorEngine @Inject constructor(
             .toMap()
         if (crops.isEmpty()) return input
 
-        val heights = pageReader.pageGeometries(input, password)
-            ?.mapIndexed { index, geometry -> index to geometry.heightPt }
-            ?.toMap()
-            ?: return null
-
         val target = next()
-        return target.takeIf {
-            qpdf.setCropBoxes(input, it, crops, heights, password) is QpdfResult.Ok
-        }
+        return target.takeIf { qpdf.setCropBoxes(input, it, crops, password) is QpdfResult.Ok }
     }
 
     private suspend fun applyAppends(
         plan: EditPlan,
-        input: File,
-        next: () -> File
+        run: EditRun
     ): File? {
         val appends = plan.structural.filterIsInstance<PdfEdit.AppendDocument>()
-        if (appends.isEmpty()) return input
+        if (appends.isEmpty()) return run.current
 
         val sources = buildList {
-            add(input)
+            add(run.current)
             appends.forEach { add(File(it.sourceUri)) }
         }
-        val target = next()
-        return target.takeIf { qpdf.merge(sources, it) is QpdfResult.Ok }
+        val target = run.next()
+        // The appended files were unlocked when they were staged; only the document may be locked.
+        return target.takeIf { qpdf.merge(sources, it, listOf(run.password)) is QpdfResult.Ok }
+            // A joined document has no password, so the steps after this one must not send it.
+            ?.also { run.password = "" }
     }
 
     private suspend fun applyMarkings(
@@ -234,7 +229,8 @@ class PdfEditorEngine @Inject constructor(
 
         val target = next()
         return target.takeIf {
-            qpdf.overlay(input, stamp, it, password = password) is QpdfResult.Ok
+            qpdf.overlay(input, stamp, it, geometries.indices.map { page -> page to page }, password = password) is
+                QpdfResult.Ok
         }.also { stamp.delete() }
     }
 

@@ -39,7 +39,7 @@ class MergeSplitTest {
 
     private val qpdf = QpdfEngine()
     private val workspace = ToolWorkspace(context)
-    private val merge = MergeJob(workspace)
+    private val merge = MergeJob(qpdf, workspace)
     private val split = SplitJob(qpdf, workspace)
 
     @Before
@@ -103,7 +103,7 @@ class MergeSplitTest {
         val documents = listOf(document(fixture("a.pdf", pages = 1)), document(fixture("b.pdf", pages = 1)))
         val run = full.newRun()
 
-        assertEquals(ToolFailure.LowStorage, failureOf { MergeJob(full).merge(documents, run) {} })
+        assertEquals(ToolFailure.LowStorage, failureOf { MergeJob(qpdf, full).merge(documents, run) {} })
         assertRunEmpty(run)
     }
 

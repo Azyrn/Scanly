@@ -115,16 +115,17 @@ class PdfImagesTest {
     }
 
     @Test
-    fun imagesInUnsupportedFormatsAreCountedNotExported() = runBlocking {
+    fun aCmykImageIsDrawnRatherThanSkipped() = runBlocking {
         val document = open(
             pdf("cmyk.pdf", pages = 1, images = listOf(Image.Rgb(3, 2, RGB_SAMPLES), Image.Cmyk(2, 2)))
         )
 
         val result = toJpg.extractImages(document, workspace.newRun()) {}
 
-        assertEquals(1, result.outputs.size)
-        assertEquals(ToolNote(com.skeler.scanely.R.plurals.pdf_tool_jpg_images_skipped, 1, plural = true),
-            result.notes.single())
+        assertEquals(2, result.outputs.size)
+        assertTrue(result.notes.isEmpty())
+        val drawn = BitmapFactory.decodeFile(result.outputs.last().file.path)
+        assertEquals(2 to 2, drawn.width to drawn.height)
     }
 
     @Test
@@ -228,11 +229,11 @@ class PdfImagesTest {
     }
 
     @Test
-    fun onlyUnreadableFilesIsDamagedAndLeavesNothing() = runBlocking {
+    fun onlyUnreadableFilesFailsAndLeavesNothing() = runBlocking {
         val bad = File(dir, "bad.png").apply { writeBytes(Random(5).nextBytes(5_000)) }
         val run = workspace.newRun()
 
-        assertEquals(ToolFailure.Damaged, failureOf { toPdf.run(listOf(imported(bad)), ImageToPdfSettings(), run) {} })
+        assertEquals(ToolFailure.Unreadable, failureOf { toPdf.run(listOf(imported(bad)), ImageToPdfSettings(), run) {} })
         assertRunEmpty(run)
     }
 

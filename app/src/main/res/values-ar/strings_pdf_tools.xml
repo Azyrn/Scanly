@@ -96,6 +96,7 @@
     <string name="pdf_tool_compress_smallest">الأصغر</string>
     <string name="pdf_tool_compress_smallest_body">جودة صور أقل، وأصغر حجم للملف</string>
     <string name="pdf_tool_compress_action">ضغط</string>
+    <string name="pdf_tool_compress_little">كان ملف PDF هذا صغيرًا أصلًا، فلم يبقَ الكثير لتقليصه.</string>
 
     <!-- Protect -->
     <string name="pdf_tool_protect_body">سيحتاج أي شخص يفتح النسخة المحمية إلى كلمة المرور هذه. وهي مشفّرة بتقنية AES-256.</string>

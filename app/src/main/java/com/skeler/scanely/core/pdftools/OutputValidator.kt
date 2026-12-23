@@ -44,20 +44,21 @@ class OutputValidator @Inject constructor(private val pageReader: PdfPageReader)
         val file = output.file
         if (!file.isFile || file.length() == 0L) return "empty file"
         return when {
-            output.mimeType == MIME_PDF -> pdfProblem(file, checkBlank)
+            output.mimeType == MIME_PDF -> pdfProblem(file, output.password, checkBlank)
             output.mimeType in OFFICE_MAIN_PARTS -> officeProblem(file, output.mimeType)
             output.mimeType.startsWith("image/") -> imageProblem(file)
             else -> null
         }
     }
 
-    private suspend fun pdfProblem(file: File, checkBlank: Boolean): String? {
-        val pages = pageReader.pageCount(file) ?: return "pdf does not open"
+    private suspend fun pdfProblem(file: File, password: String, checkBlank: Boolean): String? {
+        val pages = pageReader.pageCount(file, password) ?: return "pdf does not open"
         if (pages <= 0) return "pdf has no pages"
         if (!checkBlank) return null
         for (index in 0 until minOf(pages, MAX_BLANK_CHECK_PAGES)) {
             coroutineContext.ensureActive()
-            val bitmap = pageReader.renderPage(file, index, THUMB_WIDTH_PX) ?: return "pdf page $index does not render"
+            val bitmap = pageReader.renderPage(file, index, THUMB_WIDTH_PX, password)
+                ?: return "pdf page $index does not render"
             val blank = try {
                 isBlank(bitmap)
             } finally {

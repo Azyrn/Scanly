@@ -91,6 +91,7 @@
     <string name="pdf_tool_compress_smallest">最小</string>
     <string name="pdf_tool_compress_smallest_body">画質は下がりますが、最も小さく</string>
     <string name="pdf_tool_compress_action">圧縮</string>
+    <string name="pdf_tool_compress_little">この PDF はすでに小さく、これ以上あまり減らせませんでした。</string>
 
     <!-- Protect -->
     <string name="pdf_tool_protect_body">保護されたコピーを開くには、このパスワードが必要です。AES-256で暗号化されます。</string>

@@ -77,8 +77,7 @@ internal class BackendPageReader @Inject constructor(
 
     /** The requested pages copied into [subset], decrypted into [plain] when the source has a password; null when qpdf failed. */
     private suspend fun upload(document: ToolDocument, pages: List<Int>, subset: File, plain: File): File? {
-        val spec = pages.joinToString(",") { (it + 1).toString() }
-        if (qpdf.selectPages(document.file, subset, spec, document.password) != QpdfResult.Ok) return null
+        if (qpdf.selectPages(document.file, subset, pages, document.password) != QpdfResult.Ok) return null
         // The copy keeps the source's encryption; the reader needs the pages themselves.
         if (document.password.isEmpty()) return subset
         return if (qpdf.decrypt(subset, plain, document.password) == QpdfResult.Ok) plain else null

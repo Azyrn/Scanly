@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.scale
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -18,6 +19,7 @@ private const val REC_HEIGHT = 48
 // Wide enough that a dense full-width line at height 48 keeps its aspect ratio;
 // clamping below that squashes long lines and misreads them.
 private const val REC_MAX_WIDTH = 3200
+private const val TAG = "PaddleOcrEngine"
 private const val REC_BATCH = 6
 private const val UNWARP_MAX_SIDE = 1024
 private const val LAYOUT_SIDE = 480
@@ -123,26 +125,7 @@ class PaddleOcrEngine @Inject constructor(
         val results = arrayOfNulls<RecLine>(crops.size)
 
         for (chunk in order.chunked(REC_BATCH)) {
-            val batch = chunk.map { crops[it] }
-            val (tensor, width) = ImageOps.recBatchTensor(batch, REC_HEIGHT, REC_MAX_WIDTH)
-            val shape = longArrayOf(batch.size.toLong(), 3, REC_HEIGHT.toLong(), width.toLong())
-
-            // A padded crop fills only part of the batch tensor. Without this the character
-            // positions are fractions of the widest crop in the batch, and two models batched
-            // differently — as they are whenever only some lines get a second pass — report
-            // different positions for the same character, so nothing lines up.
-            val fill = ImageOps.recWidths(batch, REC_HEIGHT, REC_MAX_WIDTH)
-                .map { it.toFloat() / width }
-
-            // Decoded straight out of ORT's own buffer. Copying it to a heap array first cost a
-            // FloatArray of batch x steps x classes, and the universal charset makes that ~70 MB
-            // per batch — enough GC pressure to dominate a page, for a pass over data the decoder
-            // already walks once itself.
-            val decoded = sessions.run(session, tensor, shape) { buf, outShape ->
-                val steps = outShape[1].toInt()
-                val classes = outShape[2].toInt()
-                CtcDecoder.decodeBatch(buf, batch.size, steps, classes, charset, fill)
-            }
+            val decoded = sessions.decodeBatch(session, charset, chunk.map { crops[it] })
             chunk.forEachIndexed { i, srcIndex -> results[srcIndex] = decoded[i] }
         }
         return results.map { it ?: RecLine("", 0f) }
@@ -345,6 +328,48 @@ private fun layoutRegions(flat: FloatArray, rows: Int): List<LayoutRegion> =
             bottom = flat[base + 5]
         )
     }
+
+/**
+ * The universal charset makes the output of a batch of long lines 100 MB or more. When the heap has no
+ * room for that, the lines are read in smaller batches: the page would otherwise lose all its text.
+ */
+private fun OrtSessionPool.decodeBatch(
+    session: OrtSession,
+    charset: List<String>,
+    batch: List<Bitmap>
+): List<RecLine> = try {
+    readBatch(session, charset, batch)
+} catch (e: OutOfMemoryError) {
+    if (batch.size == 1) throw e
+    Log.w(TAG, "No memory for ${batch.size} lines at once", e)
+    batch.chunked((batch.size + 1) / 2).flatMap { decodeBatch(session, charset, it) }
+}
+
+private fun OrtSessionPool.readBatch(
+    session: OrtSession,
+    charset: List<String>,
+    batch: List<Bitmap>
+): List<RecLine> {
+    val (tensor, width) = ImageOps.recBatchTensor(batch, REC_HEIGHT, REC_MAX_WIDTH)
+    val shape = longArrayOf(batch.size.toLong(), 3, REC_HEIGHT.toLong(), width.toLong())
+
+    // A padded crop fills only part of the batch tensor. Without this the character
+    // positions are fractions of the widest crop in the batch, and two models batched
+    // differently — as they are whenever only some lines get a second pass — report
+    // different positions for the same character, so nothing lines up.
+    val fill = ImageOps.recWidths(batch, REC_HEIGHT, REC_MAX_WIDTH)
+        .map { it.toFloat() / width }
+
+    // Decoded straight out of ORT's own buffer. Copying it to a heap array first cost a
+    // FloatArray of batch x steps x classes, and the universal charset makes that ~70 MB
+    // per batch — enough GC pressure to dominate a page, for a pass over data the decoder
+    // already walks once itself.
+    return run(session, tensor, shape) { buf, outShape ->
+        val steps = outShape[1].toInt()
+        val classes = outShape[2].toInt()
+        CtcDecoder.decodeBatch(buf, batch.size, steps, classes, charset, fill)
+    }
+}
 
 private fun concatTensors(buffers: List<FloatBuffer>): FloatBuffer {
     if (buffers.size == 1) return buffers.first()

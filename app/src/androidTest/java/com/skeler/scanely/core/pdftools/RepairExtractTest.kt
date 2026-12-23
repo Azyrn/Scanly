@@ -9,6 +9,7 @@ import com.skeler.scanely.core.ocr.paddle.PaddleOcrEngine
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
+import com.skeler.scanely.core.pdftools.pdf2md.ScannedPages
 import com.skeler.scanely.core.pdftools.pdf2md.StructuredTextJob
 import com.skeler.scanely.core.pdftools.pdf2office.ModelTables
 import com.skeler.scanely.core.pdftools.pdf2office.OfficePageSource
@@ -44,8 +45,8 @@ class RepairExtractTest {
     private val engine = PdfToolEngine(qpdf, pageReader, workspace)
     private val repair = RepairJob(context, pageReader, workspace)
     private val ocr = PaddleOcrEngine(context, PaddleModelStore(context, dagger.Lazy { OkHttpClient() }))
-    private val structured = StructuredTextJob(context, workspace, OfficePageSource(pageReader, ModelTables(pageReader, ocr)), PaddleLineReader(ocr))
-    private val extract = ExtractTextJob(context, pageReader, workspace, structured)
+    private val structured = StructuredTextJob(context, workspace, OfficePageSource(pageReader, ModelTables(pageReader, ocr)), ScannedPages(PaddleLineReader(ocr)))
+    private val extract = ExtractTextJob(context, pageReader, workspace, structured, ScannedPages(PaddleLineReader(ocr)))
 
     @After
     fun tearDown() {
@@ -158,7 +159,7 @@ class RepairExtractTest {
 
         val result = extract.extract(document, pageSeparators = true, run = workspace.newRun()) {}
 
-        assertEquals(ToolNote(R.plurals.pdf_tool_extract_text_empty_pages, 2, plural = true), result.notes.single())
+        assertEquals(ToolNote(R.plurals.pdf_tool_pdf_to_markdown_empty_pages, 2, plural = true), result.notes.single())
         val text = result.outputs.single().file.readText(Charsets.UTF_8)
         // Every page keeps its marker, so the numbering never skips past an empty page.
         assertTrue(text.contains(context.getString(R.string.pdf_tool_extract_text_page_separator, 4)))
@@ -186,7 +187,7 @@ class RepairExtractTest {
         val document = open(fixture("text.pdf", texts = listOf("alpha")))
         val run = full.newRun()
 
-        val failure = failureOf { ExtractTextJob(context, pageReader, full, structured).extract(document, true, run) {} }
+        val failure = failureOf { ExtractTextJob(context, pageReader, full, structured, ScannedPages(PaddleLineReader(ocr))).extract(document, true, run) {} }
 
         assertEquals(ToolFailure.LowStorage, failure)
         assertRunEmpty(run)

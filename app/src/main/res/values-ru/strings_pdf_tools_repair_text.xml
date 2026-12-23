@@ -16,11 +16,12 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- Стр. %d -----</string>
     <string name="pdf_tool_extract_text_action">Извлечь</string>
-    <plurals name="pdf_tool_extract_text_empty_pages">
-        <item quantity="one">%d страница без текста (скан). Прочитайте через «PDF в текст».</item>
-        <item quantity="few">%d страницы без текста (сканы). Прочитайте через «PDF в текст».</item>
-        <item quantity="many">%d страниц без текста (сканы). Прочитайте через «PDF в текст».</item>
-        <item quantity="other">%d страниц без текста (сканы). Прочитайте через «PDF в текст».</item>
+    <string name="pdf_tool_scans_skipped">Непрочитанных страниц-картинок: %d. Чтобы прочитать, разделите PDF.</string>
+    <plurals name="pdf_tool_extract_text_scanned_pages">
+        <item quantity="one">%d скан прочитан через OCR. Проверьте имена и числа.</item>
+        <item quantity="few">%d скана прочитаны через OCR. Проверьте имена и числа.</item>
+        <item quantity="many">%d сканов прочитаны через OCR. Проверьте имена и числа.</item>
+        <item quantity="other">%d сканов прочитаны через OCR. Проверьте имена и числа.</item>
     </plurals>
 
     <!-- PDF to Markdown: Extract text's Markdown and HTML formats (one job, two tiles). -->

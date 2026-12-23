@@ -58,13 +58,14 @@ class ImageBatch @Inject constructor(
         @PluralsRes keptOriginalNote: Int? = null,
         step: suspend ImageBatch.(ImportedFile) -> ImageOutcome
     ): ToolResult = withContext(Dispatchers.Default) {
-        val files = input.files
-        val outputs = ArrayList<ToolOutput>(files.size)
+        val outputs = ArrayList<ToolOutput>(input.files.size)
+        val scratch = File(input.run, "tiff-${System.nanoTime()}")
         var skipped = 0
         var keptOriginal = 0
         var inputBytes = 0L
         var delivered = false
         try {
+            val files = codec.expandTiff(input.files, scratch)
             files.forEachIndexed { index, file ->
                 ensureActive()
                 input.onProgress(index.toFloat() / files.size)
@@ -86,6 +87,7 @@ class ImageBatch @Inject constructor(
             delivered = true
             ToolResult(outputs, inputBytes, notes, showSizeChange)
         } finally {
+            scratch.deleteRecursively()
             if (!delivered) outputs.forEach { it.file.delete() }
         }
     }
@@ -112,6 +114,9 @@ class ImageBatch @Inject constructor(
             if (keptOriginal > 0 && keptOriginalNote != null) add(ToolNote(keptOriginalNote, keptOriginal, true))
             if (skipped > 0) add(ToolNote(R.plurals.pdf_tool_img_skipped, skipped, plural = true))
         }
+
+    /** The most pixels an image may have in memory now; see [ImageCodec.maxPixels]. */
+    val maxPixels: Long get() = codec.maxPixels
 
     /** Decodes [file] upright or reports it unreadable; see [ImageCodec.decode]. */
     fun decode(file: ImportedFile, sampleFor: (ImageSize) -> Int = { 1 }): DecodedImage =

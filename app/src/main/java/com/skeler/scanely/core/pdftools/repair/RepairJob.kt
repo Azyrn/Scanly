@@ -78,7 +78,7 @@ class RepairJob @Inject constructor(
             val pages = firstReadableCopy(source, output, input.onProgress)
             if (pages <= 0) throw ToolException(ToolFailure.Damaged)
 
-            val toolOutput = ToolOutput(output, fileName, ScanExporter.PDF_MIME_TYPE, output.length())
+            val toolOutput = ToolOutput(output, fileName, ScanExporter.PDF_MIME_TYPE, output.length(), source.password)
             delivered = true
             return ToolResult(
                 outputs = listOf(toolOutput),

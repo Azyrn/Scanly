@@ -48,7 +48,7 @@ class ImageToolsTest {
     private val run = File(dir, "run").apply { mkdirs() }
 
     private val workspace = ToolWorkspace(context)
-    private val batch = ImageBatch(ImageCodec(), workspace)
+    private val batch = ImageBatch(ImageCodec(context), workspace)
 
     @After
     fun tearDown() {
@@ -148,7 +148,7 @@ class ImageToolsTest {
 
     @Test
     fun lowStorageFailsAndLeavesNothing() = runBlocking {
-        val full = ImageBatch(ImageCodec(), ToolWorkspace(context) { 0L })
+        val full = ImageBatch(ImageCodec(context), ToolWorkspace(context) { 0L })
         val files = arrayOf(photo("a.jpg", Bitmap.CompressFormat.JPEG), photo("b.jpg", Bitmap.CompressFormat.JPEG))
 
         val failure = failureOf { ResizeImageJob(full).resize(jobInput(*files), ResizeMode.Percent(50)) }

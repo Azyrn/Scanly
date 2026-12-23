@@ -13,8 +13,9 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- 第 %d 页 -----</string>
     <string name="pdf_tool_extract_text_action">提取</string>
-    <plurals name="pdf_tool_extract_text_empty_pages">
-        <item quantity="other">%d 页没有可选择的文字（扫描件）。请使用主屏幕上的“PDF 转文本”来读取。</item>
+    <string name="pdf_tool_scans_skipped">未读取图片文字的页数：%d。拆分 PDF 后即可读取。</string>
+    <plurals name="pdf_tool_extract_text_scanned_pages">
+        <item quantity="other">%d 页扫描页已通过 OCR 读取。请核对姓名和数字。</item>
     </plurals>
 
     <!-- PDF to Markdown: Extract text's Markdown and HTML formats (one job, two tiles). -->

@@ -94,6 +94,7 @@
     <string name="pdf_tool_compress_smallest">Минимум</string>
     <string name="pdf_tool_compress_smallest_body">Ниже качество, меньший файл</string>
     <string name="pdf_tool_compress_action">Сжать</string>
+    <string name="pdf_tool_compress_little">PDF уже был компактным, сжимать почти нечего.</string>
 
     <!-- Protect -->
     <string name="pdf_tool_protect_body">Чтобы открыть копию, нужен этот пароль. Шифрование AES-256.</string>

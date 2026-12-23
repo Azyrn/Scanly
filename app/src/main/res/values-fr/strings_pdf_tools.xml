@@ -93,6 +93,7 @@
     <string name="pdf_tool_compress_smallest">Minimum</string>
     <string name="pdf_tool_compress_smallest_body">Qualité réduite, fichier minimal</string>
     <string name="pdf_tool_compress_action">Compresser</string>
+    <string name="pdf_tool_compress_little">Ce PDF était déjà compact : il restait peu à gagner.</string>
 
     <!-- Protect -->
     <string name="pdf_tool_protect_body">Il faudra ce mot de passe pour ouvrir la copie. Chiffrement AES-256.</string>

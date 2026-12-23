@@ -6,10 +6,10 @@
  */
 package com.skeler.scanely.core.pdftools.organize
 
-import android.util.Log
 import com.skeler.scanely.R
 import com.skeler.scanely.core.pdfeditor.engine.Qpdf
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
+import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
 import com.skeler.scanely.core.pdftools.ToolDocument
 import com.skeler.scanely.core.pdftools.ToolException
 import com.skeler.scanely.core.pdftools.ToolFailure
@@ -17,15 +17,11 @@ import com.skeler.scanely.core.pdftools.ToolNote
 import com.skeler.scanely.core.pdftools.ToolOutput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
-
-private const val TAG = "SplitJob"
 
 /** What Split makes of one document. Ranges are already validated against its page count. */
 sealed interface SplitMode {
@@ -46,8 +42,7 @@ sealed interface SplitMode {
 }
 
 /**
- * Splits one PDF into new ones. Every mode is qpdf page selection on the original, so pages keep
- * their content byte for byte, and a locked document's outputs stay locked with the same password
+ * Splits one PDF into new ones. Pages keep their content byte for byte and a locked document's outputs stay locked with the same password
  * — splitting is not a way around a password.
  *
  * Every file this job creates is tracked from the moment it is named, and all of them are deleted
@@ -124,16 +119,36 @@ class SplitJob @Inject constructor(
     ): ToolResult {
         workspace.requireSpace(estimate(document, ranges.sumOf { it.size }))
         val base = baseName(document.displayName)
-        val outputs = ranges.mapIndexed { index, range ->
-            coroutineContext.ensureActive()
-            onProgress(index.toFloat() / ranges.size)
+        val files = ranges.map { range ->
             val label = if (range.first == range.last) "_page_${range.first}" else "_pages_${range.spec}"
-            val file = uniqueFile(run, base + label)
-            created += file
-            select(document, PageRanges.spec(listOf(range)), file)
+            uniqueFile(run, base + label, created).also { created += it }
         }
+        return parts(document, files, ranges.map { it.first..it.last }, onProgress)
+    }
+
+    /** Writes [files] in one pass over the document, each holding the 1-based pages beside it. */
+    private suspend fun parts(
+        document: ToolDocument,
+        files: List<File>,
+        pages: List<IntRange>,
+        onProgress: (Float?) -> Unit
+    ): ToolResult {
+        val result = Qpdf.cancellable(onProgress) { control ->
+            Qpdf.toResult(
+                Qpdf.nativeSplit(
+                    document.file.absolutePath,
+                    document.password,
+                    Array(files.size) { files[it].absolutePath },
+                    pages.flatMap { range -> range.map { it - 1 } }.toIntArray(),
+                    IntArray(pages.size) { pages[it].count() },
+                    control
+                )
+            )
+        }
+        coroutineContext.ensureActive()
+        result.requireOk("split")
         onProgress(1f)
-        return ToolResult(outputs, document.sizeBytes)
+        return ToolResult(files.map { it.toPdfOutput("split", document.password) }, document.sizeBytes)
     }
 
     private suspend fun single(
@@ -145,19 +160,16 @@ class SplitJob @Inject constructor(
         onProgress: (Float?) -> Unit
     ): ToolResult {
         workspace.requireSpace(estimate(document, ranges.sumOf { it.size }))
-        onProgress(null)
-        val file = uniqueFile(run, baseName(document.displayName) + suffix)
+        val file = uniqueFile(run, baseName(document.displayName) + suffix, created)
         created += file
-        val output = select(document, PageRanges.spec(ranges), file)
+        val pages = ranges.flatMap { range -> (range.first..range.last).map { it - 1 } }
+        val result = qpdf.selectPages(document.file, file, pages, document.password, onProgress)
+        coroutineContext.ensureActive()
+        result.requireOk("split")
         onProgress(1f)
-        return ToolResult(listOf(output), document.sizeBytes)
+        return ToolResult(listOf(file.toPdfOutput("split", document.password)), document.sizeBytes)
     }
 
-    /**
-     * qpdf's own `--split-pages` writes every part in one pass over the document, far cheaper than
-     * one page selection per part on a long file. It names parts after their page numbers, so it
-     * writes into a private folder and the parts are renamed into the run in page order.
-     */
     private suspend fun everyN(
         document: ToolDocument,
         pagesPerFile: Int,
@@ -166,50 +178,17 @@ class SplitJob @Inject constructor(
         onProgress: (Float?) -> Unit
     ): ToolResult {
         workspace.requireSpace(estimate(document, document.pageCount))
-        val staging = File(run, ".split-${System.nanoTime()}").apply { mkdirs() }
-        created += staging
-        try {
-            onProgress(null)
-            val pattern = File(staging, "%d$PDF_EXTENSION").absolutePath
-            val result = withContext(Dispatchers.IO) {
-                Qpdf.run(
-                    *passwordArgs(document.password),
-                    "--split-pages=$pagesPerFile",
-                    document.file.absolutePath,
-                    pattern
-                )
-            }
-            coroutineContext.ensureActive()
-            result.requireOk("split")
-
-            // Zero-padded page numbers of equal width, so name order is page order.
-            val parts = staging.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
-            val expected = (document.pageCount + pagesPerFile - 1) / pagesPerFile
-            if (parts.size != expected) {
-                Log.w(TAG, "split wrote ${parts.size} parts, expected $expected")
-                throw ToolException(ToolFailure.Failed("split wrote ${parts.size} of $expected parts"))
-            }
-            val base = baseName(document.displayName)
-            val outputs = parts.mapIndexed { index, part ->
-                coroutineContext.ensureActive()
-                onProgress(index.toFloat() / parts.size)
-                val target = File(run, base + SUFFIX_PART + partNumber(index, parts.size) + PDF_EXTENSION)
-                created += target
-                if (!part.renameTo(target)) throw ToolException(ToolFailure.Failed("could not move a split part"))
-                target.toPdfOutput("split")
-            }
-            onProgress(1f)
-            return ToolResult(outputs, document.sizeBytes)
-        } finally {
-            staging.deleteRecursively()
+        val pages = (1..document.pageCount step pagesPerFile).map { first ->
+            first..minOf(first + pagesPerFile - 1, document.pageCount)
         }
+        val files = pages.indices.map { partFile(document, it, pages.size, run) }
+        created += files
+        return parts(document, files, pages, onProgress)
     }
 
     /**
-     * Greedy grouping: each part takes as many following pages as fit under [maxBytes]. Size
-     * isn't additive — pages share fonts and images — so the only honest measure is to write a
-     * candidate and look. Growth doubles until a candidate is too big, then halves the gap, so a
-     * part costs a handful of trial writes rather than one per page.
+     * Greedy grouping: each part takes as many following pages as fit under [maxBytes]. Size isn't
+     * additive (pages share fonts and images), so the engine measures what it wrote.
      *
      * A page that alone is over the limit becomes a part of its own; the limit can't be met
      * without changing the page, which Split never does, and the result says so.
@@ -221,29 +200,25 @@ class SplitJob @Inject constructor(
         created: MutableList<File>,
         onProgress: (Float?) -> Unit
     ): ToolResult {
-        // Every part plus one live candidate at a time.
+        // Every part plus one live trial at a time.
         workspace.requireSpace(estimate(document, document.pageCount) + maxBytes)
-        val pageCount = document.pageCount
-        val averagePage = maxOf(1L, document.sizeBytes / pageCount)
-        val parts = mutableListOf<File>()
-        var oversized = 0
-        var start = 1
-        var attempt = 0
-
-        while (start <= pageCount) {
-            coroutineContext.ensureActive()
-            onProgress((start - 1).toFloat() / pageCount)
-            val firstEnd = (start - 1 + (maxBytes / averagePage).coerceIn(1L, pageCount.toLong()).toInt())
-                .coerceAtMost(pageCount)
-            val part = largestPart(document, start, firstEnd, maxBytes) {
-                File(run, ".candidate-${attempt++}$PDF_EXTENSION").also { created += it }
-            }
-            parts += part.file
-            if (part.oversized) oversized++
-            start = part.end + 1
+        val staging = File(run, ".split-${System.nanoTime()}").apply { mkdirs() }
+        created += staging
+        val counts = Qpdf.cancellable(onProgress) { control ->
+            Qpdf.nativeSplitBySize(
+                document.file.absolutePath,
+                document.password,
+                staging.absolutePath,
+                maxBytes,
+                control
+            ) ?: QpdfResult.Failed(Qpdf.nativeLastError()).requireOk("split").let { IntArray(0) }
         }
+        coroutineContext.ensureActive()
 
+        val parts = counts.indices.map { File(staging, "$it$PDF_EXTENSION") }
+        val oversized = parts.count { it.length() > maxBytes }
         val outputs = moveParts(document, parts, run, created)
+        staging.deleteRecursively()
         onProgress(1f)
         val notes = if (oversized > 0) {
             listOf(ToolNote(R.plurals.pdf_tool_split_oversized_pages, oversized, plural = true))
@@ -253,68 +228,6 @@ class SplitJob @Inject constructor(
         return ToolResult(outputs, document.sizeBytes, notes)
     }
 
-    /**
-     * The longest run of pages from [start] that writes to at most [maxBytes], searched from
-     * [firstEnd]; a lone page over the limit is the answer when nothing fits.
-     */
-    private suspend fun largestPart(
-        document: ToolDocument,
-        start: Int,
-        firstEnd: Int,
-        maxBytes: Long,
-        newCandidate: () -> File
-    ): PartSearch {
-        val search = PartSearch(start, document.pageCount)
-        var end = firstEnd
-        while (true) {
-            coroutineContext.ensureActive()
-            val candidate = newCandidate()
-            select(document, PageRange(start, end).spec, candidate)
-            val fits = candidate.length() <= maxBytes
-            // A lone page over the limit is kept too: no grouping can ever make it fit.
-            if (fits || end == start) search.accept(candidate, end, fits) else search.reject(candidate, end)
-            val loneOversized = !fits && end == start
-            if (loneOversized || search.settled) break
-            end = search.nextEnd()
-        }
-        return search
-    }
-
-    /**
-     * One part's search state: the largest end known to fit (and its file), the smallest known not
-     * to. Growth doubles until a candidate is too big, then the gap halves.
-     */
-    private class PartSearch(private val start: Int, private val pageCount: Int) {
-        var end = start - 1
-            private set
-        private var fitFile: File? = null
-        private var tooBigEnd = pageCount + 1
-        var oversized = false
-            private set
-
-        val file: File get() = requireNotNull(fitFile)
-
-        val settled: Boolean get() = end == pageCount || end + 1 == tooBigEnd
-
-        fun accept(candidate: File, candidateEnd: Int, fits: Boolean) {
-            fitFile?.delete()
-            fitFile = candidate
-            end = candidateEnd
-            if (!fits) oversized = true
-        }
-
-        fun reject(candidate: File, candidateEnd: Int) {
-            candidate.delete()
-            tooBigEnd = candidateEnd
-        }
-
-        fun nextEnd(): Int = if (tooBigEnd > pageCount) {
-            minOf(pageCount, start + 2 * (end - start + 1) - 1)
-        } else {
-            (end + tooBigEnd) / 2
-        }
-    }
-
     /** Renames the finished parts into the run, numbered in page order. */
     private suspend fun moveParts(
         document: ToolDocument,
@@ -322,36 +235,29 @@ class SplitJob @Inject constructor(
         run: File,
         created: MutableList<File>
     ): List<ToolOutput> {
-        val base = baseName(document.displayName)
         return parts.mapIndexed { index, part ->
             coroutineContext.ensureActive()
-            val target = File(run, base + SUFFIX_PART + partNumber(index, parts.size) + PDF_EXTENSION)
+            val target = partFile(document, index, parts.size, run)
             created += target
             if (!part.renameTo(target)) throw ToolException(ToolFailure.Failed("could not move a split part"))
-            target.toPdfOutput("split")
+            target.toPdfOutput("split", document.password)
         }
     }
 
-    private suspend fun select(document: ToolDocument, spec: String, file: File): ToolOutput {
-        qpdf.selectPages(document.file, file, spec, document.password).requireOk("split")
-        coroutineContext.ensureActive()
-        return file.toPdfOutput("split")
-    }
+    private fun partFile(document: ToolDocument, index: Int, count: Int, run: File) =
+        File(run, baseName(document.displayName) + SUFFIX_PART + partNumber(index, count) + PDF_EXTENSION)
 
     /** Pages × the average page, with headroom; shared fonts and images make it a guess either way. */
     private fun estimate(document: ToolDocument, pages: Int): Long =
         (document.sizeBytes.toDouble() / document.pageCount * pages * SPACE_FACTOR).toLong()
 
     /** The same range typed twice must not overwrite the first file. */
-    private fun uniqueFile(run: File, base: String): File {
+    private fun uniqueFile(run: File, base: String, taken: List<File>): File {
         var file = File(run, base + PDF_EXTENSION)
         var copy = 2
-        while (file.exists()) file = File(run, "${base}_${copy++}$PDF_EXTENSION")
+        while (file in taken || file.exists()) file = File(run, "${base}_${copy++}$PDF_EXTENSION")
         return file
     }
-
-    private fun passwordArgs(password: String): Array<String> =
-        if (password.isEmpty()) emptyArray() else arrayOf("--password=$password")
 
     private companion object {
         const val SUFFIX_PART = "_part-"

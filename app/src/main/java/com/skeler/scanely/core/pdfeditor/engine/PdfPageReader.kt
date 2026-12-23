@@ -94,9 +94,35 @@ class PdfPageReader @Inject constructor(
         targetWidthPx: Int,
         password: String = ""
     ): Bitmap? = withDocument(file, password) { document ->
-        if (pageIndex !in 0 until document.getPageCount()) return@withDocument null
+        draw(document, pageIndex, targetWidthPx)
+    }
 
-        document.openPage(pageIndex)?.use { page ->
+    /**
+     * Keeps [file] open while [block] works through its pages. Opening it again for every page, as
+     * the single-page calls do, reads the whole cross-reference table each time.
+     */
+    suspend fun <T> withPages(file: File, password: String = "", block: suspend (OpenPages) -> T): T? =
+        withContext(Dispatchers.IO) {
+            open(file, password)?.use { block(OpenPages(it.document)) }
+        }
+
+    /** An open document's pages. Valid only inside [withPages]. */
+    inner class OpenPages internal constructor(private val document: io.legere.pdfiumandroid.PdfDocument) {
+        fun render(pageIndex: Int, targetWidthPx: Int): Bitmap? = draw(document, pageIndex, targetWidthPx)
+
+        /** The page's text; null on a page with no text layer. */
+        fun text(pageIndex: Int): String? = document.openPage(pageIndex)?.use { page ->
+            page.openTextPage().use { textPage ->
+                val layer = PdfTextLayer(textPage, page.getPageHeightPoint().toFloat())
+                if (layer.charCount <= 0) null else layer.textIn(0..layer.charCount - 1)
+            }
+        }
+    }
+
+    private fun draw(document: io.legere.pdfiumandroid.PdfDocument, pageIndex: Int, targetWidthPx: Int): Bitmap? {
+        if (pageIndex !in 0 until document.getPageCount()) return null
+
+        return document.openPage(pageIndex)?.use { page ->
             val (width, height) = renderSize(
                 targetWidthPx,
                 page.getPageWidthPoint().toFloat(),
@@ -219,20 +245,40 @@ class PdfPageReader @Inject constructor(
         password: String,
         block: (io.legere.pdfiumandroid.PdfDocument) -> T?
     ): T? = withContext(Dispatchers.IO) {
-        var descriptor: ParcelFileDescriptor? = null
         try {
+            open(file, password)?.use { block(it.document) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read ${file.name}", e)
+            null
+        }
+    }
+
+    /** An open document with the descriptor it reads from. */
+    private class OpenFile(
+        val document: io.legere.pdfiumandroid.PdfDocument,
+        private val descriptor: ParcelFileDescriptor
+    ) : AutoCloseable {
+        override fun close() {
+            document.close()
+            runCatching { descriptor.close() }
+        }
+    }
+
+    /** Null when the file or its password is wrong. */
+    private fun open(file: File, password: String): OpenFile? {
+        var descriptor: ParcelFileDescriptor? = null
+        return try {
             descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             val document = if (password.isEmpty()) {
                 core.newDocument(descriptor)
             } else {
                 core.newDocument(descriptor, password)
             }
-            document.use(block)
-        } catch (e: Exception) {
+            OpenFile(document, descriptor)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             Log.w(TAG, "Could not open ${file.name}", e)
-            null
-        } finally {
             runCatching { descriptor?.close() }
+            null
         }
     }
 }

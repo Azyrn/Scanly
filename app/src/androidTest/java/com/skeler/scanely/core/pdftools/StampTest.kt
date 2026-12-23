@@ -48,7 +48,7 @@ class StampTest {
     private val reader = PdfPageReader(context)
     private val workspace = ToolWorkspace(context)
     private val engine = PdfToolEngine(qpdf, reader, workspace)
-    private val runner = StampRunner(reader, workspace)
+    private val runner = StampRunner(reader, qpdf, workspace)
     private val numbers = PageNumbersJob(context, runner)
     private val watermark = WatermarkJob(context, runner)
 
@@ -225,7 +225,7 @@ class StampTest {
     @Test
     fun noFreeSpaceIsLowStorageAndLeavesNothing() = runBlocking {
         val full = ToolWorkspace(context) { 0L }
-        val fullNumbers = PageNumbersJob(context, StampRunner(reader, full))
+        val fullNumbers = PageNumbersJob(context, StampRunner(reader, qpdf, full))
         val document = open(fixture("plain.pdf", List(2) { A4 }))
         val run = full.newRun()
 
@@ -245,14 +245,6 @@ class StampTest {
 
         assertEquals(ToolFailure.Damaged, failureOf { numbers.number(input(good, run), PageNumbersOptions()) })
         assertRunEmpty(run)
-    }
-
-    @Test
-    fun pageRangesFoldAscendingRuns() {
-        assertEquals("1-3,5", StampRunner.pageRangeSpec(listOf(1, 2, 3, 5)))
-        // qpdf reads "1,1-2,1" as the page list 1,1,2,1; a run only folds while it ascends.
-        assertEquals("1,1-2,1", StampRunner.pageRangeSpec(listOf(1, 1, 2, 1)))
-        assertEquals("7", StampRunner.pageRangeSpec(listOf(7)))
     }
 
     private fun input(

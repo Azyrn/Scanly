@@ -51,6 +51,7 @@ private const val DENSE_CHARS_PER_LINE = 25
 // tell from real text; a page's worth of RTL is the one thing a real Latin page cannot fake. A
 // bilingual ID card sits near 0.5, a genuine Arabic page at 0.75+.
 private const val MIN_RTL_FRACTION = 0.6f
+private const val SCRIPT_SAMPLE = 12
 
 // Share of a page's long lines that must be curled ([Detection.curledShare]) before it is worth
 // dewarping. Curled book photos measured 17-60%, flat pages at most 11%.
@@ -390,6 +391,7 @@ internal fun preferBundledScript(
     if (crops.isEmpty() || isDenseLatinRead(primary, crops.size)) return primary
     var best = primary
     for (pack in ScriptPack.entries.filter { it.isBundled && it != used }) {
+        if (!mayBeRightToLeft(engine, crops, pack)) continue
         val candidate = engine.recognizeWithLatin(crops, pack)
         if (isBetterScriptRead(best, candidate)) {
             best = candidate
@@ -397,6 +399,18 @@ internal fun preferBundledScript(
         }
     }
     return best
+}
+
+/**
+ * Whether a few of the page's widest lines, read with [pack], leave [isBetterScriptRead] a chance. Tables
+ * of figures are never a dense Latin read, and reading a whole page of them twice more, to find no Arabic,
+ * took most of the time a balance sheet took.
+ */
+private fun mayBeRightToLeft(engine: PaddleOcrEngine, crops: List<Bitmap>, pack: ScriptPack): Boolean {
+    if (crops.size < SCRIPT_SAMPLE * 2) return true
+    val sample = crops.sortedByDescending { it.width }.take(SCRIPT_SAMPLE)
+    val text = engine.recognize(sample, pack).joinToString("") { it.text }
+    return RtlText.rtlFraction(text) >= MIN_RTL_FRACTION / 2
 }
 
 internal class OrientationRead(val upright: Float, val flipped: Float)

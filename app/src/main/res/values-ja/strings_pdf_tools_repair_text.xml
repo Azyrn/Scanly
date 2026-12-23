@@ -13,8 +13,9 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- %d ページ -----</string>
     <string name="pdf_tool_extract_text_action">抽出</string>
-    <plurals name="pdf_tool_extract_text_empty_pages">
-        <item quantity="other">%d ページはテキストがありません。ホーム画面の「PDFをテキストに変換」で読めます。</item>
+    <string name="pdf_tool_scans_skipped">画像の文字を読み取っていないページ: %d。PDF を分割すると読み取れます。</string>
+    <plurals name="pdf_tool_extract_text_scanned_pages">
+        <item quantity="other">スキャンされた %d ページを OCR で読み取りました。名前と数字をご確認ください。</item>
     </plurals>
 
     <!-- PDF to Markdown: Extract text's Markdown and HTML formats (one job, two tiles). -->

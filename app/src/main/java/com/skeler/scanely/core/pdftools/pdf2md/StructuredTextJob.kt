@@ -7,9 +7,8 @@
 package com.skeler.scanely.core.pdftools.pdf2md
 
 import android.content.Context
-import android.util.Log
 import com.skeler.scanely.R
-import com.skeler.scanely.core.ocr.paddle.PaddleLineReader
+import com.skeler.scanely.core.pdfeditor.engine.PdfiumPage
 import com.skeler.scanely.core.pdftools.ToolDocument
 import com.skeler.scanely.core.pdftools.ToolException
 import com.skeler.scanely.core.pdftools.ToolFailure
@@ -18,14 +17,10 @@ import com.skeler.scanely.core.pdftools.ToolNote
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
 import com.skeler.scanely.core.pdftools.pdf2office.OfficePageSource
-import com.skeler.scanely.core.pdftools.pdf2office.exact.ExactPageLayout
 import com.skeler.scanely.core.pdftools.pdf2office.exact.ExactPageSource
-import com.skeler.scanely.core.pdftools.pdf2office.exact.ScanTextLayout
 import com.skeler.scanely.core.pdftools.pdf2office.produceOfficeFile
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -33,7 +28,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
 
-private const val TAG = "StructuredTextJob"
 const val MIME_MARKDOWN = "text/markdown"
 const val MIME_HTML = "text/html"
 const val MIME_ZIP = "application/zip"
@@ -41,7 +35,7 @@ const val MIME_ZIP = "application/zip"
 /**
  * A PDF's text with its structure — headings, paragraphs, lists, tables, code, links — as one
  * Markdown or HTML file ([DocumentConverter], the same code tools/hostconv runs on the desktop).
- * Offline: pages without a text layer are read with the bundled OCR models and marked in the file.
+ * Offline: scanned pages are read with the bundled OCR models and marked in the file.
  * With [images], the pictures go in an images/ folder beside the text, both in one .zip.
  */
 @Singleton
@@ -49,7 +43,7 @@ class StructuredTextJob @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val workspace: ToolWorkspace,
     private val source: OfficePageSource,
-    private val reader: PaddleLineReader
+    private val scans: ScannedPages
 ) {
 
     @Suppress("CyclomaticComplexMethod")
@@ -93,6 +87,7 @@ class StructuredTextJob @Inject constructor(
 
     private class Tally {
         var unreadable = 0
+        val allowance = ScannedPages.Allowance()
 
         fun notes(converter: DocumentConverter): List<ToolNote> = buildList {
             if (converter.ocrPages > 0) {
@@ -100,6 +95,7 @@ class StructuredTextJob @Inject constructor(
                     ToolNote(R.plurals.pdf_tool_pdf_to_markdown_ocr_pages, converter.ocrPages, plural = true)
                 )
             }
+            if (allowance.skipped > 0) add(ToolNote(R.string.pdf_tool_scans_skipped, allowance.skipped))
             val empty = converter.emptyPages + unreadable
             if (empty > 0) add(ToolNote(R.plurals.pdf_tool_pdf_to_markdown_empty_pages, empty, plural = true))
         }
@@ -124,13 +120,9 @@ class StructuredTextJob @Inject constructor(
                 continue
             }
             var layout = DocumentConverter.layout(page)
-            var ocr = false
-            if (layout.isEmpty) {
-                recognise(pages, index, page.widthPt, page.heightPt)?.let {
-                    layout = it
-                    ocr = true
-                }
-            }
+            val scan = scans.read(pages, index, layout, tally.allowance)
+            val ocr = scan != null
+            if (scan != null) layout = scan
             val regions = if (MdStream.needsRegions(layout)) source.tableRegions(document, index) else null
             if (!ocr && regions != null && layout.unconfirmedTables) layout = DocumentConverter.layout(page, regions)
             // Without pictures in the output their boxes still matter: text drawn on them is a figure's label.
@@ -143,41 +135,17 @@ class StructuredTextJob @Inject constructor(
                     MdImage(it.left, page.heightPt - it.top, it.right, page.heightPt - it.bottom, null)
                 }
             }
+            val kept = if (ocr) images.filterNot { it.wasRead(page) } else images
             converter.add(
-                MdPage(layout, pages.links(index), images, ocr, if (ocr) emptyList() else page.rules, regions)
+                MdPage(layout, pages.links(index), kept, ocr, if (ocr) emptyList() else page.rules, regions)
             )
         }
         return converter
     }
 
-    /** A page without a text layer read from its picture; null when nothing could be read. */
-    private suspend fun recognise(
-        pages: ExactPageSource,
-        index: Int,
-        widthPt: Float,
-        heightPt: Float
-    ): ExactPageLayout? =
-        withContext(Dispatchers.Default) {
-            val bitmap = pages.renderForOcr(index, widthPt, heightPt) ?: return@withContext null
-            try {
-                val lines = runCatching { reader.read(bitmap) }
-                    .onFailure { Log.w(TAG, "No text read from page $index", it) }
-                    .getOrNull()
-                if (lines.isNullOrEmpty()) {
-                    null
-                } else {
-                    ScanTextLayout.layout(
-                        lines,
-                        bitmap.width,
-                        bitmap.height,
-                        widthPt,
-                        heightPt
-                    )
-                }
-            } finally {
-                bitmap.recycle()
-            }
-        }
+    /** A scan inside a typed page: its text is in the file now, and must not count as a figure's labels. */
+    private fun MdImage.wasRead(page: PdfiumPage): Boolean =
+        page.chars.isNotEmpty() && (right - left) * (bottom - top) > page.widthPt * page.heightPt * SCAN_SHARE
 
     private fun zip(
         output: File,
@@ -203,5 +171,6 @@ class StructuredTextJob @Inject constructor(
 
     private companion object {
         const val IMAGES = "images"
+        const val SCAN_SHARE = 0.1f
     }
 }

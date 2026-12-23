@@ -92,6 +92,7 @@
     <string name="pdf_tool_compress_smallest">Smallest</string>
     <string name="pdf_tool_compress_smallest_body">Lower image quality, smallest file</string>
     <string name="pdf_tool_compress_action">Compress</string>
+    <string name="pdf_tool_compress_little">This PDF was already compact, so there was little left to save.</string>
 
     <!-- Protect -->
     <string name="pdf_tool_protect_body">Anyone opening the protected copy will need this password. It\'s encrypted with AES-256.</string>

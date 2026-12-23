@@ -10,6 +10,7 @@ import android.content.Context
 import android.util.Log
 import com.skeler.scanely.R
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
+import com.skeler.scanely.core.pdfeditor.engine.PdfiumRule
 import com.skeler.scanely.core.pdftools.MIME_TEXT
 import com.skeler.scanely.core.pdftools.ToolDocument
 import com.skeler.scanely.core.pdftools.ToolException
@@ -19,13 +20,17 @@ import com.skeler.scanely.core.pdftools.ToolOutput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
 import com.skeler.scanely.core.pdftools.isOutOfSpace
+import com.skeler.scanely.core.pdftools.pdf2md.DocumentConverter
 import com.skeler.scanely.core.pdftools.pdf2md.DocumentFormat
 import com.skeler.scanely.core.pdftools.pdf2md.DocumentOptions
+import com.skeler.scanely.core.pdftools.pdf2md.MdPage
+import com.skeler.scanely.core.pdftools.pdf2md.PlainText
+import com.skeler.scanely.core.pdftools.pdf2md.ScannedPages
 import com.skeler.scanely.core.pdftools.pdf2md.StructuredTextJob
+import com.skeler.scanely.core.pdftools.pdf2office.exact.ExactPageLayout
+import com.skeler.scanely.core.pdftools.pdf2office.exact.ExactPageSource
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.Writer
@@ -51,7 +56,8 @@ class ExtractTextJob @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val pageReader: PdfPageReader,
     private val workspace: ToolWorkspace,
-    private val structured: StructuredTextJob
+    private val structured: StructuredTextJob,
+    private val scans: ScannedPages
 ) {
 
     /**
@@ -87,29 +93,18 @@ class ExtractTextJob @Inject constructor(
         val output = File(run, fileName)
         var delivered = false
         try {
-            var emptyPages = 0
-            output.bufferedWriter(Charsets.UTF_8).use { writer ->
-                for (index in 0 until document.pageCount) {
-                    coroutineContext.ensureActive()
-                    val text = pageReader.plainText(document.file, index, document.password)
-                        ?.let(::normalizeLineBreaks)
-                        ?.trim()
-                        .orEmpty()
-                    if (text.isEmpty()) emptyPages++
-                    writePage(writer, index, text, pageSeparators)
-                    onProgress((index + 1f) / document.pageCount)
+            val tally = output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                LayoutPages(document, run).use { layouts ->
+                    writePages(document, layouts, writer, pageSeparators, onProgress)
                 }
             }
             coroutineContext.ensureActive()
+            // An empty file with a note would pass for a result.
+            if (tally.empty == document.pageCount) throw ToolException(ToolFailure.NothingFound)
 
             val toolOutput = ToolOutput(output, fileName, MIME_TEXT, output.length())
             delivered = true
-            val notes = if (emptyPages > 0) {
-                listOf(ToolNote(R.plurals.pdf_tool_extract_text_empty_pages, emptyPages, plural = true))
-            } else {
-                emptyList()
-            }
-            return ToolResult(listOf(toolOutput), document.sizeBytes, notes)
+            return ToolResult(listOf(toolOutput), document.sizeBytes, tally.notes())
         } catch (e: IOException) {
             Log.w(TAG, "writing the text file failed", e)
             throw ToolException(if (e.isOutOfSpace()) ToolFailure.LowStorage else ToolFailure.Failed(e.message), e)
@@ -118,30 +113,121 @@ class ExtractTextJob @Inject constructor(
         }
     }
 
+    private class Tally {
+        var empty = 0
+        var scanned = 0
+        var skipped = 0
+
+        fun notes(): List<ToolNote> = buildList {
+            if (scanned > 0) add(ToolNote(R.plurals.pdf_tool_extract_text_scanned_pages, scanned, plural = true))
+            if (skipped > 0) add(ToolNote(R.string.pdf_tool_scans_skipped, skipped))
+            if (empty > 0) add(ToolNote(R.plurals.pdf_tool_pdf_to_markdown_empty_pages, empty, plural = true))
+        }
+    }
+
+    /** Writes every page's text, and counts the pages read from their picture and those with nothing to read. */
+    private suspend fun writePages(
+        document: ToolDocument,
+        layouts: LayoutPages,
+        writer: Writer,
+        pageSeparators: Boolean,
+        onProgress: (Float?) -> Unit
+    ): Tally {
+        val tally = Tally()
+        pageReader.withPages(document.file, document.password) { pages ->
+            for (index in 0 until document.pageCount) {
+                coroutineContext.ensureActive()
+                var text = pages.text(index)?.let(::clean)?.trim().orEmpty()
+                val scan = if (text.length <= MAX_SCAN_TEXT) layouts.scan(index) else null
+                if (scan != null) {
+                    text = scan
+                    tally.scanned++
+                } else if (text.any(::isRightToLeft)) {
+                    text = layouts.text(index) ?: text
+                }
+                if (text.isEmpty()) tally.empty++
+                writePage(writer, index, text, pageSeparators)
+                onProgress((index + 1f) / document.pageCount)
+            }
+        } ?: throw ToolException(ToolFailure.Damaged)
+        tally.skipped = layouts.skipped
+        return tally
+    }
+
     /**
      * A blank line between pages keeps paragraphs from running together across a page break; the
      * optional marker is for readers who need to cite a page. A page with no text still gets its
      * marker, so the numbering in the file never skips.
      */
-    private suspend fun writePage(writer: Writer, index: Int, text: String, separator: Boolean) =
-        withContext(Dispatchers.IO) {
-            if (separator) {
-                writer.write(context.getString(R.string.pdf_tool_extract_text_page_separator, index + 1))
-                writer.write(LINE_BREAK)
-            }
-            if (text.isNotEmpty()) {
-                writer.write(text)
-                writer.write(LINE_BREAK)
-            }
+    private fun writePage(writer: Writer, index: Int, text: String, separator: Boolean) {
+        if (separator) {
+            writer.write(context.getString(R.string.pdf_tool_extract_text_page_separator, index + 1))
             writer.write(LINE_BREAK)
         }
+        if (text.isNotEmpty()) {
+            writer.write(text)
+            writer.write(LINE_BREAK)
+        }
+        writer.write(LINE_BREAK)
+    }
 
-    /** pdfium ends lines with CRLF; a plain LF reads the same everywhere and is what editors expect. */
-    private fun normalizeLineBreaks(text: String): String = text.replace("\r\n", LINE_BREAK).replace('\r', '\n')
+    /**
+     * pdfium ends lines with CRLF; a plain LF reads the same everywhere and is what editors expect. Where a
+     * word is broken over two lines it writes the word whole, with a marker where the hyphen was.
+     */
+    private fun clean(text: String): String =
+        text.replace("\r\n", LINE_BREAK).replace('\r', '\n').replace(BROKEN_WORD, "")
+
+    private fun isRightToLeft(c: Char): Boolean = when (Character.getDirectionality(c)) {
+        Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> true
+        else -> false
+    }
+
+    /** The document opened again, once a page needs it, for its layout: see [PlainText] and [ScannedPages]. */
+    private inner class LayoutPages(private val document: ToolDocument, private val run: File) : AutoCloseable {
+        private val scratch = File(run, "text-${System.nanoTime()}")
+        private var opened = false
+        private val allowance = ScannedPages.Allowance()
+        val skipped: Int get() = allowance.skipped
+        private var source: ExactPageSource? = null
+
+        fun text(index: Int): String? {
+            val page = source()?.page(index) ?: return null
+            return plain(DocumentConverter.layout(page), page.rules)
+        }
+
+        /** The page's text when part or all of it is a scan; null when what is typed is all there is. */
+        suspend fun scan(index: Int): String? {
+            val pages = source() ?: return null
+            val page = pages.page(index) ?: return null
+            return scans.read(pages, index, DocumentConverter.layout(page), allowance)?.let { plain(it, emptyList()) }
+        }
+
+        private fun plain(layout: ExactPageLayout, rules: List<PdfiumRule>): String? =
+            PlainText.of(MdPage(layout, emptyList(), emptyList(), false, rules, null)).ifEmpty { null }
+
+        private fun source(): ExactPageSource? {
+            if (!opened) {
+                opened = true
+                scratch.mkdirs()
+                source = ExactPageSource.open(context, document.file, document.password, scratch, structure = false)
+            }
+            return source
+        }
+
+        override fun close() {
+            source?.close()
+            scratch.deleteRecursively()
+        }
+    }
 
     private companion object {
         const val TEXT_EXTENSION = ".txt"
         const val LINE_BREAK = "\n"
+
+        /** [ScannedPages.MAX_TYPED] letters, with the spaces between them. */
+        const val MAX_SCAN_TEXT = ScannedPages.MAX_TYPED * 3 / 2
+        val BROKEN_WORD = Regex("[\u0002\uFFFE]")
 
         /** A dense page of prose is 3–5 KB of UTF-8; this leaves room for non-Latin scripts. */
         const val TEXT_BYTES_PER_PAGE_ESTIMATE = 16L * 1024

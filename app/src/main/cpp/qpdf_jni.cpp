@@ -26,6 +26,8 @@
 #include <string>
 #include <vector>
 
+#include "jni_support.h"
+
 #include <qpdf/Buffer.hh>
 #include <qpdf/QPDF.hh>
 #include <qpdf/QPDFJob.hh>
@@ -35,38 +37,6 @@
 #include <qpdf/QPDFPageObjectHelper.hh>
 #include <qpdf/QPDFUsage.hh>
 #include <qpdf/QPDFWriter.hh>
-
-namespace {
-
-constexpr jint kOk = 0;
-constexpr jint kErrUsage = -1;
-constexpr jint kErrFailed = -2;
-constexpr jint kErrPassword = -3;
-
-// Reported verbatim to the user when an operation fails, so it must stay the message qpdf
-// produced rather than a generic string.
-thread_local std::string g_last_error;
-
-std::string jstringToUtf8(JNIEnv* env, jstring value)
-{
-    if (value == nullptr) {
-        return {};
-    }
-    const char* chars = env->GetStringUTFChars(value, nullptr);
-    std::string result(chars == nullptr ? "" : chars);
-    if (chars != nullptr) {
-        env->ReleaseStringUTFChars(value, chars);
-    }
-    return result;
-}
-
-bool looksLikePasswordFailure(const std::string& message)
-{
-    return message.find("password") != std::string::npos ||
-        message.find("invalid password") != std::string::npos;
-}
-
-} // namespace
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeRun(
@@ -103,7 +73,10 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeRun(
         logger->setOutputStreams(&out, &err);
         job.setLogger(logger);
         job.initializeFromArgv(args.data());
-        job.run();
+        if (auto pdf = job.createQPDF()) {
+            completeTrailer(*pdf);
+            job.writeQPDF(*pdf);
+        }
         // qpdf_exit_warning means the output was written and only the *input* had recoverable
         // damage, which is common enough in the wild that treating it as failure would refuse to
         // save a large share of real documents.
@@ -116,12 +89,12 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeRun(
     } catch (const QPDFUsage& e) {
         g_last_error = e.what();
         return kErrUsage;
-    } catch (const std::exception& e) {
-        g_last_error = e.what();
+    } catch (const std::exception&) {
+        const jint code = failureCode();
         if (g_last_error.empty()) {
             g_last_error = err.str();
         }
-        return looksLikePasswordFailure(g_last_error) ? kErrPassword : kErrFailed;
+        return code;
     }
 }
 
@@ -162,6 +135,7 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeStripMetadata(
             }
         }
 
+        completeTrailer(pdf);
         QPDFWriter writer(pdf, out.c_str());
         // A random file id is itself a correlatable identifier; a deterministic one derived from
         // content is not.
@@ -169,9 +143,8 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeStripMetadata(
         writer.setObjectStreamMode(qpdf_o_generate);
         writer.write();
         return kOk;
-    } catch (const std::exception& e) {
-        g_last_error = e.what();
-        return looksLikePasswordFailure(g_last_error) ? kErrPassword : kErrFailed;
+    } catch (const std::exception&) {
+        return failureCode();
     }
 }
 
@@ -229,12 +202,12 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeWithoutToUnicode(
                 }
             }
         }
+        completeTrailer(pdf);
         QPDFWriter writer(pdf, out.c_str());
         writer.write();
         return removed;
-    } catch (const std::exception& e) {
-        g_last_error = e.what();
-        return looksLikePasswordFailure(g_last_error) ? kErrPassword : kErrFailed;
+    } catch (const std::exception&) {
+        return failureCode();
     }
 }
 
@@ -379,7 +352,7 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeStructure(JNIEnv* env, 
         return nullptr;
     }
     for (size_t i = 0; i < tree.types.size(); ++i) {
-        jstring value = env->NewStringUTF(tree.types[i].c_str());
+        jstring value = utf8ToJstring(env, tree.types[i]);
         env->SetObjectArrayElement(names, static_cast<jsize>(i), value);
         env->DeleteLocalRef(value);
     }
@@ -388,79 +361,6 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeStructure(JNIEnv* env, 
     env->SetObjectArrayElement(result, 2, toIntArray(env, tree.parents));
     env->SetObjectArrayElement(result, 3, toIntArray(env, tree.marks));
     return result;
-}
-
-/**
- * Sets /CropBox on the named pages. No qpdf CLI flag expresses this, and rewriting the page
- * content to physically clip would rasterise vector art — a crop box is the lossless way to
- * change what a page shows.
- *
- * [boxes] is a flat array of 4 floats per page index, already in PDF user space
- * (llx, lly, urx, ury, origin bottom-left).
- */
-extern "C" JNIEXPORT jint JNICALL
-Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeSetCropBoxes(
-    JNIEnv* env,
-    jclass,
-    jstring inPath,
-    jstring outPath,
-    jstring password,
-    jintArray pageIndices,
-    jfloatArray boxes)
-{
-    g_last_error.clear();
-
-    const std::string in = jstringToUtf8(env, inPath);
-    const std::string out = jstringToUtf8(env, outPath);
-    const std::string pw = jstringToUtf8(env, password);
-
-    const jsize pageCount = env->GetArrayLength(pageIndices);
-    if (env->GetArrayLength(boxes) != pageCount * 4) {
-        g_last_error = "crop box array length does not match page count";
-        return kErrUsage;
-    }
-
-    std::vector<jint> indices(static_cast<size_t>(pageCount));
-    std::vector<jfloat> rects(static_cast<size_t>(pageCount) * 4);
-    if (pageCount > 0) {
-        env->GetIntArrayRegion(pageIndices, 0, pageCount, indices.data());
-        env->GetFloatArrayRegion(boxes, 0, pageCount * 4, rects.data());
-    }
-
-    try {
-        QPDF pdf;
-        pdf.processFile(in.c_str(), pw.empty() ? nullptr : pw.c_str());
-
-        QPDFPageDocumentHelper helper(pdf);
-        auto pages = helper.getAllPages();
-
-        for (jsize i = 0; i < pageCount; ++i) {
-            const auto index = static_cast<size_t>(indices[static_cast<size_t>(i)]);
-            if (index >= pages.size()) {
-                continue;
-            }
-            QPDFObjectHandle box = QPDFObjectHandle::newArray();
-            for (int c = 0; c < 4; ++c) {
-                box.appendItem(
-                    QPDFObjectHandle::newReal(rects[static_cast<size_t>(i) * 4 + c], 4));
-            }
-            QPDFObjectHandle page = pages[index].getObjectHandle();
-            page.replaceKey("/CropBox", box);
-            // A CropBox outside the MediaBox is undefined; viewers disagree on how to resolve it,
-            // so widen the MediaBox to contain it rather than leave that to chance.
-            if (!page.hasKey("/MediaBox")) {
-                page.replaceKey("/MediaBox", box.shallowCopy());
-            }
-        }
-
-        QPDFWriter writer(pdf, out.c_str());
-        writer.setObjectStreamMode(qpdf_o_generate);
-        writer.write();
-        return kOk;
-    } catch (const std::exception& e) {
-        g_last_error = e.what();
-        return looksLikePasswordFailure(g_last_error) ? kErrPassword : kErrFailed;
-    }
 }
 
 extern "C" JNIEXPORT jint JNICALL
@@ -476,9 +376,8 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeEncryptionState(
         QPDF pdf;
         pdf.processFile(in.c_str(), pw.empty() ? nullptr : pw.c_str());
         return pdf.isEncrypted() ? 1 : 0;
-    } catch (const std::exception& e) {
-        g_last_error = e.what();
-        return looksLikePasswordFailure(g_last_error) ? kErrPassword : kErrFailed;
+    } catch (const std::exception&) {
+        return failureCode();
     }
 }
 
@@ -657,7 +556,7 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeExtractSignatures(
         }
 
         json += "]";
-        return env->NewStringUTF(json.c_str());
+        return utf8ToJstring(env, json);
     } catch (const std::exception& e) {
         g_last_error = e.what();
         return nullptr;
@@ -761,9 +660,10 @@ int decodeMode(QPDFObjectHandle dict, int components)
 /**
  * Saves the image XObjects used on pages [firstPage, endPage) into [outDir], as JSON describing
  * each file. JPEG images are copied byte for byte — decoding and re-encoding would only lose
- * quality. Other images are written as raw 8-bit samples for Kotlin to wrap as PNG, so this
- * file never needs a PNG encoder; formats a plain PNG can't carry (CMYK, indexed, 1-bit, JPEG
- * 2000, fax) are counted in "skipped" instead.
+ * quality. Plain images are written as raw 8-bit samples for Kotlin to wrap as PNG, so this
+ * file never needs a PNG encoder. The rest (CMYK, indexed, 1-bit, JPEG 2000, fax, JBIG2: most
+ * office scanners' output) become a one-page PDF of the picture's own size in pixels, which pdfium
+ * then draws one to one; only stencil masks and broken entries are counted in "skipped".
  *
  * Works in page chunks so the caller can cancel and report progress between calls. [seen] holds
  * the ids already handled by earlier chunks, so an image shared by many pages (a letterhead logo)
@@ -829,26 +729,57 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeExtractImages(
             }
 
             std::string entry;
-            if (filters.size() == 1 && filters[0] == "/DCTDecode") {
+            auto exportDrawn = [&] {
+                QPDF single;
+                single.emptyPDF();
+                QPDFObjectHandle page = QPDFObjectHandle::parse(
+                    "<< /Type /Page /MediaBox [0 0 " + std::to_string(w) + " " + std::to_string(h) + "] >>");
+                QPDFObjectHandle copy = single.copyForeignObject(image);
+                page.replaceKey("/Resources", QPDFObjectHandle::parse("<< /XObject << >> >>"));
+                page.getKey("/Resources").getKey("/XObject").replaceKey("/I", copy);
+                page.replaceKey("/Contents", single.newStream(
+                    std::to_string(w) + " 0 0 " + std::to_string(h) + " 0 0 cm /I Do"));
+                single.addPage(single.makeIndirectObject(page), false);
+                const std::string file = dir + "/x-" + std::to_string(id) + ".pdf";
+                QPDFWriter writer(single, file.c_str());
+                writer.setCompressStreams(false);
+                writer.setDecodeLevel(qpdf_dl_none);
+                writer.write();
+                const QPDFObjectHandle bits = dict.getKey("/BitsPerComponent");
+                const bool photo = std::any_of(filters.begin(), filters.end(), [](const std::string& name) {
+                    return name == "/DCTDecode" || name == "/JPXDecode";
+                }) || (bits.isInteger() && bits.getIntValue() == 8 && dict.getKey("/ColorSpace").isNameAndEquals("/DeviceCMYK"));
+                entry = "{\"kind\":\"page\",\"path\":\"" + jsonEscape(file) + "\",\"w\":" + std::to_string(w) +
+                    ",\"h\":" + std::to_string(h) + ",\"photo\":" + (photo ? "true" : "false") + "}";
+            };
+            // Viewers and galleries show a four-ink JPEG in false colours, and a /Decode of its own
+            // is lost outside the PDF.
+            const bool plainJpeg = filters.size() == 1 && filters[0] == "/DCTDecode" && !dict.hasKey("/Decode") &&
+                (plainComponents(dict.getKey("/ColorSpace")) != 0);
+            if (plainJpeg) {
                 std::shared_ptr<Buffer> raw = image.getRawStreamData();
                 const std::string file = dir + "/x-" + std::to_string(id) + ".jpg";
                 writeBytes(file, raw->getBuffer(), raw->getSize());
                 entry = "{\"kind\":\"jpeg\",\"path\":\"" + jsonEscape(file) + "\"}";
             } else {
-                for (const auto& name : filters) {
-                    // Lossy or bilevel codecs qpdf can't decode (or would decode lossily).
-                    if (name == "/DCTDecode" || name == "/JPXDecode" || name == "/CCITTFaxDecode" ||
-                        name == "/JBIG2Decode" || name == "?") {
-                        ++skipped;
-                        return;
-                    }
-                }
+                // Lossy or bilevel codecs qpdf can't decode (or would decode lossily).
+                const bool foreign = std::any_of(filters.begin(), filters.end(), [](const std::string& name) {
+                    return name == "/DCTDecode" || name == "/JPXDecode" || name == "/CCITTFaxDecode" ||
+                        name == "/JBIG2Decode" || name == "?";
+                });
                 const QPDFObjectHandle bpc = dict.getKey("/BitsPerComponent");
                 const int components = plainComponents(dict.getKey("/ColorSpace"));
                 const int mode = components == 0 ? -1 : decodeMode(dict, components);
-                if (!bpc.isInteger() || bpc.getIntValue() != 8 || mode < 0 ||
+                if (foreign || !bpc.isInteger() || bpc.getIntValue() != 8 || mode < 0 ||
                     w * h > static_cast<long long>(maxPixels)) {
-                    ++skipped;
+                    try {
+                        exportDrawn();
+                    } catch (const std::exception&) {
+                        ++skipped;
+                        return;
+                    }
+                    if (!images.empty()) images += ",";
+                    images += entry;
                     return;
                 }
                 std::shared_ptr<Buffer> data;
@@ -890,7 +821,7 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeExtractImages(
 
         const std::string json = "{\"images\":[" + images + "],\"ids\":[" + newIds +
             "],\"skipped\":" + std::to_string(skipped) + "}";
-        return env->NewStringUTF(json.c_str());
+        return utf8ToJstring(env, json);
     } catch (const std::exception& e) {
         g_last_error = e.what();
         return nullptr;
@@ -900,5 +831,5 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeExtractImages(
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeLastError(JNIEnv* env, jclass)
 {
-    return env->NewStringUTF(g_last_error.c_str());
+    return utf8ToJstring(env, g_last_error);
 }

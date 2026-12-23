@@ -6,6 +6,14 @@
  */
 package com.skeler.scanely.core.pdfeditor.engine
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 sealed interface QpdfResult {
     data object Ok : QpdfResult
 
@@ -81,6 +89,101 @@ internal object Qpdf {
         boxes: FloatArray
     ): Int
 
+    /** Writes [outPath] and returns 1 when an emoji got its text back, 0 when there was nothing to do. */
+    @JvmStatic external fun nativeNameEmoji(inPath: String, outPath: String): Int
+
+    // Page numbers below are 0-based; [control] comes from [cancellable].
+
+    @JvmStatic external fun nativeMerge(
+        paths: Array<String>,
+        passwords: Array<String>,
+        outPath: String,
+        control: ByteBuffer
+    ): Int
+
+    /** One file per entry of [counts], each taking that many of [pages], in order. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeSplit(
+        inPath: String,
+        password: String,
+        outPaths: Array<String>,
+        pages: IntArray,
+        counts: IntArray,
+        control: ByteBuffer
+    ): Int
+
+    /** Parts of at most [maxBytes] as `0.pdf`, `1.pdf` … in [directory]; their page counts, null on failure. */
+    @JvmStatic external fun nativeSplitBySize(
+        inPath: String,
+        password: String,
+        directory: String,
+        maxBytes: Long,
+        control: ByteBuffer
+    ): IntArray?
+
+    /** The same document with only [pages], in that order. */
+    @JvmStatic external fun nativeSelectPages(
+        inPath: String,
+        outPath: String,
+        password: String,
+        pages: IntArray,
+        control: ByteBuffer
+    ): Int
+
+    /** Page `stampPages[i]` of [stampPath] over (or [under]) page `pages[i]`, filling it as shown. */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeStamp(
+        inPath: String,
+        stampPath: String,
+        outPath: String,
+        password: String,
+        pages: IntArray,
+        stampPages: IntArray,
+        under: Boolean,
+        control: ByteBuffer
+    ): Int
+
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeCompress(
+        inPath: String,
+        outPath: String,
+        password: String,
+        quality: Int,
+        targetDpi: Int,
+        minEdge: Int,
+        flateLevel: Int,
+        control: ByteBuffer
+    ): Int
+
+    /**
+     * Runs a native [block] that stops soon after this coroutine is cancelled and says how far it
+     * is: the buffer it gets holds a stop flag and the progress in thousandths.
+     */
+    suspend fun <T> cancellable(onProgress: (Float) -> Unit = {}, block: (ByteBuffer) -> T): T = coroutineScope {
+        val control = ByteBuffer.allocateDirect(2 * Int.SIZE_BYTES).order(ByteOrder.nativeOrder())
+        val watcher = launch {
+            try {
+                while (true) {
+                    delay(PROGRESS_INTERVAL_MS)
+                    onProgress(control.getInt(Int.SIZE_BYTES) / PROGRESS_SCALE)
+                }
+            } finally {
+                control.putInt(0, 1)
+            }
+        }
+        try {
+            withContext(Dispatchers.IO) { block(control) }
+        } finally {
+            watcher.cancel()
+        }
+    }
+
+    private const val PROGRESS_INTERVAL_MS = 100L
+    private const val PROGRESS_SCALE = 1000f
+
     @JvmStatic external fun nativeEncryptionState(path: String, password: String): Int
 
     /** JSON array of signature dictionaries; null when the document couldn't be opened. */
@@ -88,8 +191,9 @@ internal object Qpdf {
 
     /**
      * Saves the images on pages [firstPage] until [endPage] into [outDir]: JPEGs as their own bytes,
-     * plain RGB/grey images as raw 8-bit samples. Returns JSON
-     * `{"images":[{"kind":"jpeg"|"raw","path",("w","h","comps")}],"ids":[...],"skipped":n}`;
+     * plain RGB/grey images as raw 8-bit samples, anything else as a one-page PDF to be drawn at
+     * w x h. Returns JSON
+     * `{"images":[{"kind":"jpeg"|"raw"|"page","path",("w","h","comps"|"photo")}],"ids":[...],"skipped":n}`;
      * null when the document couldn't be opened or a write failed ([nativeLastError] says why).
      * [seen] are ids from earlier calls, so an image repeated across pages is saved once.
      */

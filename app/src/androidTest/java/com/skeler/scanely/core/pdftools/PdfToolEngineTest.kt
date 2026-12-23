@@ -168,17 +168,16 @@ class PdfToolEngineTest {
 
     @Test
     fun cancelledCompressLeavesNoOutput() = runBlocking {
-        // Re-encoding a large noise image to JPEG takes seconds even on a fast phone (deflating
-        // repetitive filler doesn't — it finished before any cancel could land), so the cancel
-        // below reliably arrives while qpdf is still inside native code.
+        // Re-encoding a large noise image to JPEG takes a few hundred ms even on a fast phone
+        // (deflating repetitive filler doesn't), so the cancel below arrives inside native code.
         val document = open(imageFixture("noise.pdf", side = NOISE_SIDE))
         val run = workspace.newRun()
 
         val job = launch(Dispatchers.Default) {
             engine.compress(document, CompressionLevel.SMALLEST, run)
         }
-        // Native code can't be interrupted, so this cancellation only takes effect once qpdf
-        // returns — the path where the engine must still throw away the finished output.
+        // Native code sees the cancel at its next check, and the engine must still throw away
+        // whatever it had written by then.
         delay(CANCEL_AFTER_MS)
         job.cancel()
         job.join()
@@ -334,7 +333,7 @@ class PdfToolEngineTest {
         const val SECRET = "secret"
         const val MB = 1024 * 1024
         const val FILLER_CHUNK = 16 * 1024
-        const val CANCEL_AFTER_MS = 300L
+        const val CANCEL_AFTER_MS = 60L
         const val NOISE_SIDE = 4000
     }
 }

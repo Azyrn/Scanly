@@ -26,14 +26,17 @@ import com.skeler.scanely.core.pdftools.ToolNote
 import com.skeler.scanely.core.pdftools.ToolOutput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
+import com.skeler.scanely.core.pdftools.imagetools.ImageCodec
 import com.skeler.scanely.core.pdftools.isOutOfSpace
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceGray
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
@@ -47,7 +50,9 @@ import kotlinx.coroutines.withContext
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
@@ -56,6 +61,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val TAG = "ImageToPdfJob"
+private const val RGB_COMPONENTS = 3
 
 enum class ImagePageSize { FIT, A4, LETTER }
 
@@ -104,7 +110,8 @@ class ImageToPdfJob @Inject constructor(
         val scratch = File(run, "pdfbox-${System.nanoTime()}").apply { mkdirs() }
         var delivered = false
         try {
-            val unreadable = buildPdf(images, settings, output, scratch, onProgress)
+            val pictures = ImageCodec(context).expandTiff(images, scratch)
+            val unreadable = buildPdf(pictures, settings, output, scratch, onProgress)
             coroutineContext.ensureActive()
             if (!output.isFile || output.length() == 0L) {
                 throw ToolException(ToolFailure.Failed("save wrote no output"))
@@ -128,7 +135,7 @@ class ImageToPdfJob @Inject constructor(
 
     /**
      * Adds one page per image into a scratch-backed document and saves it to [output]; returns how
-     * many images couldn't be read. Fails as Damaged when none could.
+     * many images couldn't be read. Fails as Unreadable when none could.
      */
     private suspend fun buildPdf(
         images: List<ImportedFile>,
@@ -150,7 +157,7 @@ class ImageToPdfJob @Inject constructor(
                 }
             }
             coroutineContext.ensureActive()
-            if (unreadable == images.size) throw ToolException(ToolFailure.Damaged)
+            if (unreadable == images.size) throw ToolException(ToolFailure.Unreadable)
             onProgress(null)
             pdf.save(output)
         }
@@ -169,10 +176,36 @@ class ImageToPdfJob @Inject constructor(
     /** Embeds the JPEG's own bytes; the page applies its EXIF rotation. */
     private fun passThroughJpeg(pdf: PDDocument, file: File, jpeg: JpegHeader): PlacedImage {
         val colorSpace = if (jpeg.components == 1) PDDeviceGray.INSTANCE else PDDeviceRGB.INSTANCE
+        val extras = JpegExtras.read(file)
         val xObject = file.inputStream().buffered().use { input ->
-            PDImageXObject(pdf, input, COSName.DCT_DECODE, jpeg.width, jpeg.height, JPEG_PRECISION, colorSpace)
+            val picture = FirstBytes(input, extras.length ?: Long.MAX_VALUE)
+            PDImageXObject(pdf, picture, COSName.DCT_DECODE, jpeg.width, jpeg.height, JPEG_PRECISION, colorSpace)
+        }
+        if (jpeg.components != 1) {
+            extras.rgbProfile?.let { xObject.cosObject.setItem(COSName.COLORSPACE, iccSpace(pdf, it)) }
         }
         return PlacedImage(xObject, jpeg.width, jpeg.height, exifOrientation(file))
+    }
+
+    /** Without its profile a wide-gamut photo (Display P3) would be read as sRGB and look washed out. */
+    private fun iccSpace(pdf: PDDocument, profile: ByteArray): COSArray {
+        val stream = PDStream(pdf, profile.inputStream(), COSName.FLATE_DECODE).cosObject
+        stream.setInt(COSName.N, RGB_COMPONENTS)
+        stream.setItem(COSName.ALTERNATE, COSName.DEVICERGB)
+        return COSArray().apply {
+            add(COSName.ICCBASED)
+            add(stream)
+        }
+    }
+
+    /** [source]'s first [left] bytes. */
+    private class FirstBytes(source: InputStream, private var left: Long) : FilterInputStream(source) {
+        override fun read(): Int = if (left <= 0) -1 else super.read().also { if (it >= 0) left-- }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0) return -1
+            return super.read(b, off, min(len.toLong(), left).toInt()).also { if (it > 0) left -= it }
+        }
     }
 
     /** Decodes, downsamples and re-encodes; null when the phone can't decode [file]. */

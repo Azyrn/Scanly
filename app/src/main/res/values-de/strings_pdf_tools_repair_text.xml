@@ -14,9 +14,10 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- Seite %d -----</string>
     <string name="pdf_tool_extract_text_action">Auslesen</string>
-    <plurals name="pdf_tool_extract_text_empty_pages">
-        <item quantity="one">%d Seite ohne auswählbaren Text (Scan). Mit „PDF in Text“ auf dem Startbildschirm lesen.</item>
-        <item quantity="other">%d Seiten ohne auswählbaren Text (Scans). Mit „PDF in Text“ auf dem Startbildschirm lesen.</item>
+    <string name="pdf_tool_scans_skipped">Seiten mit ungelesenen Bildern: %d. Zum Lesen die PDF teilen.</string>
+    <plurals name="pdf_tool_extract_text_scanned_pages">
+        <item quantity="one">%d gescannte Seite wurde per OCR gelesen. Namen und Zahlen prüfen.</item>
+        <item quantity="other">%d gescannte Seiten wurden per OCR gelesen. Namen und Zahlen prüfen.</item>
     </plurals>
 
     <!-- PDF to Markdown: Extract text's Markdown and HTML formats (one job, two tiles). -->

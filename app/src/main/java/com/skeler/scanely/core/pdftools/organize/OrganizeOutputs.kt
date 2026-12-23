@@ -45,12 +45,12 @@ internal fun QpdfResult.requireOk(label: String) {
 }
 
 /** A success that wrote nothing is still a failure; nothing empty is ever offered to share. */
-internal fun File.toPdfOutput(label: String): ToolOutput {
+internal fun File.toPdfOutput(label: String, password: String = ""): ToolOutput {
     if (!isFile || length() == 0L) {
         Log.w(TAG, "$label reported success but wrote no output")
         throw ToolException(ToolFailure.Failed("$label wrote no output"))
     }
-    return ToolOutput(this, name, ScanExporter.PDF_MIME_TYPE, length())
+    return ToolOutput(this, name, ScanExporter.PDF_MIME_TYPE, length(), password)
 }
 
 /** The display name without its extension, sanitised before any suffix goes on so ".pdf" survives the cap. */

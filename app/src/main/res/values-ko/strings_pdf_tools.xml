@@ -77,6 +77,7 @@
     <string name="pdf_tool_compress_smallest">가장 작게</string>
     <string name="pdf_tool_compress_smallest_body">화질 낮음, 파일 가장 작음</string>
     <string name="pdf_tool_compress_action">압축</string>
+    <string name="pdf_tool_compress_little">이미 작은 PDF라서 더 줄일 부분이 거의 없었어요.</string>
     <string name="pdf_tool_protect_body">보호된 사본을 여는 사람은 이 비밀번호가 필요해요. AES-256으로 암호화돼요.</string>
     <string name="pdf_tool_protect_confirm">비밀번호 확인</string>
     <string name="pdf_tool_protect_mismatch">비밀번호가 일치하지 않아요.</string>

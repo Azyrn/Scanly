@@ -31,13 +31,15 @@ data class PdfPermissions(
  *
  * [jpegQuality] zero leaves images untouched, the only pixel-identical setting. Higher re-encodes
  * as JPEG, but only images at least [minImageEdge] on a side: re-encoding a 32-pixel icon costs
- * quality and saves nothing, and qpdf keeps the smaller of the two encodings anyway.
+ * quality and saves nothing, and an image that would not shrink clearly is kept as it is.
  *
- * No DPI knob, deliberately — qpdf can re-encode an image but cannot resample it.
+ * [targetDpi] is the resolution images are brought down to when they hold well over that many
+ * pixels per inch at the size the page shows them; zero never resamples.
  */
 data class CompressionSettings(
     val jpegQuality: Int,
     val minImageEdge: Int,
+    val targetDpi: Int = 0,
     val flateLevel: Int = MAX_FLATE_LEVEL
 ) {
     val touchesImages: Boolean get() = jpegQuality > 0
@@ -69,8 +71,8 @@ enum class EncryptionState {
 enum class CompressionLevel(val settings: CompressionSettings) {
     /** Re-packs structure only. Images are untouched, so the result is visually identical. */
     LOSSLESS(CompressionSettings(jpegQuality = 0, minImageEdge = 0)),
-    BALANCED(CompressionSettings(jpegQuality = 75, minImageEdge = 400)),
-    SMALLEST(CompressionSettings(jpegQuality = 45, minImageEdge = 250))
+    BALANCED(CompressionSettings(jpegQuality = 75, minImageEdge = 200, targetDpi = 150)),
+    SMALLEST(CompressionSettings(jpegQuality = 50, minImageEdge = 200, targetDpi = 110))
 }
 
 /**
@@ -83,35 +85,42 @@ enum class CompressionLevel(val settings: CompressionSettings) {
 @Singleton
 class QpdfEngine @Inject constructor() {
 
-    suspend fun merge(inputs: List<File>, output: File): QpdfResult = onIo {
+    /**
+     * Joins whole documents into one unlocked document, with their bookmarks, links, form fields,
+     * layers and attachments. [passwords] opens the input at the same place; none for a plain one.
+     */
+    suspend fun merge(
+        inputs: List<File>,
+        output: File,
+        passwords: List<String> = emptyList(),
+        onProgress: (Float) -> Unit = {}
+    ): QpdfResult {
         require(inputs.isNotEmpty()) { "merge needs at least one input" }
-        Qpdf.run(
-            "--empty",
-            "--pages",
-            *inputs.map { it.absolutePath }.toTypedArray(),
-            "--",
-            output.absolutePath
-        )
+        return Qpdf.cancellable(onProgress) { control ->
+            Qpdf.toResult(
+                Qpdf.nativeMerge(
+                    Array(inputs.size) { inputs[it].absolutePath },
+                    Array(inputs.size) { passwords.getOrElse(it) { "" } },
+                    output.absolutePath,
+                    control
+                )
+            )
+        }
     }
 
     /**
-     * [spec] is qpdf page-range syntax — "1,3,5-9", "1-z", "z-1" to reverse. Deletion, extraction
-     * and reordering are all the same operation: name the pages you want to keep, in order.
+     * Keeps [pages] (0-based), in that order: deletion, extraction and reordering are all this one
+     * operation. What only belonged to the other pages leaves the file with them.
      */
     suspend fun selectPages(
         input: File,
         output: File,
-        spec: String,
-        password: String = ""
-    ): QpdfResult = onIo {
-        Qpdf.run(
-            *passwordArgs(password),
-            input.absolutePath,
-            "--pages",
-            ".",
-            spec,
-            "--",
-            output.absolutePath
+        pages: List<Int>,
+        password: String = "",
+        onProgress: (Float) -> Unit = {}
+    ): QpdfResult = Qpdf.cancellable(onProgress) { control ->
+        Qpdf.toResult(
+            Qpdf.nativeSelectPages(input.absolutePath, output.absolutePath, password, pages.toIntArray(), control)
         )
     }
 
@@ -133,23 +142,30 @@ class QpdfEngine @Inject constructor() {
     /**
      * Stamps [stamp] over [input]. This is how annotations, signatures and retyped text reach the
      * page: they are rendered to a transparent overlay PDF with Android's own PdfDocument, then
-     * composited here, leaving the original page objects untouched.
+     * composited here, leaving the original page objects untouched. [targets] pairs a page with
+     * the stamp page it receives, both 0-based.
      */
+    @Suppress("LongParameterList")
     suspend fun overlay(
         input: File,
         stamp: File,
         output: File,
-        pageSpec: String = "1-z",
-        password: String = ""
-    ): QpdfResult = onIo {
-        Qpdf.run(
-            *passwordArgs(password),
-            input.absolutePath,
-            "--overlay",
-            stamp.absolutePath,
-            "--to=$pageSpec",
-            "--",
-            output.absolutePath
+        targets: List<Pair<Int, Int>>,
+        under: Boolean = false,
+        password: String = "",
+        onProgress: (Float) -> Unit = {}
+    ): QpdfResult = Qpdf.cancellable(onProgress) { control ->
+        Qpdf.toResult(
+            Qpdf.nativeStamp(
+                input.absolutePath,
+                stamp.absolutePath,
+                output.absolutePath,
+                password,
+                IntArray(targets.size) { targets[it].first },
+                IntArray(targets.size) { targets[it].second },
+                under,
+                control
+            )
         )
     }
 
@@ -157,28 +173,20 @@ class QpdfEngine @Inject constructor() {
         input: File,
         output: File,
         settings: CompressionSettings,
-        password: String = ""
-    ): QpdfResult = onIo {
-        val imageArgs = if (!settings.touchesImages) {
-            emptyArray()
-        } else {
-            arrayOf(
-                "--optimize-images",
-                "--oi-min-width=${settings.minImageEdge}",
-                "--oi-min-height=${settings.minImageEdge}",
-                "--oi-min-area=${settings.minImageEdge * settings.minImageEdge}",
-                "--jpeg-quality=${settings.jpegQuality}"
+        password: String = "",
+        onProgress: (Float) -> Unit = {}
+    ): QpdfResult = Qpdf.cancellable(onProgress) { control ->
+        Qpdf.toResult(
+            Qpdf.nativeCompress(
+                input.absolutePath,
+                output.absolutePath,
+                password,
+                settings.jpegQuality,
+                settings.targetDpi,
+                settings.minImageEdge,
+                settings.flateLevel,
+                control
             )
-        }
-        Qpdf.run(
-            *passwordArgs(password),
-            "--object-streams=generate",
-            "--compress-streams=y",
-            "--recompress-flate",
-            "--compression-level=${settings.flateLevel}",
-            *imageArgs,
-            input.absolutePath,
-            output.absolutePath
         )
     }
 
@@ -213,33 +221,28 @@ class QpdfEngine @Inject constructor() {
     }
 
     /**
-     * [boxes] are top-left-origin page-point rectangles keyed by page index; [pageHeights] supplies
-     * the flip back to PDF user space.
+     * Makes emoji of several characters (a skin tone, a family) copy and search as themselves in a PDF
+     * Chrome printed; false, with nothing written, when they already do or the file can't be changed.
      */
+    suspend fun nameEmoji(input: File, output: File): Boolean = withContext(Dispatchers.IO) {
+        Qpdf.nativeNameEmoji(input.absolutePath, output.absolutePath) == 1
+    }
+
+    /** [boxes] are page-point rectangles from the top left of the page as shown, keyed by page index. */
     suspend fun setCropBoxes(
         input: File,
         output: File,
         boxes: Map<Int, Rect>,
-        pageHeights: Map<Int, Float>,
         password: String = ""
     ): QpdfResult = onIo {
         val indices = boxes.keys.toIntArray()
         val flat = FloatArray(indices.size * CROP_BOX_FLOATS)
         indices.forEachIndexed { i, pageIndex ->
             val box = boxes.getValue(pageIndex)
-            val height = pageHeights[pageIndex] ?: box.bottom
-            // left, bottom, right, top in PDF user space (origin bottom-left).
-            floatArrayOf(box.left, height - box.bottom, box.right, height - box.top)
-                .copyInto(flat, i * CROP_BOX_FLOATS)
+            floatArrayOf(box.left, box.top, box.right, box.bottom).copyInto(flat, i * CROP_BOX_FLOATS)
         }
         Qpdf.toResult(
-            Qpdf.nativeSetCropBoxes(
-                input.absolutePath,
-                output.absolutePath,
-                password,
-                indices,
-                flat
-            )
+            Qpdf.nativeSetCropBoxes(input.absolutePath, output.absolutePath, password, indices, flat)
         )
     }
 

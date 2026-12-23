@@ -68,7 +68,7 @@ class CompressToolSpec @Inject constructor(private val engine: PdfToolEngine) : 
 
     override suspend fun run(input: ToolJobInput, options: Any): ToolResult {
         val level = (options as CompressOptions).level
-        return engine.compress(input.documents.first(), level, input.run).copy(showSizeChange = true)
+        return engine.compress(input.documents.first(), level, input.run, input.onProgress).copy(showSizeChange = true)
     }
 }
 

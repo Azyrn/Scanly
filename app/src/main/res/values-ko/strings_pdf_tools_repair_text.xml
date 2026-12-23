@@ -8,8 +8,9 @@
     <string name="pdf_tool_extract_text_separators_body">각 페이지 텍스트 앞에 \"3페이지\" 같은 줄을 추가해요.</string>
     <string name="pdf_tool_extract_text_page_separator">----- %d페이지 -----</string>
     <string name="pdf_tool_extract_text_action">추출</string>
-    <plurals name="pdf_tool_extract_text_empty_pages">
-        <item quantity="other">%d페이지에 선택할 수 있는 텍스트가 없어요(스캔본). 홈 화면의 PDF → 텍스트 기능으로 읽을 수 있어요.</item>
+    <string name="pdf_tool_scans_skipped">이미지 속 글자를 읽지 않은 페이지: %d. PDF를 나누면 읽을 수 있어요.</string>
+    <plurals name="pdf_tool_extract_text_scanned_pages">
+        <item quantity="other">스캔된 %d페이지를 OCR로 읽었어요. 이름과 숫자를 확인해 주세요.</item>
     </plurals>
 
     <!-- PDF to Markdown: Extract text's Markdown and HTML formats (one job, two tiles). -->

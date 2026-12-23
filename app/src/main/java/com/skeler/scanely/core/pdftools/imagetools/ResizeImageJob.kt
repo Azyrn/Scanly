@@ -6,6 +6,7 @@
  */
 package com.skeler.scanely.core.pdftools.imagetools
 
+import android.graphics.Bitmap
 import androidx.core.graphics.scale
 import com.skeler.scanely.core.pdftools.ToolJobInput
 import com.skeler.scanely.core.pdftools.ToolResult
@@ -44,20 +45,33 @@ class ResizeImageJob @Inject constructor(private val batch: ImageBatch) {
     suspend fun resize(input: ToolJobInput, mode: ResizeMode): ToolResult =
         batch.run(input, label = "resize image", showSizeChange = true) { file ->
             val format = outputFormat(sniff(file))
+            val pixels = maxPixels
+            // Only JPEG's decoder averages as it samples; the others keep one pixel of each block, which
+            // breaks up thin strokes. Those are decoded whole and shrunk here.
+            val averages = sniff(file) == ImageFormat.JPEG
             val decoded = decode(file) { full ->
-                val size = targetSize(full, mode)
-                ImageCodec.sampleToFit(full, size.width, size.height)
+                val size = targetSize(full, mode, pixels)
+                if (averages) ImageCodec.sampleToFit(full, size.width, size.height) else 1
             }
-            val size = targetSize(decoded.fullSize, mode)
-            var bitmap = decoded.bitmap
-            if (bitmap.width != size.width || bitmap.height != size.height) {
-                val scaled = bitmap.scale(size.width, size.height, filter = true)
-                if (scaled !== bitmap) bitmap.recycle()
-                bitmap = scaled
-            }
+            var bitmap = shrink(decoded.bitmap, targetSize(decoded.fullSize, mode, pixels))
             if (format == EncodeFormat.JPEG) bitmap = flattenOnWhite(bitmap)
             ImageOutcome(write(bitmap, file, input.run, SUFFIX_RESIZED, format, QUALITY))
         }
+
+    /** [source] at [size], halved until a filtered scale reads every pixel; recycles [source] when it makes a new one. */
+    private fun shrink(source: Bitmap, size: ImageSize): Bitmap {
+        var bitmap = source
+        while (bitmap.width != size.width || bitmap.height != size.height) {
+            val scaled = bitmap.scale(
+                if (bitmap.width >= size.width * 2) (bitmap.width + 1) / 2 else size.width,
+                if (bitmap.height >= size.height * 2) (bitmap.height + 1) / 2 else size.height,
+                filter = true
+            )
+            bitmap.recycle()
+            bitmap = scaled
+        }
+        return bitmap
+    }
 
     /** The format a resized image is written in: its own where Android can write it. */
     private fun outputFormat(source: ImageFormat): EncodeFormat = when (source) {
@@ -69,7 +83,7 @@ class ResizeImageJob @Inject constructor(private val batch: ImageBatch) {
 
     companion object {
         /** The new upright size for an image of upright size [full]; never below 1 px a side. */
-        fun targetSize(full: ImageSize, mode: ResizeMode): ImageSize {
+        fun targetSize(full: ImageSize, mode: ResizeMode, maxPixels: Long): ImageSize {
             val (width, height) = when (mode) {
                 is ResizeMode.Percent -> {
                     val scale = mode.percent / PERCENT
@@ -81,8 +95,8 @@ class ResizeImageJob @Inject constructor(private val batch: ImageBatch) {
             var h = max(1, height.roundToInt())
             // Enlarging is capped by the same pixel budget decoding is, scaled down evenly.
             val pixels = w.toLong() * h
-            if (pixels > ImageCodec.MAX_DECODE_PIXELS) {
-                val shrink = sqrt(ImageCodec.MAX_DECODE_PIXELS.toDouble() / pixels)
+            if (pixels > maxPixels) {
+                val shrink = sqrt(maxPixels.toDouble() / pixels)
                 w = max(1, (w * shrink).toInt())
                 h = max(1, (h * shrink).toInt())
             }

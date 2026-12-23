@@ -132,12 +132,13 @@ class PdfSigner @Inject constructor(
     ): Boolean {
         if (appearance.pageIndex !in 0 until document.numberOfPages) return false
         val page = document.getPage(appearance.pageIndex)
-        val mediaBox = page.mediaBox
+        // The editor shows the crop box; the designer below counts from the media box's top and the origin.
+        val shown = page.cropBox
         val rotation = page.rotation
         val quarterTurned = ((rotation % 360) + 360) % 360 in listOf(90, 270)
 
-        val displayedWidth = if (quarterTurned) mediaBox.height else mediaBox.width
-        val displayedHeight = if (quarterTurned) mediaBox.width else mediaBox.height
+        val displayedWidth = if (quarterTurned) shown.height else shown.width
+        val displayedHeight = if (quarterTurned) shown.width else shown.height
 
         val placed = AppearancePlacement.map(
             boxLeftPt = appearance.box.left,
@@ -154,8 +155,8 @@ class PdfSigner @Inject constructor(
             appearance.bitmap.turned(placed.bitmapRotationDegrees),
             appearance.pageIndex + 1
         )
-            .xAxis(placed.xPt)
-            .yAxis(placed.yFromTopPt)
+            .xAxis(shown.lowerLeftX + placed.xPt)
+            .yAxis(page.mediaBox.height - shown.upperRightY + placed.yFromTopPt)
             .width(placed.widthPt)
             .height(placed.heightPt)
 

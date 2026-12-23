@@ -14,9 +14,10 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- Page %d -----</string>
     <string name="pdf_tool_extract_text_action">Extract</string>
-    <plurals name="pdf_tool_extract_text_empty_pages">
-        <item quantity="one">%d page had no selectable text (a scan). Use PDF to Text on the home screen to read it.</item>
-        <item quantity="other">%d pages had no selectable text (scans). Use PDF to Text on the home screen to read them.</item>
+    <string name="pdf_tool_scans_skipped">Pages with pictures not read for text: %d. Split the PDF to read them too.</string>
+    <plurals name="pdf_tool_extract_text_scanned_pages">
+        <item quantity="one">%d page was a scan, so its text was read from the picture. Check names and numbers.</item>
+        <item quantity="other">%d pages were scans, so their text was read from the pictures. Check names and numbers.</item>
     </plurals>
 
     <!-- PDF to Markdown: Extract text's Markdown and HTML formats (one job, two tiles). -->

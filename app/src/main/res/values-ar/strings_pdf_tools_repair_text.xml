@@ -18,13 +18,14 @@
     <!-- The line written into the .txt file before each page's text; %d is the page number. -->
     <string name="pdf_tool_extract_text_page_separator">----- صفحة %d -----</string>
     <string name="pdf_tool_extract_text_action">استخراج</string>
-    <plurals name="pdf_tool_extract_text_empty_pages">
-        <item quantity="zero">%d صفحة لا تحتوي على نص قابل للتحديد (ممسوحة ضوئيًا). استخدم «PDF إلى نص» من الشاشة الرئيسية لقراءتها.</item>
-        <item quantity="one">%d صفحة بلا نص قابل للتحديد (ممسوحة ضوئيًا). استخدم «PDF إلى نص» من الشاشة الرئيسية لقراءتها.</item>
-        <item quantity="two">%d صفحتان بلا نص قابل للتحديد (ممسوحتان ضوئيًا). استخدم «PDF إلى نص» من الشاشة الرئيسية لقراءتهما.</item>
-        <item quantity="few">%d صفحات بلا نص قابل للتحديد (ممسوحة ضوئيًا). استخدم «PDF إلى نص» من الشاشة الرئيسية لقراءتها.</item>
-        <item quantity="many">%d صفحة لا تحتوي على نص قابل للتحديد (ممسوحة ضوئيًا). استخدم «PDF إلى نص» من الشاشة الرئيسية لقراءتها.</item>
-        <item quantity="other">%d صفحة لا تحتوي على نص قابل للتحديد (ممسوحة ضوئيًا). استخدم «PDF إلى نص» من الشاشة الرئيسية لقراءتها.</item>
+    <string name="pdf_tool_scans_skipped">صفحات فيها صور لم يُقرأ نصها: %d. قسّم الملف لقراءتها أيضًا.</string>
+    <plurals name="pdf_tool_extract_text_scanned_pages">
+        <item quantity="zero">قُرئ نص %d صفحة ممسوحة ضوئيًا من صورتها. راجع الأسماء والأرقام.</item>
+        <item quantity="one">قُرئ نص %d صفحة ممسوحة ضوئيًا من صورتها. راجع الأسماء والأرقام.</item>
+        <item quantity="two">قُرئ نص %d صفحتين ممسوحتين ضوئيًا من صورتيهما. راجع الأسماء والأرقام.</item>
+        <item quantity="few">قُرئ نص %d صفحات ممسوحة ضوئيًا من صورها. راجع الأسماء والأرقام.</item>
+        <item quantity="many">قُرئ نص %d صفحة ممسوحة ضوئيًا من صورها. راجع الأسماء والأرقام.</item>
+        <item quantity="other">قُرئ نص %d صفحة ممسوحة ضوئيًا من صورها. راجع الأسماء والأرقام.</item>
     </plurals>
 
     <!-- PDF to Markdown: Extract text's Markdown and HTML formats (one job, two tiles). -->

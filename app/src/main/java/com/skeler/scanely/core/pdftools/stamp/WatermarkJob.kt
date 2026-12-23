@@ -147,6 +147,7 @@ class WatermarkJob @Inject constructor(
         }
     }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
 
+    @Suppress("CyclomaticComplexMethod")
     private fun upright(bitmap: Bitmap, orientation: Int): Bitmap {
         val matrix = Matrix()
         when (orientation) {
@@ -155,6 +156,8 @@ class WatermarkJob @Inject constructor(
             ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(THREE_QUARTER_TURN)
             ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
             ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> matrix.apply { postRotate(QUARTER_TURN) }.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> matrix.apply { postRotate(QUARTER_TURN) }.postScale(1f, -1f)
             else -> return bitmap
         }
         val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)

@@ -92,6 +92,7 @@
     <string name="pdf_tool_compress_smallest">En küçük</string>
     <string name="pdf_tool_compress_smallest_body">Düşük resim kalitesi, en küçük dosya</string>
     <string name="pdf_tool_compress_action">Sıkıştır</string>
+    <string name="pdf_tool_compress_little">Bu PDF zaten küçüktü, azaltacak pek bir şey kalmamıştı.</string>
 
     <!-- Protect -->
     <string name="pdf_tool_protect_body">Korunan kopyayı açan herkes bu parolaya ihtiyaç duyar. AES-256 ile şifrelenir.</string>

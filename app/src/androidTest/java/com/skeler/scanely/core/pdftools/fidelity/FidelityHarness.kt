@@ -35,6 +35,7 @@ import com.skeler.scanely.core.pdftools.pdf2office.PdfToWordJob
 import com.skeler.scanely.core.pdftools.pdf2office.confirmTables
 import com.skeler.scanely.core.pdftools.pdf2office.exact.ExactPageSource
 import com.skeler.scanely.core.pdftools.pdf2office.exact.OcrBlock
+import com.skeler.scanely.core.pdftools.pdf2md.ScannedPages
 import com.skeler.scanely.core.pdftools.pdf2md.StructuredTextJob
 import com.skeler.scanely.core.pdftools.repair.RepairJob
 import com.skeler.scanely.core.pdftools.text.ExtractTextJob
@@ -78,7 +79,7 @@ class FidelityHarness {
     // One engine for every job, as the app's singleton: a new one per job held every job's sessions.
     private val ocr = PaddleOcrEngine(context, PaddleModelStore(context, dagger.Lazy { OkHttpClient() }))
     private val source = OfficePageSource(reader, ModelTables(reader, ocr))
-    private val structured = StructuredTextJob(context, workspace, source, PaddleLineReader(ocr))
+    private val structured = StructuredTextJob(context, workspace, source, ScannedPages(PaddleLineReader(ocr)))
 
     @Test
     fun runJobs() = runBlocking {
@@ -180,7 +181,7 @@ class FidelityHarness {
             "ppt" -> PdfToPowerPointJob(context, source, workspace, PaddleLineReader(ocr)).convert(input(open(imported)))
             "excel" -> PdfToExcelJob(context, source, workspace).convert(input(open(imported)))
             // As the Extract text / PDF to Markdown tiles run it: the job with the format and pictures option.
-            "pdf2md", "pdf2html" -> ExtractTextJob(context, reader, workspace, structured).extract(
+            "pdf2md", "pdf2html" -> ExtractTextJob(context, reader, workspace, structured, ScannedPages(PaddleLineReader(ocr))).extract(
                 open(imported), pageSeparators = false, run = run,
                 format = if (tool == "pdf2md") TextFormat.MARKDOWN else TextFormat.HTML, images = "images" in tokens,
                 removeEdgeText = "edges" in tokens, onProgress = onProgress
@@ -194,7 +195,7 @@ class FidelityHarness {
             "protect" -> engine.protect(open(imported), PROTECT_PASSWORD, run)
             "unlock" -> unlockRoundTrip(imported, run)
             "repair" -> RepairJob(context, reader, workspace).repair(ToolJobInput(emptyList(), listOf(imported), run, onProgress))
-            "watermark" -> WatermarkJob(context, StampRunner(reader, workspace))
+            "watermark" -> WatermarkJob(context, StampRunner(reader, qpdf, workspace))
                 .watermark(input(open(imported)), WatermarkOptions(WatermarkMark.Text("CONFIDENTIEL سري")))
             "html2pdf" -> htmlToPdf(imported, run, tokens, onProgress)
             else -> error("unknown tool $tool")

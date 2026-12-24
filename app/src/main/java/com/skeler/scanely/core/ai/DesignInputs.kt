@@ -2,12 +2,10 @@ package com.skeler.scanely.core.ai
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
-import androidx.core.graphics.scale
-import com.skeler.scanely.core.image.orientBitmap
+import com.skeler.scanely.core.image.decodeUpright
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -64,7 +62,7 @@ class DesignInputs @Inject constructor(
      * at a flat rate whatever its size.
      */
     private fun encodeJpeg(uri: Uri, maxBytes: Int, maxEdge: Int): String? {
-        val bitmap = decodeScaled(uri, maxEdge) ?: return null
+        val bitmap = context.contentResolver.decodeUpright(uri, maxEdge) ?: return null
         try {
             var quality = INITIAL_QUALITY
             var bytes = compress(bitmap, quality)
@@ -129,41 +127,6 @@ class DesignInputs @Inject constructor(
         // orientation baked into the pixels, and none of the file's metadata (EXIF, GPS) carried along.
         val encoded = encodeJpeg(uri, MAX_DOCUMENT_BYTES, DOCUMENT_EDGE_PX) ?: return null
         return PickedDocument.Ready(encoded, pages = 1)
-    }
-
-    /** Two passes: bounds only, then a subsampled decode, so a large image is never fully in memory. */
-    private fun decodeScaled(uri: Uri, maxEdge: Int): Bitmap? {
-        val sample = sampleSizeFor(uri, maxEdge) ?: return null
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        val decoded = context.contentResolver.openInputStream(uri)
-            ?.use { BitmapFactory.decodeStream(it, null, options) }
-        return decoded?.let { context.contentResolver.orientBitmap(uri, scaleToMaxEdge(it, maxEdge)) }
-    }
-
-    /** Null when the image cannot be measured. */
-    private fun sampleSizeFor(uri: Uri, maxEdge: Int): Int? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)
-            ?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-
-        val longest = maxOf(bounds.outWidth, bounds.outHeight)
-        var sample = 1
-        while (longest / sample > maxEdge * 2) sample *= 2
-        return sample
-    }
-
-    private fun scaleToMaxEdge(bitmap: Bitmap, maxEdge: Int): Bitmap {
-        val edge = maxOf(bitmap.width, bitmap.height)
-        if (edge <= maxEdge) return bitmap
-
-        val scale = maxEdge.toFloat() / edge
-        val scaled = bitmap.scale(
-            (bitmap.width * scale).toInt().coerceAtLeast(1),
-            (bitmap.height * scale).toInt().coerceAtLeast(1)
-        )
-        if (scaled !== bitmap) bitmap.recycle()
-        return scaled
     }
 
     /** pdfium reads a file, not a stream, and a picked Uri may be a provider that has neither. */

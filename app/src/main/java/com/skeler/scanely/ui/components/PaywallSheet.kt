@@ -2,6 +2,7 @@
 
 package com.skeler.scanely.ui.components
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -60,15 +61,47 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skeler.scanely.R
 import com.skeler.scanely.ui.viewmodel.PaywallState
+import com.skeler.scanely.ui.viewmodel.PaywallViewModel
 import com.skeler.scanely.ui.viewmodel.PlanOption
 import com.skeler.scanely.ui.viewmodel.SCANLY_SITE
 import com.skeler.scanely.ui.viewmodel.upgradeNotice
 
-/** Upgrade sheet. Do not add external purchase links or prices; see `docs/PADDLE.md` §10. */
+/**
+ * The upgrade sheet wired to [viewModel], so no screen can leave Restore or Confirm email doing nothing.
+ * [adActivity] is given where a watched ad would lift the limit; the sheet then offers one when it can.
+ */
 @Composable
 fun PaywallSheet(
+    viewModel: PaywallViewModel,
+    onDismiss: () -> Unit,
+    reason: String? = null,
+    isFeatureLock: Boolean = false,
+    adActivity: Activity? = null
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    PaywallSheet(
+        state = state,
+        onDismiss = {
+            onDismiss()
+            viewModel.consumeMessage()
+        },
+        onRedeem = viewModel::redeem,
+        onRetry = viewModel::refresh,
+        reason = reason,
+        isFeatureLock = isFeatureLock,
+        canWatchAd = adActivity != null && state.canWatchAd,
+        onWatchAd = { adActivity?.let(viewModel::watchAd) },
+        onRestore = viewModel::restorePurchase,
+        onConfirmEmail = viewModel::confirmEmail
+    )
+}
+
+/** Upgrade sheet. Do not add external purchase links or prices; see `docs/PADDLE.md` §10. */
+@Composable
+private fun PaywallSheet(
     state: PaywallState,
     onDismiss: () -> Unit,
     onRedeem: (String) -> Unit,

@@ -36,12 +36,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -77,6 +73,7 @@ import com.skeler.scanely.core.common.LocalDarkMode
 import com.skeler.scanely.core.pdftools.PdfTool
 import com.skeler.scanely.navigation.Destination
 import com.skeler.scanely.navigation.LocalNavigator
+import com.skeler.scanely.ui.components.FloatingBackButton
 import com.skeler.scanely.ui.components.PaywallSheet
 import com.skeler.scanely.ui.components.pressScale
 import com.skeler.scanely.ui.pdfeditor.EditorTool
@@ -100,7 +97,6 @@ fun PdfToolsScreen() {
     val startEditor = rememberPdfEditorStarter()
 
     val paywallViewModel: PaywallViewModel = hiltViewModel(activity)
-    val paywallState by paywallViewModel.state.collectAsStateWithLifecycle()
     var showPaywall by remember { mutableStateOf(false) }
 
     val onTool: (PdfTool) -> Unit = { tool ->
@@ -126,36 +122,13 @@ fun PdfToolsScreen() {
                 .fillMaxSize()
                 .statusBarsPadding()
         )
-        FilledTonalIconButton(
-            onClick = navigator::back,
-            shape = BACK_SHAPE,
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(start = BACK_INSET_START, top = BACK_INSET_TOP)
-        ) {
-            Icon(
-                Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.pdf_tools_back)
-            )
-        }
+        FloatingBackButton(navigator::back, start = 12.dp)
     }
 
     if (showPaywall) {
         PaywallSheet(
-            state = paywallState,
-            onDismiss = {
-                showPaywall = false
-                paywallViewModel.consumeMessage()
-            },
-            onRedeem = { key -> paywallViewModel.redeem(key) },
-            onRestore = { paywallViewModel.restorePurchase() },
-            onConfirmEmail = { paywallViewModel.confirmEmail() },
-            onRetry = { paywallViewModel.refresh() },
+            viewModel = paywallViewModel,
+            onDismiss = { showPaywall = false },
             reason = stringResource(R.string.pdf_tools_paywall_reason),
             isFeatureLock = true
         )
@@ -425,9 +398,6 @@ internal fun BetaNote(modifier: Modifier = Modifier) {
 
 private const val COLUMNS = 3
 private const val TITLE_KEY = "title"
-private val BACK_SHAPE = RoundedCornerShape(16.dp)
-private val BACK_INSET_START = 12.dp
-private val BACK_INSET_TOP = 8.dp
 private val TITLE_PADDING_V = 14.dp
 private const val COLUMNS_WIDE = 6
 private const val COLUMNS_SHORT_GROUP = 4

@@ -13,8 +13,8 @@ data class ResultExport(
 /** What the result menu offers; a null action is left out. */
 class ResultMenuActions(
     val onFind: () -> Unit,
+    val onPrint: (ExportContent) -> Unit,
     val onFixText: (() -> Unit)? = null,
-    val onPrint: ((ExportContent) -> Unit)? = null,
     val onRescan: (() -> Unit)? = null,
     val quick: List<ScanAction> = emptyList(),
     val onQuick: (ScanAction) -> Unit = {}

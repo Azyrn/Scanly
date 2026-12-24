@@ -119,7 +119,6 @@ fun TranscribeScreen() {
     val viewModel: TranscribeViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val paywallViewModel: PaywallViewModel = hiltViewModel(activity)
-    val paywallState by paywallViewModel.state.collectAsStateWithLifecycle()
     val micDeniedMessage = stringResource(R.string.scr_transcribe_mic_denied)
 
     var showLanguages by remember { mutableStateOf(false) }
@@ -325,17 +324,9 @@ fun TranscribeScreen() {
 
     if (showPaywall) {
         PaywallSheet(
-            state = paywallState,
-            onDismiss = {
-                showPaywall = false
-                paywallViewModel.consumeMessage()
-            },
-            onRedeem = { key -> paywallViewModel.redeem(key) },
-            onRestore = { paywallViewModel.restorePurchase() },
-            onConfirmEmail = { paywallViewModel.confirmEmail() },
-            onRetry = { paywallViewModel.refresh() },
-            canWatchAd = paywallState.canWatchAd,
-            onWatchAd = { paywallViewModel.watchAd(activity) }
+            viewModel = paywallViewModel,
+            onDismiss = { showPaywall = false },
+            adActivity = activity
         )
     }
 }

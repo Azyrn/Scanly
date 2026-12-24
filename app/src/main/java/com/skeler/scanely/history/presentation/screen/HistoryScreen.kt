@@ -68,6 +68,7 @@ import com.skeler.scanely.history.presentation.HistoryViewModel
 import com.skeler.scanely.navigation.Destination
 import com.skeler.scanely.navigation.LocalNavigator
 import com.skeler.scanely.ui.ScanViewModel
+import com.skeler.scanely.ui.viewmodel.AiScanViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -76,6 +77,7 @@ import java.util.Date
 fun HistoryScreen() {
     val activity = LocalActivity.current as ComponentActivity
     val scanViewModel: ScanViewModel = hiltViewModel(activity)
+    val aiViewModel: AiScanViewModel = hiltViewModel(activity)
     val historyViewModel: HistoryViewModel = hiltViewModel()
     val navigator = LocalNavigator.current
 
@@ -187,7 +189,12 @@ fun HistoryScreen() {
                         HistoryItemCard(
                             item = item,
                             onClick = {
-                                scanViewModel.setHistoryText(item.text, item.id, item.fromAi)
+                                if (item.fromAi) {
+                                    scanViewModel.onNewScanSelected()
+                                    aiViewModel.openSaved(item.text, item.id)
+                                } else {
+                                    scanViewModel.setHistoryText(item.text, item.id)
+                                }
                                 navigator.go(Destination.Results)
                             }
                         )

@@ -20,16 +20,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +60,7 @@ import com.skeler.scanely.ui.components.ExportContent
 import com.skeler.scanely.ui.components.ExtractedFieldsCard
 import com.skeler.scanely.ui.components.ExtractedTextSection
 import com.skeler.scanely.ui.components.FixTextStrip
+import com.skeler.scanely.ui.components.FloatingBackButton
 import com.skeler.scanely.ui.components.LanguageChipRow
 import com.skeler.scanely.ui.components.PaywallSheet
 import com.skeler.scanely.ui.components.ProcessingContent
@@ -127,7 +122,6 @@ fun ResultsScreen() {
     }
     val primaryResultText = historyText ?: aiResultText ?: ocrResultText
     val isAiResult = aiResultText != null
-    val isAiScan = if (historyText != null) scanState.historyFromAi else isAiResult
 
     val cachedLanguages = aiState.translationCache.keys.toList()
     val currentLanguage = aiState.currentLanguage
@@ -176,7 +170,6 @@ fun ResultsScreen() {
     val showSignInPrompt by scanViewModel.showSignInPrompt.collectAsStateWithLifecycle()
 
     val paywallViewModel: PaywallViewModel = hiltViewModel(activity)
-    val paywallState by paywallViewModel.state.collectAsStateWithLifecycle()
 
     // The server refused the scan for a reason a bigger plan fixes — out of pages, document too
     // long, format not in the plan. Its own message says exactly which, so the sheet can show the
@@ -213,17 +206,8 @@ fun ResultsScreen() {
         if (displayText != null) {
             scanViewModel.triggerAiWithRateLimit {
                 fixer.fix(displayText) { fixed ->
-                    val undo: () -> Unit
-                    when {
-                        currentLanguage != null || historyText == null -> {
-                            undo = { aiViewModel.updateText(displayText, currentLanguage) }
-                            aiViewModel.updateText(fixed.text, currentLanguage)
-                        }
-                        else -> {
-                            undo = { scanViewModel.updateHistoryText(displayText) }
-                            scanViewModel.updateHistoryText(fixed.text)
-                        }
-                    }
+                    aiViewModel.updateText(fixed.text, currentLanguage)
+                    val undo = { aiViewModel.updateText(displayText, currentLanguage) }
                     undo
                 }
             }
@@ -250,21 +234,15 @@ fun ResultsScreen() {
 
     if (upgradeReason != null && !paywallDismissed) {
         PaywallSheet(
-            state = paywallState,
-            reason = upgradeReason,
-            isFeatureLock = upgradeError.isFeatureLock,
+            viewModel = paywallViewModel,
             onDismiss = {
                 paywallDismissed = true
-                paywallViewModel.consumeMessage()
                 aiViewModel.consumeTranslationUpgrade()
                 fixer.consumeUpgrade()
             },
-            onRedeem = { key -> paywallViewModel.redeem(key) },
-            onRestore = { paywallViewModel.restorePurchase() },
-            onConfirmEmail = { paywallViewModel.confirmEmail() },
-            onRetry = { paywallViewModel.refresh() },
-            canWatchAd = paywallState.canWatchAd,
-            onWatchAd = { paywallViewModel.watchAd(activity) }
+            reason = upgradeReason,
+            isFeatureLock = upgradeError.isFeatureLock,
+            adActivity = activity
         )
     }
 
@@ -537,27 +515,14 @@ fun ResultsScreen() {
             }
         }
 
-        FilledTonalIconButton(
-            onClick = onBack,
-            shape = RoundedCornerShape(16.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(start = 16.dp, top = 8.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.pdf_tools_back))
-        }
+        FloatingBackButton(onBack)
 
         if (showBar && !finding && !textState.editing) {
             ResultMenu(
                 export = export,
                 actions = ResultMenuActions(
                     onFind = { find.open() },
-                    onFixText = onFixText.takeIf { isAiScan && AiFeature.FIX_TEXT in offeredFeatures },
+                    onFixText = onFixText.takeIf { isAiResult && AiFeature.FIX_TEXT in offeredFeatures },
                     onPrint = { printText(it.text, it.isMarkdown) },
                     onRescan = onRescan.takeIf { showRescan }
                 )

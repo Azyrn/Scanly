@@ -4,15 +4,14 @@ import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Matrix
 import android.net.Uri
 import android.util.Log
-import androidx.core.graphics.scale
-import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skeler.scanely.R
 import com.skeler.scanely.core.image.ScanFilter
+import com.skeler.scanely.core.image.fitWithin
+import com.skeler.scanely.core.image.orientBitmap
 import com.skeler.scanely.core.pdf.ScanExporter
 import com.skeler.scanely.core.pdf.ScanPages
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,9 +35,6 @@ import kotlin.math.min
 
 private const val TAG = "DocumentScanViewModel"
 private const val MAX_DIMENSION = 2200
-private const val QUARTER_TURN_DEGREES = 90f
-private const val HALF_TURN_DEGREES = 180f
-private const val THREE_QUARTER_TURN_DEGREES = 270f
 
 enum class ScanExportFormat(val label: String, val mimeType: String) {
     PDF("PDF", ScanExporter.PDF_MIME_TYPE),
@@ -323,46 +319,10 @@ internal fun decodeScaled(resolver: ContentResolver, uri: Uri): Bitmap {
     val bitmap = resolver.openInputStream(uri)?.use {
         BitmapFactory.decodeStream(it, null, opts)
     } ?: error("Unable to decode $uri")
-    return capDimension(applyExifRotation(resolver, uri, bitmap))
-}
-
-// Enforce the final cap after BitmapFactory's power-of-two sampling.
-private fun capDimension(bitmap: Bitmap): Bitmap {
-    val longest = max(bitmap.width, bitmap.height)
-    if (longest <= MAX_DIMENSION) return bitmap
-    val scale = MAX_DIMENSION.toFloat() / longest
-    val resized = bitmap.scale(
-        (bitmap.width * scale).toInt().coerceAtLeast(1),
-        (bitmap.height * scale).toInt().coerceAtLeast(1)
-    )
-    if (resized != bitmap) bitmap.recycle()
-    return resized
-}
-
-// Photos must be upright (EXIF applied) before page detection and filters.
-private fun applyExifRotation(resolver: ContentResolver, uri: Uri, bitmap: Bitmap): Bitmap {
-    val degrees = runCatching {
-        resolver.openInputStream(uri)?.use { stream ->
-            rotationDegrees(
-                ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            )
-        } ?: 0f
-    }.getOrDefault(0f)
-    if (degrees == 0f) return bitmap
-
-    val matrix = Matrix().apply { postRotate(degrees) }
-    val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-    if (rotated != bitmap) bitmap.recycle()
-    return rotated
+    val upright = resolver.orientBitmap(uri, bitmap)
+    // Power-of-two sampling can still leave it a pixel over the cap.
+    return upright.fitWithin(MAX_DIMENSION).also { if (it !== upright) upright.recycle() }
 }
 
 private fun timestampName(): String =
     "Scan_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
-
-/** The clockwise turn an EXIF orientation asks for; mirrored orientations are left as they are. */
-private fun rotationDegrees(orientation: Int): Float = when (orientation) {
-    ExifInterface.ORIENTATION_ROTATE_90 -> QUARTER_TURN_DEGREES
-    ExifInterface.ORIENTATION_ROTATE_180 -> HALF_TURN_DEGREES
-    ExifInterface.ORIENTATION_ROTATE_270 -> THREE_QUARTER_TURN_DEGREES
-    else -> 0f
-}

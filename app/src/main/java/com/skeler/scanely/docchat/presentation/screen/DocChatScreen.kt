@@ -429,19 +429,11 @@ private fun DocChatContent(
 
     if (showPaywall) {
         PaywallSheet(
-            state = paywall,
+            viewModel = paywallViewModel,
+            onDismiss = { showPaywall = false },
             reason = designPaywallReason(paywallReason, stringResource(R.string.design_paywall_fallback)),
             isFeatureLock = paywallFeatureLock,
-            onDismiss = {
-                showPaywall = false
-                paywallViewModel.consumeMessage()
-            },
-            onRedeem = { key -> paywallViewModel.redeem(key) },
-            onRestore = { paywallViewModel.restorePurchase() },
-            onConfirmEmail = { paywallViewModel.confirmEmail() },
-            onRetry = { paywallViewModel.refresh() },
-            canWatchAd = paywall.canWatchAd,
-            onWatchAd = { activity?.let { paywallViewModel.watchAd(it) } }
+            adActivity = activity
         )
     }
 }

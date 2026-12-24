@@ -385,18 +385,12 @@ private fun OnlineReadingQuestion(vm: PdfToolViewModel) {
 
     if (showPlans) {
         PaywallSheet(
-            state = paywallState,
+            viewModel = paywallViewModel,
             onDismiss = {
                 showPlans = false
-                paywallViewModel.consumeMessage()
                 vm.refreshCredits()
             },
-            onRedeem = { key -> paywallViewModel.redeem(key) },
-            onRestore = { paywallViewModel.restorePurchase() },
-            onConfirmEmail = { paywallViewModel.confirmEmail() },
-            onRetry = { paywallViewModel.refresh() },
-            canWatchAd = paywallState.canWatchAd,
-            onWatchAd = { paywallViewModel.watchAd(activity) }
+            adActivity = activity
         )
         return
     }

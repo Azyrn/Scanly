@@ -2,9 +2,8 @@ package com.skeler.scanely.core.ai
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
-import androidx.core.graphics.scale
+import com.skeler.scanely.core.image.decodeUpright
 import dagger.hilt.android.qualifiers.ApplicationContext
 import okio.Buffer
 import okio.ByteString
@@ -52,7 +51,6 @@ internal class PayloadFactory @Inject constructor(
     private fun imagePayload(uri: Uri, uploadLimit: Long): Payload {
         val bitmap = loadBitmapFromUri(uri) ?: throw PayloadException("Failed to load image")
         return try {
-            // Downscaling limits upload size without changing image page cost.
             val bytes = encodeJpeg(bitmap)
             if (bytes.size > uploadLimit) throw PayloadException("This image exceeds your plan's upload limit.")
             Payload.File(bytes, "image/jpeg", "scan.jpg")
@@ -79,25 +77,11 @@ internal class PayloadFactory @Inject constructor(
     )
 
     private fun encodeJpeg(bitmap: Bitmap): ByteString {
-        val scaled = downscale(bitmap)
         val output = Buffer()
-        return try {
-            if (!scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output.outputStream())) {
-                throw PayloadException("Failed to encode image")
-            }
-            output.snapshot()
-        } finally {
-            if (scaled !== bitmap) scaled.recycle()
+        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output.outputStream())) {
+            throw PayloadException("Failed to encode image")
         }
-    }
-
-    private fun downscale(bitmap: Bitmap): Bitmap {
-        val maxDim = maxOf(bitmap.width, bitmap.height)
-        if (maxDim <= MAX_IMAGE_DIMENSION) return bitmap
-        val ratio = MAX_IMAGE_DIMENSION.toFloat() / maxDim
-        val width = (bitmap.width * ratio).toInt().coerceAtLeast(1)
-        val height = (bitmap.height * ratio).toInt().coerceAtLeast(1)
-        return bitmap.scale(width, height)
+        return output.snapshot()
     }
 
     private fun loadFileBytes(uri: Uri, maxBytes: Long = MAX_UPLOAD_BYTES): ByteString? = try {
@@ -117,17 +101,7 @@ internal class PayloadFactory @Inject constructor(
     }
 
     private fun loadBitmapFromUri(uri: Uri): Bitmap? = try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            null
-        } else {
-            var sample = 1
-            val longest = maxOf(bounds.outWidth, bounds.outHeight)
-            while (longest / sample > MAX_IMAGE_DIMENSION * 2) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        }
+        context.contentResolver.decodeUpright(uri, MAX_IMAGE_DIMENSION)
     } catch (e: Exception) {
         aiDebug { "load bitmap failed: ${e.message}" }
         null
@@ -144,6 +118,8 @@ internal class PayloadFactory @Inject constructor(
 
         // Client memory ceiling, not an entitlement. Per-plan limits still come from /v1/me.
         const val MAX_UPLOAD_BYTES = 50L * 1024 * 1024
+
+        // Downscaling limits upload size without changing image page cost.
         private const val MAX_IMAGE_DIMENSION = 1536
         private const val JPEG_QUALITY = 85
     }

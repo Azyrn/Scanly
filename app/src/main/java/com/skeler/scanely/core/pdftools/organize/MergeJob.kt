@@ -10,6 +10,8 @@ import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdftools.ToolDocument
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
+import com.skeler.scanely.core.pdftools.requireOk
+import com.skeler.scanely.core.pdftools.toPdfOutput
 import kotlinx.coroutines.ensureActive
 import java.io.File
 import javax.inject.Inject

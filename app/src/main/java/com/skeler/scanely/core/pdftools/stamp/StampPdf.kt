@@ -13,7 +13,6 @@ import com.skeler.scanely.core.pdf.ScanExporter
 import com.skeler.scanely.core.pdfeditor.engine.PageGeometry
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
-import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
 import com.skeler.scanely.core.pdftools.ToolDocument
 import com.skeler.scanely.core.pdftools.ToolException
 import com.skeler.scanely.core.pdftools.ToolFailure
@@ -22,6 +21,8 @@ import com.skeler.scanely.core.pdftools.ToolOutput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
 import com.skeler.scanely.core.pdftools.isOutOfSpace
+import com.skeler.scanely.core.pdftools.requireOk
+import com.skeler.scanely.core.pdftools.requireWritten
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -140,11 +141,8 @@ class StampRunner @Inject constructor(
         val under = layer == StampLayer.UNDER
         val result = qpdf.overlay(document.file, stamp, output, targets, under, document.password, onProgress)
         coroutineContext.ensureActive()
-        failureOf(result, label)?.let { throw it }
-        if (!output.isFile || output.length() == 0L) {
-            Log.w(TAG, "$label reported success but wrote no output")
-            throw ToolException(ToolFailure.Failed("$label wrote no output"))
-        }
+        result.requireOk(label)
+        output.requireWritten(label)
     }
 
     /**
@@ -178,24 +176,6 @@ class StampRunner @Inject constructor(
             } finally {
                 pdf.close()
             }
-        }
-    }
-
-    /** The exception a non-Ok [result] maps to, or null when qpdf succeeded. */
-    private fun failureOf(result: QpdfResult, label: String): ToolException? = when (result) {
-        QpdfResult.Ok -> null
-        QpdfResult.WrongPassword -> ToolException(ToolFailure.WrongPassword)
-        is QpdfResult.Failed -> engineFailure(label, result.message)
-        is QpdfResult.BadUsage -> engineFailure(label, result.message)
-    }
-
-    private fun engineFailure(label: String, message: String): ToolException {
-        // qpdf messages name the file path and the failing object, never contents or passwords.
-        Log.w(TAG, "$label failed: $message")
-        return if (IOException(message).isOutOfSpace()) {
-            ToolException(ToolFailure.LowStorage)
-        } else {
-            ToolException(ToolFailure.Failed(message))
         }
     }
 }

@@ -2,10 +2,10 @@ package com.skeler.scanely.ui.viewmodel
 
 import android.content.Context
 import android.net.Uri
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skeler.scanely.core.actions.ScanAction
+import com.skeler.scanely.core.actions.ScanActionDetector
 import com.skeler.scanely.core.ocr.BatchProgress
 import com.skeler.scanely.core.ocr.OcrResult
 import com.skeler.scanely.core.ocr.OcrSource
@@ -13,33 +13,32 @@ import com.skeler.scanely.core.ocr.TextBlockData
 import com.skeler.scanely.core.ocr.scanFailureMessage
 import com.skeler.scanely.core.scan.UnifiedScanResult
 import com.skeler.scanely.core.scan.UnifiedScanService
+import com.skeler.scanely.core.text.plainTextAfterEdit
 import com.skeler.scanely.history.data.HistoryManager
+import com.skeler.scanely.history.data.SavedScan
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
-
-private const val TAG = "UnifiedScanViewModel"
 
 @HiltViewModel
 class UnifiedScanViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val unifiedScanService: UnifiedScanService,
-    private val historyManager: HistoryManager
+    historyManager: HistoryManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UnifiedScanUiState())
     val uiState: StateFlow<UnifiedScanUiState> = _uiState.asStateFlow()
 
     private var currentScanJob: Job? = null
+
+    private val savedScan = SavedScan(viewModelScope, historyManager)
 
     fun processImage(uri: Uri) = processImages(listOf(uri))
 
@@ -67,17 +66,7 @@ class UnifiedScanViewModel @Inject constructor(
             val extractedText = state.extractedText
             _uiState.value = state
 
-            if (extractedText != null) {
-                try {
-                    withContext(Dispatchers.IO) {
-                        historyManager.saveItem(extractedText, uri.toString())
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.e(TAG, "History save failed", e)
-                }
-            }
+            if (extractedText != null) savedScan.save(extractedText, uri)
         }
     }
 
@@ -98,20 +87,31 @@ class UnifiedScanViewModel @Inject constructor(
         }
     }
 
-    fun updateExtractedText(text: String) {
-        // Boxes and structured Markdown describe the scan, not the edit — drop them,
-        // and stop offering the Paddle-only export formats they backed.
+    // Structured Markdown describes the scan, not an edit of its plain text.
+    fun updateExtractedText(text: String) = applyEdit(text, markdown = null)
+
+    fun updateMarkdown(markdown: String) {
+        val current = _uiState.value
+        val before = current.markdown ?: return
+        applyEdit(plainTextAfterEdit(current.extractedText.orEmpty(), before, markdown), markdown)
+    }
+
+    private fun applyEdit(text: String, markdown: String?) {
         _uiState.value = _uiState.value.copy(
             extractedText = text,
+            // The boxes are the scan's; the offline engine's own export formats need them or its Markdown.
             textBlocks = emptyList(),
-            markdown = null,
-            isOfflineOcr = false
+            markdown = markdown,
+            isOfflineOcr = _uiState.value.isOfflineOcr && markdown != null,
+            textActions = ScanActionDetector.detectActions(text)
         )
+        savedScan.update(text)
     }
 
     fun clearResult() {
         currentScanJob?.cancel()
         currentScanJob = null
+        savedScan.forget()
         _uiState.value = UnifiedScanUiState()
     }
 }

@@ -23,13 +23,11 @@ import com.skeler.scanely.core.billing.EntitlementRepository
 import com.skeler.scanely.core.network.MeResponse
 import com.skeler.scanely.core.ocr.PdfRendererHelper
 import com.skeler.scanely.history.data.HistoryManager
+import com.skeler.scanely.history.data.SavedScan
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,7 +81,7 @@ data class RescanParams(
 class AiScanViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val aiService: GenerativeAiService,
-    private val historyManager: HistoryManager,
+    historyManager: HistoryManager,
     private val entitlementRepository: EntitlementRepository,
     private val pdfRenderer: PdfRendererHelper,
     private val featureSwitches: FeatureSwitches,
@@ -127,7 +125,7 @@ class AiScanViewModel @Inject constructor(
     private var processingJob: Job? = null
     private var translationJob: Job? = null
 
-    private var savedHistoryId: Deferred<String?>? = null
+    private val savedScan = SavedScan(viewModelScope, historyManager)
 
     fun processImage(
         imageUri: Uri,
@@ -150,6 +148,13 @@ class AiScanViewModel @Inject constructor(
             val result = collectPipeline(imageUri, pageRange, extractPreset)
             publishFinalResult(result, imageUri)
         }
+    }
+
+    /** Shows an AI scan kept in History as the result it was, so it reads, translates and edits like one. */
+    fun openSaved(text: String, historyId: String) {
+        clearResult()
+        savedScan.open(historyId)
+        _aiState.value = AiScanState(result = AiResult.Success(text), originalText = text)
     }
 
     suspend fun usesCustomProvider(): Boolean = aiService.usesCustomProvider(AiFeature.SCAN)
@@ -202,7 +207,7 @@ class AiScanViewModel @Inject constructor(
             originalText = (result as? AiResult.Success)?.text
         )
         if (result is AiResult.Success && result.text.isNotBlank()) {
-            saveToHistory(result.text, historyUri)
+            savedScan.save(result.text, historyUri, fromAi = true)
         }
 
         // Refresh server-authoritative quota after a scan.
@@ -272,19 +277,6 @@ class AiScanViewModel @Inject constructor(
         }
     }
 
-    private fun saveToHistory(text: String, uri: Uri?) {
-        savedHistoryId = viewModelScope.async(Dispatchers.IO) {
-            try {
-                historyManager.saveItem(text, uri?.toString().orEmpty(), fromAi = true).id
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "History save failed", e)
-                null
-            }
-        }
-    }
-
     /** [language] names the translation being changed, or null for the scan itself. */
     fun updateText(newText: String, language: String? = _aiState.value.currentLanguage) {
         val state = _aiState.value
@@ -305,17 +297,7 @@ class AiScanViewModel @Inject constructor(
             ),
             originalText = newText
         )
-        val pendingId = savedHistoryId ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val id = pendingId.await() ?: return@launch
-                historyManager.updateItemText(id, newText)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "History text update failed", e)
-            }
-        }
+        savedScan.update(newText)
     }
 
     fun consumeMessage() {
@@ -415,7 +397,7 @@ class AiScanViewModel @Inject constructor(
     fun clearResult() {
         processingJob?.cancel()
         translationJob?.cancel()
-        savedHistoryId = null
+        savedScan.forget()
         _aiState.value = AiScanState()
     }
 }

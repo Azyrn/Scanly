@@ -20,13 +20,14 @@ import org.mockito.Mockito.*
 class AiScanDuplicateActionTest {
     private val service = mock(GenerativeAiService::class.java)
     private val entitlement = mock(EntitlementRepository::class.java)
+    private val history = mock(HistoryManager::class.java)
     private lateinit var vm: AiScanViewModel
     private val pending = flow<AiEvent> { awaitCancellation() }
 
     @Before fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         `when`(entitlement.entitlement).thenReturn(kotlinx.coroutines.flow.MutableStateFlow(null))
-        vm = AiScanViewModel(EnglishStrings.context(), service, mock(HistoryManager::class.java),
+        vm = AiScanViewModel(EnglishStrings.context(), service, history,
             entitlement, mock(PdfRendererHelper::class.java), mock(FeatureSwitches::class.java),
             mock(PhotoBundler::class.java))
     }
@@ -67,5 +68,15 @@ class AiScanDuplicateActionTest {
         repeat(2) { vm.translateResult("French") }
         verify(service, times(1)).translateText("source", "French")
         Unit
+    }
+
+    @Test fun `an AI scan opened from history translates, and its edits go back to its entry`() = runBlocking {
+        vm.openSaved("# Rent", "saved-1")
+        org.junit.Assert.assertEquals("# Rent", aiDisplayText(vm.aiState.value.result))
+        `when`(service.translateText("# Rent", "French")).thenReturn(AiResult.Success("# Loyer"))
+        vm.translateResult("French")
+        org.junit.Assert.assertEquals("# Loyer", vm.aiState.value.translationCache["French"])
+        vm.updateText("# Rents", language = null)
+        verify(history, timeout(5_000)).updateItemText("saved-1", "# Rents")
     }
 }

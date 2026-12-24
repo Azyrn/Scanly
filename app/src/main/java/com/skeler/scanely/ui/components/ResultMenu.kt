@@ -140,9 +140,7 @@ private fun MenuItems(
     TextSizeMenuItem()
     MenuDivider()
     item(Icons.Outlined.FindInPage, stringResource(R.string.cmp_show_preview), onPreview)
-    actions.onPrint?.let { print ->
-        item(Icons.Rounded.Print, stringResource(R.string.cmp_print)) { content?.let(print) }
-    }
+    item(Icons.Rounded.Print, stringResource(R.string.cmp_print)) { content?.let(actions.onPrint) }
     actions.onRescan?.let { item(Icons.Rounded.Autorenew, stringResource(R.string.scr_results_rescan), it) }
     if (actions.quick.isNotEmpty()) {
         MenuDivider()

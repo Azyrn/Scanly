@@ -8,7 +8,6 @@ package com.skeler.scanely.core.pdftools
 
 import android.util.Log
 import com.skeler.scanely.R
-import com.skeler.scanely.core.pdf.ScanExporter
 import com.skeler.scanely.core.pdfeditor.engine.CompressionLevel
 import com.skeler.scanely.core.pdfeditor.engine.EncryptionState
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
@@ -17,7 +16,6 @@ import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
 import kotlinx.coroutines.ensureActive
 import java.io.File
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
@@ -205,38 +203,12 @@ class PdfToolEngine @Inject constructor(
         try {
             val result = operation(output)
             coroutineContext.ensureActive()
-            failureOf(result, label)?.let { throw it }
-            if (!output.isFile || output.length() == 0L) {
-                Log.w(TAG, "$label reported success but wrote no output")
-                throw ToolException(ToolFailure.Failed("$label wrote no output"))
-            }
-            val toolOutput = ToolOutput(output, fileName, ScanExporter.PDF_MIME_TYPE, output.length(), outputPassword)
+            result.requireOk(label)
+            val toolOutput = output.toPdfOutput(label, outputPassword)
             delivered = true
             return ToolResult(listOf(toolOutput), document.sizeBytes)
         } finally {
             if (!delivered) output.delete()
-        }
-    }
-
-    /** The exception a non-Ok [result] maps to, or null when qpdf succeeded. */
-    private fun failureOf(result: QpdfResult, label: String): ToolException? = when (result) {
-        QpdfResult.Ok -> null
-        QpdfResult.WrongPassword -> ToolException(ToolFailure.WrongPassword)
-        is QpdfResult.Failed -> engineFailure(label, result.message)
-        is QpdfResult.BadUsage -> engineFailure(label, result.message)
-    }
-
-    /**
-     * qpdf reports a full disk only as text, so the message is run through the same ENOSPC check
-     * the import path uses — a full disk is something the user can fix, an engine fault is not.
-     */
-    private fun engineFailure(label: String, message: String): ToolException {
-        // qpdf messages name the file path and the failing object, never contents or passwords.
-        Log.w(TAG, "$label failed: $message")
-        return if (IOException(message).isOutOfSpace()) {
-            ToolException(ToolFailure.LowStorage)
-        } else {
-            ToolException(ToolFailure.Failed(message))
         }
     }
 

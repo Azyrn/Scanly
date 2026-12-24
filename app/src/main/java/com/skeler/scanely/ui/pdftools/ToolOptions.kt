@@ -135,7 +135,7 @@ fun FileSummaryCard(
 @Composable
 fun SelectableRow(
     title: String,
-    body: String,
+    body: String?,
     selected: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier
@@ -157,7 +157,9 @@ fun SelectableRow(
             RadioButton(selected = selected, onClick = null)
             Column(Modifier.padding(start = ROW_PADDING_H)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                if (body != null) {
+                    Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
             }
         }
     }

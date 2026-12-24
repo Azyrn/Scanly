@@ -13,11 +13,11 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
-import android.graphics.Matrix
 import android.os.Build
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.exifinterface.media.ExifInterface
+import com.skeler.scanely.core.image.orientationMatrix
 import com.skeler.scanely.core.pdftools.ImportedFile
 import com.skeler.scanely.core.pdftools.MIME_GIF
 import com.skeler.scanely.core.pdftools.MIME_JPEG
@@ -248,28 +248,6 @@ class ImageCodec @Inject constructor(@param:ApplicationContext private val conte
 
         const val MAX_QUALITY = 100
 
-        /** The turn or flip that puts a picture with this EXIF (or TIFF) orientation upright; null when it is. */
-        fun orientationMatrix(orientation: Int): Matrix? {
-            val matrix = Matrix()
-            when (orientation) {
-                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
-                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(HALF_TURN)
-                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
-                ExifInterface.ORIENTATION_TRANSPOSE -> {
-                    matrix.setRotate(QUARTER_TURN)
-                    matrix.postScale(-1f, 1f)
-                }
-                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(QUARTER_TURN)
-                ExifInterface.ORIENTATION_TRANSVERSE -> {
-                    matrix.setRotate(-QUARTER_TURN)
-                    matrix.postScale(-1f, 1f)
-                }
-                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-QUARTER_TURN)
-                else -> return null
-            }
-            return matrix
-        }
-
         /** Largest power-of-two sample that keeps [size] at least [minWidth] x [minHeight]. */
         fun sampleToFit(size: ImageSize, minWidth: Int, minHeight: Int): Int {
             var sample = 1
@@ -297,8 +275,6 @@ class ImageCodec @Inject constructor(@param:ApplicationContext private val conte
             ImageFormat.WEBP to listOf(Magic(0, "RIFF"), Magic(WEBP_TAG_OFFSET, "WEBP")),
             ImageFormat.HEIF to listOf(Magic(FTYP_OFFSET, "ftyp"))
         )
-        private const val QUARTER_TURN = 90f
-        private const val HALF_TURN = 180f
 
         private val SWAPPING_ORIENTATIONS = setOf(
             ExifInterface.ORIENTATION_TRANSPOSE,

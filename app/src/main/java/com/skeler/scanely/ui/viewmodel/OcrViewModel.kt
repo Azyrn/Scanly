@@ -1,29 +1,24 @@
 package com.skeler.scanely.ui.viewmodel
 
 import android.net.Uri
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skeler.scanely.core.ocr.BatchProgress
 import com.skeler.scanely.core.ocr.OcrResult
 import com.skeler.scanely.core.ocr.TextOcrService
 import com.skeler.scanely.core.text.MarkdownParser
+import com.skeler.scanely.core.text.plainTextAfterEdit
 import com.skeler.scanely.history.data.HistoryManager
+import com.skeler.scanely.history.data.SavedScan
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-private const val TAG = "OcrViewModel"
 
 data class OcrUiState(
     val isProcessing: Boolean = false,
@@ -37,13 +32,13 @@ class OcrViewModel @Inject constructor(
     // Lazy: Home builds this view model in its first composition, on the main thread, and the
     // OCR graph behind TextOcrService (ML Kit, Paddle, an OkHttpClient) is only needed for a scan.
     private val ocrService: Lazy<TextOcrService>,
-    private val historyManager: HistoryManager
+    historyManager: HistoryManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OcrUiState())
     val uiState: StateFlow<OcrUiState> = _uiState.asStateFlow()
 
-    private var savedHistoryId: Deferred<String?>? = null
+    private val savedScan = SavedScan(viewModelScope, historyManager)
 
     private var processingJob: Job? = null
 
@@ -68,20 +63,7 @@ class OcrViewModel @Inject constructor(
             )
 
             if (result is OcrResult.Success && result.text.isNotBlank()) {
-                saveToHistory(result.text, sourceUri)
-            }
-        }
-    }
-
-    private fun saveToHistory(text: String, uri: Uri) {
-        savedHistoryId = viewModelScope.async(Dispatchers.IO) {
-            try {
-                historyManager.saveItem(text, uri.toString()).id
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "History save failed", e)
-                null
+                savedScan.save(result.text, sourceUri)
             }
         }
     }
@@ -96,7 +78,8 @@ class OcrViewModel @Inject constructor(
     fun updateMarkdown(newMarkdown: String) {
         val current = _uiState.value.result
         if (current !is OcrResult.Success) return
-        val plain = MarkdownParser.toPlainText(newMarkdown)
+        val plain = current.markdown?.let { plainTextAfterEdit(current.text, it, newMarkdown) }
+            ?: MarkdownParser.toPlainText(newMarkdown)
         applyEdit(
             current.copy(text = plain, blocks = emptyList(), markdown = newMarkdown),
             plain
@@ -105,23 +88,13 @@ class OcrViewModel @Inject constructor(
 
     private fun applyEdit(result: OcrResult.Success, historyText: String) {
         _uiState.value = _uiState.value.copy(result = result)
-        val pendingId = savedHistoryId ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val id = pendingId.await() ?: return@launch
-                historyManager.updateItemText(id, historyText)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "History text update failed", e)
-            }
-        }
+        savedScan.update(historyText)
     }
 
     fun clearResult() {
         processingJob?.cancel()
         processingJob = null
-        savedHistoryId = null
+        savedScan.forget()
         _uiState.value = OcrUiState()
     }
 }

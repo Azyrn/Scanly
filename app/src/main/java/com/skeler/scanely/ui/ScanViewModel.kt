@@ -21,8 +21,7 @@ import javax.inject.Singleton
 private const val TAG = "ScanViewModel"
 
 data class ScanUiState(
-    val historyText: String? = null,
-    val historyFromAi: Boolean = false
+    val historyText: String? = null
 )
 
 @Singleton
@@ -87,10 +86,10 @@ class ScanViewModel @Inject constructor(
         stateHolder.reset()
     }
 
-    fun setHistoryText(text: String, id: String? = null, fromAi: Boolean = false) {
+    fun setHistoryText(text: String, id: String? = null) {
         historyItemId = id
         stateHolder.update {
-            it.copy(historyText = text, historyFromAi = fromAi)
+            it.copy(historyText = text)
         }
     }
 

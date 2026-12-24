@@ -19,17 +19,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +50,7 @@ import com.skeler.scanely.ui.components.BatchScanProgress
 import com.skeler.scanely.ui.components.EmptyResultContent
 import com.skeler.scanely.ui.components.ExportContent
 import com.skeler.scanely.ui.components.ExtractedTextSection
+import com.skeler.scanely.ui.components.FloatingBackButton
 import com.skeler.scanely.ui.components.PADDLE_EXPORT_FORMATS
 import com.skeler.scanely.ui.components.ResultActionBar
 import com.skeler.scanely.ui.components.ResultExport
@@ -73,6 +69,7 @@ import com.skeler.scanely.ui.components.copyText
 import com.skeler.scanely.ui.components.markdownHeadings
 import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
+import com.skeler.scanely.ui.components.rememberMarkdownPrinter
 import com.skeler.scanely.ui.components.rememberTextExporter
 import com.skeler.scanely.ui.components.rememberTextFindState
 import com.skeler.scanely.ui.components.unavailableFormats
@@ -88,6 +85,7 @@ fun UnifiedResultsScreen() {
 
     val uiState by unifiedViewModel.uiState.collectAsState()
     val exportText = rememberTextExporter(uiState.sourceUri)
+    val printText = rememberMarkdownPrinter()
     val exportFormats = if (uiState.isOfflineOcr) PADDLE_EXPORT_FORMATS else TEXT_EXPORT_FORMATS
 
     // The offline engine's structured Markdown is a second view of the same scan.
@@ -269,31 +267,23 @@ fun UnifiedResultsScreen() {
                     text = visibleText,
                     export = export,
                     onCopy = { copyText(context, it) },
-                    onSaveEdit = { unifiedViewModel.updateExtractedText(it) }
+                    onSaveEdit = if (markdownMode) {
+                        unifiedViewModel::updateMarkdown
+                    } else {
+                        unifiedViewModel::updateExtractedText
+                    }
                 )
             }
         }
 
-        FilledTonalIconButton(
-            onClick = onBack,
-            shape = RoundedCornerShape(16.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(start = 16.dp, top = 8.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.pdf_tools_back))
-        }
+        FloatingBackButton(onBack)
 
         if (showBar && !finding && !textState.editing) {
             ResultMenu(
                 export = export,
                 actions = ResultMenuActions(
                     onFind = { find.open() },
+                    onPrint = { printText(it.text, it.isMarkdown) },
                     quick = quickActions,
                     onQuick = { ActionExecutor.execute(context, it) }
                 )

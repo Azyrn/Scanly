@@ -64,14 +64,7 @@ object DocumentIntents {
             clipData = ClipData.newRawUri("Export", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        if (context !is Activity) send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-        // Sharing genuinely wants the picker, so the chooser leads here — but it falls back to the
-        // bare SEND intent for the ROMs where ACTION_CHOOSER cannot be resolved at all.
-        val chooser = Intent.createChooser(send, context.getString(R.string.pdf_share_chooser)).apply {
-            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        return context.launch(chooser) || context.launch(send)
+        return launchChooserOrSend(context, send)
     }
 
     /**
@@ -95,6 +88,8 @@ object DocumentIntents {
     /** Launches [send] through the share chooser, falling back to the bare intent if that is rejected. */
     private fun launchChooserOrSend(context: Context, send: Intent): Boolean {
         if (context !is Activity) send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Sharing genuinely wants the picker, so the chooser leads here — but it falls back to the
+        // bare SEND intent for the ROMs where ACTION_CHOOSER cannot be resolved at all.
         val chooser = Intent.createChooser(send, context.getString(R.string.pdf_share_chooser)).apply {
             if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }

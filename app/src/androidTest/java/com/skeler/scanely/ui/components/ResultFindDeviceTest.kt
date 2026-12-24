@@ -62,7 +62,7 @@ class ResultFindDeviceTest {
                 }
                 if (find.isOpen) ResultFindBar(find)
             }
-            if (!find.isOpen) ResultMenu(export, ResultMenuActions(onFind = { find.open() }))
+            if (!find.isOpen) ResultMenu(export, ResultMenuActions(onFind = { find.open() }, onPrint = {}))
         }
     }
 

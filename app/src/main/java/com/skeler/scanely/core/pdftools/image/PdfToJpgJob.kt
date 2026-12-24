@@ -21,6 +21,7 @@ import com.skeler.scanely.core.pdftools.ToolNote
 import com.skeler.scanely.core.pdftools.ToolOutput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
+import com.skeler.scanely.core.pdftools.engineFailure
 import com.skeler.scanely.core.pdftools.imagetools.ImageCodec
 import com.skeler.scanely.core.pdftools.isOutOfSpace
 import kotlinx.coroutines.CoroutineStart
@@ -195,7 +196,7 @@ class PdfToJpgJob internal constructor(
             end,
             seen.toArray(),
             maxPixels()
-        ) ?: throw engineFailure(Qpdf.nativeLastError())
+        ) ?: throw engineFailure("extract", Qpdf.nativeLastError())
         try {
             parseChunk(JSONObject(json), seen)
         } catch (e: JSONException) {
@@ -344,16 +345,6 @@ class PdfToJpgJob internal constructor(
         if (!ok) {
             file.delete()
             throw ToolException(ToolFailure.Failed("image encoder refused the bitmap"))
-        }
-    }
-
-    /** qpdf names the failing file and object, never content; a full disk is the user's to fix. */
-    private fun engineFailure(message: String): ToolException {
-        Log.w(TAG, "extract failed: $message")
-        return if (IOException(message).isOutOfSpace()) {
-            ToolException(ToolFailure.LowStorage)
-        } else {
-            ToolException(ToolFailure.Failed(message))
         }
     }
 

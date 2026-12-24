@@ -389,17 +389,9 @@ fun PageEditorScreen(startIndex: Int) {
 
     if (showPaywall) {
         val paywallViewModel: PaywallViewModel = hiltViewModel(activity)
-        val paywallState by paywallViewModel.state.collectAsState()
         PaywallSheet(
-            state = paywallState,
-            onDismiss = {
-                showPaywall = false
-                paywallViewModel.consumeMessage()
-            },
-            onRedeem = { key -> paywallViewModel.redeem(key) },
-            onRestore = { paywallViewModel.restorePurchase() },
-            onConfirmEmail = { paywallViewModel.confirmEmail() },
-            onRetry = { paywallViewModel.refresh() },
+            viewModel = paywallViewModel,
+            onDismiss = { showPaywall = false },
             reason = stringResource(R.string.pe_paywall_reason_text),
             isFeatureLock = true
         )

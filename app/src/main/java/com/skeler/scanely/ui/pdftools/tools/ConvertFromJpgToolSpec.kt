@@ -24,6 +24,7 @@ import com.skeler.scanely.core.pdftools.ToolJobInput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.imagetools.ConvertFromJpgJob
 import com.skeler.scanely.core.pdftools.imagetools.ImageTarget
+import com.skeler.scanely.ui.pdftools.SelectableRow
 import com.skeler.scanely.ui.pdftools.ToolOptionsState
 import com.skeler.scanely.ui.pdftools.ToolSpec
 import dagger.Binds
@@ -45,7 +46,7 @@ class ConvertFromJpgToolSpec @Inject constructor(private val job: ConvertFromJpg
         Column(verticalArrangement = Arrangement.spacedBy(IMAGE_SECTION_GAP)) {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(IMAGE_SECTION_GAP)) {
                 TARGET_CHOICES.forEach { (value, title, body) ->
-                    ImageChoiceRow(
+                    SelectableRow(
                         title = stringResource(title),
                         body = stringResource(body),
                         selected = target == value,

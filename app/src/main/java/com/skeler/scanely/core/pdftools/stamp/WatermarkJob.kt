@@ -20,11 +20,11 @@ import android.util.Log
 import androidx.core.graphics.withTranslation
 import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
+import com.skeler.scanely.core.image.orientationMatrix
 import com.skeler.scanely.core.pdftools.ToolException
 import com.skeler.scanely.core.pdftools.ToolFailure
 import com.skeler.scanely.core.pdftools.ToolJobInput
 import com.skeler.scanely.core.pdftools.ToolResult
-import com.skeler.scanely.core.pdftools.imagetools.ImageCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -148,7 +148,7 @@ class WatermarkJob @Inject constructor(
     }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
 
     private fun upright(bitmap: Bitmap, orientation: Int): Bitmap {
-        val matrix = ImageCodec.orientationMatrix(orientation) ?: return bitmap
+        val matrix = orientationMatrix(orientation) ?: return bitmap
         val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
         if (turned !== bitmap) bitmap.recycle()
         return turned

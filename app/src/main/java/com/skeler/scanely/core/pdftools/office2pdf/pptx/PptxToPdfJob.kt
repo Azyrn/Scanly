@@ -23,6 +23,7 @@ import com.skeler.scanely.core.pdftools.ToolOutput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.ToolWorkspace
 import com.skeler.scanely.core.pdftools.isOutOfSpace
+import com.skeler.scanely.core.pdftools.requireOk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -242,7 +243,10 @@ class PptxToPdfJob @Inject constructor(
             return
         }
         workspace.requireSpace(parts.sumOf { it.length() })
-        mergeError(qpdf.merge(parts, output))?.let { throw it }
+        val result = qpdf.merge(parts, output)
+        // The parts are ours and have no password, so asking for one is a fault, not the user's to fix.
+        if (result == QpdfResult.WrongPassword) throw ToolException(ToolFailure.Failed("merge asked for a password"))
+        result.requireOk("joining chunks")
     }
 
     /** A rename can fail across mount points; a copy then does the same job. */
@@ -252,22 +256,6 @@ class PptxToPdfJob @Inject constructor(
         } catch (e: IOException) {
             val failure = if (e.isOutOfSpace()) ToolFailure.LowStorage else ToolFailure.Failed("copy")
             throw ToolException(failure, e)
-        }
-    }
-
-    private fun mergeError(result: QpdfResult): ToolException? = when (result) {
-        QpdfResult.Ok -> null
-        QpdfResult.WrongPassword -> ToolException(ToolFailure.Failed("merge asked for a password"))
-        is QpdfResult.Failed -> mergeFailure(result.message)
-        is QpdfResult.BadUsage -> mergeFailure(result.message)
-    }
-
-    private fun mergeFailure(message: String): ToolException {
-        Log.w(TAG, "joining chunks failed: $message")
-        return if (IOException(message).isOutOfSpace()) {
-            ToolException(ToolFailure.LowStorage)
-        } else {
-            ToolException(ToolFailure.Failed(message))
         }
     }
 

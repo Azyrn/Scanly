@@ -753,17 +753,9 @@ fun HomeScreen() {
 
     if (showPaywall) {
         PaywallSheet(
-            state = paywallState,
-            onDismiss = {
-                showPaywall = false
-                paywallViewModel.consumeMessage()
-            },
-            onRedeem = { key -> paywallViewModel.redeem(key) },
-            onRestore = { paywallViewModel.restorePurchase() },
-            onConfirmEmail = { paywallViewModel.confirmEmail() },
-            onRetry = { paywallViewModel.refresh() },
-            canWatchAd = paywallState.canWatchAd,
-            onWatchAd = { paywallViewModel.watchAd(activity) }
+            viewModel = paywallViewModel,
+            onDismiss = { showPaywall = false },
+            adActivity = activity
         )
     }
 

@@ -38,14 +38,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -76,6 +72,7 @@ import com.skeler.scanely.settings.data.SettingsKeys
 import com.skeler.scanely.settings.domain.model.HomeBackdropStyle
 import com.skeler.scanely.settings.presentation.viewmodel.SettingsViewModel
 import com.skeler.scanely.ui.components.ConnectedGroup
+import com.skeler.scanely.ui.components.FloatingBackButton
 import com.skeler.scanely.ui.components.GroupPosition
 import com.skeler.scanely.ui.components.HomeBackdrop
 import com.skeler.scanely.ui.components.PaletteChip
@@ -283,23 +280,7 @@ fun LookAndFeelScreen(
             }
         }
 
-        FilledTonalIconButton(
-            onClick = { navigator.back() },
-            shape = BACK_SHAPE,
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(start = BACK_INSET_START, top = BACK_INSET_TOP)
-        ) {
-            Icon(
-                Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.pdf_tools_back)
-            )
-        }
+        FloatingBackButton(navigator::back, start = 12.dp)
     }
 }
 
@@ -308,9 +289,6 @@ private val TITLE_PADDING_V = 14.dp
 
 // Keeps a long translated title clear of the back button on both sides, so it stays centred.
 private val TITLE_PADDING_H = 72.dp
-private val BACK_SHAPE = RoundedCornerShape(16.dp)
-private val BACK_INSET_START = 12.dp
-private val BACK_INSET_TOP = 8.dp
 
 /** A live, scaled-down home background with its name; the whole tile and label pick it. */
 @Composable

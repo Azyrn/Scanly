@@ -33,6 +33,7 @@ import com.skeler.scanely.core.pdftools.ToolJobInput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.imagetools.ResizeImageJob
 import com.skeler.scanely.core.pdftools.imagetools.ResizeMode
+import com.skeler.scanely.ui.pdftools.SelectableRow
 import com.skeler.scanely.ui.pdftools.ToolOptionsState
 import com.skeler.scanely.ui.pdftools.ToolSpec
 import dagger.Binds
@@ -65,13 +66,13 @@ class ResizeImageToolSpec @Inject constructor(private val job: ResizeImageJob) :
 
         Column(verticalArrangement = Arrangement.spacedBy(IMAGE_SECTION_GAP)) {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(IMAGE_SECTION_GAP)) {
-                ImageChoiceRow(
+                SelectableRow(
                     title = stringResource(R.string.pdf_tool_img_resize_by_percent),
                     body = null,
                     selected = !bySize,
                     onSelect = { bySize = false }
                 )
-                ImageChoiceRow(
+                SelectableRow(
                     title = stringResource(R.string.pdf_tool_img_resize_by_size),
                     body = null,
                     selected = bySize,

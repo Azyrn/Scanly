@@ -151,7 +151,6 @@ fun PdfStudioScreen() {
     var confirmLeave by remember { mutableStateOf(false) }
 
     val paywallViewModel: PaywallViewModel = hiltViewModel(activity)
-    val paywallState by paywallViewModel.state.collectAsStateWithLifecycle()
 
     // Saving can finish with "close when done"; leaving is then driven by the save, not by a tap.
     LaunchedEffect(state.isClosed) {
@@ -331,15 +330,8 @@ fun PdfStudioScreen() {
 
     if (showPaywall) {
         PaywallSheet(
-            state = paywallState,
-            onDismiss = {
-                showPaywall = false
-                paywallViewModel.consumeMessage()
-            },
-            onRedeem = { key -> paywallViewModel.redeem(key) },
-            onRestore = { paywallViewModel.restorePurchase() },
-            onConfirmEmail = { paywallViewModel.confirmEmail() },
-            onRetry = { paywallViewModel.refresh() },
+            viewModel = paywallViewModel,
+            onDismiss = { showPaywall = false },
             reason = stringResource(R.string.pe_paywall_reason_studio),
             isFeatureLock = true
         )

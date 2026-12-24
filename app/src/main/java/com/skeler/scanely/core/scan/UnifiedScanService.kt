@@ -23,9 +23,9 @@ import com.skeler.scanely.core.common.UriNames
 import com.skeler.scanely.core.image.orientBitmap
 import com.skeler.scanely.core.ocr.OcrBatchBuilder
 import com.skeler.scanely.core.ocr.OcrResult
-import com.skeler.scanely.core.ocr.TextBlockData
 import com.skeler.scanely.core.ocr.TextOcrEngine
 import com.skeler.scanely.core.ocr.TextOcrService
+import com.skeler.scanely.core.ocr.toOcrResult
 import com.skeler.scanely.settings.data.SettingsKeys
 import com.skeler.scanely.settings.domain.repository.SettingsRepository
 import dagger.Lazy
@@ -169,41 +169,7 @@ class UnifiedScanService @Inject constructor(
     private suspend fun recognizeText(inputImage: InputImage): OcrResult =
         suspendCancellableCoroutine { continuation ->
             textRecognizer.process(inputImage)
-                .addOnSuccessListener { visionText ->
-                    if (visionText.text.isBlank()) {
-                        continuation.resume(OcrResult.Empty)
-                        return@addOnSuccessListener
-                    }
-
-                    val blocks = visionText.textBlocks.map { block ->
-                        TextBlockData(
-                            text = block.text,
-                            boundingBoxLeft = block.boundingBox?.left ?: 0,
-                            boundingBoxTop = block.boundingBox?.top ?: 0,
-                            boundingBoxRight = block.boundingBox?.right ?: 0,
-                            boundingBoxBottom = block.boundingBox?.bottom ?: 0
-                        )
-                    }
-
-                    val allConfidences = visionText.textBlocks.flatMap { block ->
-                        block.lines.flatMap { line ->
-                            line.elements.mapNotNull { it.confidence }
-                        }
-                    }
-                    val avgConfidence = if (allConfidences.isNotEmpty()) {
-                        allConfidences.average().toFloat()
-                    } else {
-                        1.0f
-                    }
-
-                    continuation.resume(
-                        OcrResult.Success(
-                            text = visionText.text,
-                            blocks = blocks,
-                            confidence = avgConfidence
-                        )
-                    )
-                }
+                .addOnSuccessListener { visionText -> continuation.resume(visionText.toOcrResult()) }
                 .addOnFailureListener { e ->
                     Log.e(TAG, "Text recognition failed", e)
                     continuation.resume(OcrResult.Error(e.message ?: context.getString(R.string.ocr_err_recognition)))

@@ -108,7 +108,7 @@ class MlKitOcrService @Inject constructor(
     }
 }
 
-private fun Text.toOcrResult(): OcrResult {
+internal fun Text.toOcrResult(): OcrResult {
     if (text.isBlank()) return OcrResult.Empty
 
     val blocks = textBlocks.map { block ->

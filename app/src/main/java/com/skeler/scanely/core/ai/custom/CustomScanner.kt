@@ -2,11 +2,11 @@ package com.skeler.scanely.core.ai.custom
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
-import androidx.core.graphics.scale
 import com.skeler.scanely.core.ai.ScanExtraction
+import com.skeler.scanely.core.image.decodeUpright
+import com.skeler.scanely.core.image.fitWithin
 import com.skeler.scanely.core.network.CustomProviderApi
 import com.skeler.scanely.core.network.TolerantJson
 import com.skeler.scanely.core.ocr.PdfRendererHelper
@@ -183,21 +183,9 @@ internal class CustomScanner @Inject constructor(
         }
     }
 
-    /**
-     * Decoded at a power-of-two subsample, as `PayloadFactory` does. Decoded whole, a 50-200 MP camera
-     * photo needs 200-800 MB, and the OutOfMemoryError that follows is no Exception: it crashes the app.
-     */
     private fun renderImage(uri: Uri): PageResult {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        val longest = maxOf(bounds.outWidth, bounds.outHeight)
-        if (longest <= 0) return PageResult.Unsupported("Couldn't read that image.")
-        var sample = 1
-        while (longest / sample > MAX_IMAGE_DIMENSION * 2) sample *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        val bitmap = context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, options)
-        } ?: return PageResult.Unsupported("Couldn't read that image.")
+        val bitmap = context.contentResolver.decodeUpright(uri, MAX_IMAGE_DIMENSION)
+            ?: return PageResult.Unsupported("Couldn't read that image.")
         return PageResult.Rendered(listOf(encode(bitmap).also { bitmap.recycle() }))
     }
 
@@ -249,21 +237,11 @@ internal class CustomScanner @Inject constructor(
     }
 
     private fun encode(bitmap: Bitmap): String {
-        val scaled = downscale(bitmap)
+        val scaled = bitmap.fitWithin(MAX_IMAGE_DIMENSION)
         val output = ByteArrayOutputStream()
         scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
         if (scaled !== bitmap) scaled.recycle()
         return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
-    }
-
-    private fun downscale(bitmap: Bitmap): Bitmap {
-        val maxDim = maxOf(bitmap.width, bitmap.height)
-        if (maxDim <= MAX_IMAGE_DIMENSION) return bitmap
-        val ratio = MAX_IMAGE_DIMENSION.toFloat() / maxDim
-        return bitmap.scale(
-            (bitmap.width * ratio).toInt().coerceAtLeast(1),
-            (bitmap.height * ratio).toInt().coerceAtLeast(1)
-        )
     }
 
     internal companion object {

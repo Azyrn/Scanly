@@ -6,32 +6,23 @@
  */
 package com.skeler.scanely.ui.pdftools.tools
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.skeler.scanely.R
 import com.skeler.scanely.core.pdftools.PdfTool
@@ -41,6 +32,7 @@ import com.skeler.scanely.core.pdftools.ToolJobInput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.image.JpgQuality
 import com.skeler.scanely.core.pdftools.image.PdfToJpgJob
+import com.skeler.scanely.ui.pdftools.SelectableRow
 import com.skeler.scanely.ui.pdftools.ToolOptionsState
 import com.skeler.scanely.ui.pdftools.ToolSpec
 import dagger.Binds
@@ -69,13 +61,13 @@ class PdfToJpgToolSpec @Inject constructor(private val job: PdfToJpgJob) : ToolS
                 modifier = Modifier.selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(ROW_GAP)
             ) {
-                ChoiceRow(
+                SelectableRow(
                     title = stringResource(R.string.pdf_tool_jpg_mode_pages),
                     body = stringResource(R.string.pdf_tool_jpg_mode_pages_body),
                     selected = mode == PdfToJpgMode.PAGES,
                     onSelect = { mode = PdfToJpgMode.PAGES }
                 )
-                ChoiceRow(
+                SelectableRow(
                     title = stringResource(R.string.pdf_tool_jpg_mode_extract),
                     body = stringResource(R.string.pdf_tool_jpg_mode_extract_body),
                     selected = mode == PdfToJpgMode.EXTRACT,
@@ -139,32 +131,6 @@ abstract class PdfToJpgToolModule {
     @IntoMap
     @PdfToolKey(PdfTool.PDF_TO_JPG)
     abstract fun bind(spec: PdfToJpgToolSpec): ToolSpec
-}
-
-/** A radio row with a title and an explanation, matching the Compress level rows. */
-@Composable
-private fun ChoiceRow(title: String, body: String, selected: Boolean, onSelect: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = CARD_SHAPE,
-        color = if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
-        border = BorderStroke(BORDER_WIDTH, if (selected) colors.primary else colors.outlineVariant),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CARD_SHAPE)
-            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = ROW_PADDING_H, vertical = ROW_PADDING_V),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RadioButton(selected = selected, onClick = null)
-            Column(Modifier.padding(start = ROW_PADDING_H)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
-        }
-    }
 }
 
 private val QUALITY_CHOICES = listOf(

@@ -7,6 +7,7 @@
 package com.skeler.scanely.core.pdftools.imagetools
 
 import android.graphics.Bitmap
+import com.skeler.scanely.core.image.orientationMatrix
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -369,7 +370,7 @@ internal class TiffDecoder(
         alpha shl ALPHA_SHIFT or (red shl RED_SHIFT) or (green shl BYTE_BITS) or blue
 
     private fun upright(bitmap: Bitmap): Bitmap {
-        val matrix = ImageCodec.orientationMatrix(page.int(TiffTag.ORIENTATION, 1)) ?: return bitmap
+        val matrix = orientationMatrix(page.int(TiffTag.ORIENTATION, 1)) ?: return bitmap
         val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, false)
         if (turned !== bitmap) bitmap.recycle()
         return turned

@@ -24,6 +24,7 @@ import com.skeler.scanely.core.pdftools.ToolInput
 import com.skeler.scanely.core.pdftools.ToolJobInput
 import com.skeler.scanely.core.pdftools.ToolResult
 import com.skeler.scanely.core.pdftools.imagetools.CompressImageJob
+import com.skeler.scanely.ui.pdftools.SelectableRow
 import com.skeler.scanely.ui.pdftools.ToolOptionsState
 import com.skeler.scanely.ui.pdftools.ToolSpec
 import dagger.Binds
@@ -51,7 +52,7 @@ class CompressImageToolSpec @Inject constructor(private val job: CompressImageJo
         Column(verticalArrangement = Arrangement.spacedBy(IMAGE_SECTION_GAP)) {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(IMAGE_SECTION_GAP)) {
                 QUALITY_CHOICES.forEach { (value, title, body) ->
-                    ImageChoiceRow(
+                    SelectableRow(
                         title = stringResource(title),
                         body = stringResource(body),
                         selected = quality == value,

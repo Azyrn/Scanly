@@ -187,7 +187,7 @@ fun HistoryScreen() {
                         HistoryItemCard(
                             item = item,
                             onClick = {
-                                scanViewModel.setHistoryText(item.text, item.id)
+                                scanViewModel.setHistoryText(item.text, item.id, item.fromAi)
                                 navigator.go(Destination.Results)
                             }
                         )

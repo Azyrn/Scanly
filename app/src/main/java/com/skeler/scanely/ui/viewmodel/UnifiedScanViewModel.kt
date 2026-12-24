@@ -13,8 +13,6 @@ import com.skeler.scanely.core.ocr.TextBlockData
 import com.skeler.scanely.core.ocr.scanFailureMessage
 import com.skeler.scanely.core.scan.UnifiedScanResult
 import com.skeler.scanely.core.scan.UnifiedScanService
-import com.skeler.scanely.core.text.FixedText
-import com.skeler.scanely.core.text.TextFixes
 import com.skeler.scanely.history.data.HistoryManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -100,32 +98,14 @@ class UnifiedScanViewModel @Inject constructor(
         }
     }
 
-    fun updateExtractedText(text: String) = replaceText(text, markdown = null)
-
-    /** Corrects the text and its Markdown each in its own lines: neither can be made from the other whole. */
-    fun applyFixes(fixed: FixedText) {
-        val scanned = _uiState.value
-        val markdown = scanned.markdown?.let { TextFixes.carryOver(fixed.fixes, scanned.extractedText.orEmpty(), it) }
-        replaceText(fixed.text, markdown)
-    }
-
-    // Boxes describe the scan, not the edit: they go, with the Paddle-only export formats they backed.
-    private fun replaceText(text: String, markdown: String?) {
+    fun updateExtractedText(text: String) {
+        // Boxes and structured Markdown describe the scan, not the edit — drop them,
+        // and stop offering the Paddle-only export formats they backed.
         _uiState.value = _uiState.value.copy(
             extractedText = text,
             textBlocks = emptyList(),
-            markdown = markdown,
+            markdown = null,
             isOfflineOcr = false
-        )
-    }
-
-    /** Puts back the text of [state], with the structure an edit dropped. */
-    fun restoreText(state: UnifiedScanUiState) {
-        _uiState.value = _uiState.value.copy(
-            extractedText = state.extractedText,
-            textBlocks = state.textBlocks,
-            markdown = state.markdown,
-            isOfflineOcr = state.isOfflineOcr
         )
     }
 

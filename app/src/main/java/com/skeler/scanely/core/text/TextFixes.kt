@@ -43,26 +43,6 @@ object TextFixes {
     }
 
     /**
-     * [other] with the [fixes] made to [text], for a second copy of the same scan whose lines are not
-     * the same ones: Markdown joins some, and leaves out page headers. A fix goes to the line that says
-     * what its own line said, or to the only one with the word.
-     */
-    fun carryOver(fixes: List<TextFix>, text: String, other: String): String {
-        val said = text.split("\n").map(::letters)
-        val before = other.split("\n")
-        val lines = before.toMutableList()
-        val saidThere = before.map(::letters)
-        fixes.forEach { fix ->
-            val here = said[fix.line - 1]
-            val holders = before.indices.filter { replaceWords(before[it], fix.from, fix.to) != before[it] }
-            holders.filter { here in saidThere[it] || saidThere[it] in here }
-                .ifEmpty { holders.takeIf { it.size == 1 }.orEmpty() }
-                .forEach { lines[it] = replaceWords(lines[it], fix.from, fix.to) }
-        }
-        return lines.joinToString("\n")
-    }
-
-    /**
      * [fix] on the line it names, or on the only one near it that has the word: a model can miscount by a
      * row. It can also misspell the damage it quotes (confirrmed for confirrned), so last comes the one
      * word of its line that is nearly what it quotes.
@@ -128,8 +108,6 @@ object TextFixes {
 }
 
 private fun marks(text: String) = text.filter { it in MARKDOWN_MARKS }
-
-private fun letters(text: String) = text.filter { it.isLetterOrDigit() }
 
 /**
  * Whether every amount, date, code and address stays as it is, and none is new, when [to] replaces

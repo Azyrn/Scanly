@@ -7,9 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.skeler.scanely.core.ocr.BatchProgress
 import com.skeler.scanely.core.ocr.OcrResult
 import com.skeler.scanely.core.ocr.TextOcrService
-import com.skeler.scanely.core.text.FixedText
 import com.skeler.scanely.core.text.MarkdownParser
-import com.skeler.scanely.core.text.TextFixes
 import com.skeler.scanely.history.data.HistoryManager
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -104,17 +102,6 @@ class OcrViewModel @Inject constructor(
             plain
         )
     }
-
-    /** Corrects the text and its Markdown each in its own lines: neither can be made from the other whole. */
-    fun applyFixes(fixed: FixedText) {
-        val current = _uiState.value.result
-        if (current !is OcrResult.Success) return
-        val markdown = current.markdown?.let { TextFixes.carryOver(fixed.fixes, current.text, it) }
-        applyEdit(current.copy(text = fixed.text, blocks = emptyList(), markdown = markdown), fixed.text)
-    }
-
-    /** Puts back a result an edit replaced, with the structure the edit dropped. */
-    fun restore(result: OcrResult.Success) = applyEdit(result, result.text)
 
     private fun applyEdit(result: OcrResult.Success, historyText: String) {
         _uiState.value = _uiState.value.copy(result = result)

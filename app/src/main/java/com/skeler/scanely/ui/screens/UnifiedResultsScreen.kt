@@ -33,7 +33,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,16 +49,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.skeler.scanely.R
 import com.skeler.scanely.core.actions.ActionExecutor
 import com.skeler.scanely.core.actions.ScanAction
-import com.skeler.scanely.core.ai.AiFeature
-import com.skeler.scanely.navigation.Destination
 import com.skeler.scanely.navigation.LocalNavigator
 import com.skeler.scanely.navigation.OnScreenExit
-import com.skeler.scanely.ui.ScanViewModel
 import com.skeler.scanely.ui.components.BatchScanProgress
 import com.skeler.scanely.ui.components.EmptyResultContent
 import com.skeler.scanely.ui.components.ExportContent
 import com.skeler.scanely.ui.components.ExtractedTextSection
-import com.skeler.scanely.ui.components.FixTextStrip
 import com.skeler.scanely.ui.components.PADDLE_EXPORT_FORMATS
 import com.skeler.scanely.ui.components.ResultActionBar
 import com.skeler.scanely.ui.components.ResultExport
@@ -81,8 +76,6 @@ import com.skeler.scanely.ui.components.rememberExtractedTextState
 import com.skeler.scanely.ui.components.rememberTextExporter
 import com.skeler.scanely.ui.components.rememberTextFindState
 import com.skeler.scanely.ui.components.unavailableFormats
-import com.skeler.scanely.ui.viewmodel.AiScanViewModel
-import com.skeler.scanely.ui.viewmodel.FixTextViewModel
 import com.skeler.scanely.ui.viewmodel.UnifiedScanViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,24 +113,6 @@ fun UnifiedResultsScreen() {
     }
     val export = ResultExport(preview, exportFormats, disabledFormats, exportText)
 
-    val aiViewModel: AiScanViewModel = hiltViewModel(activity)
-    val scanViewModel: ScanViewModel = hiltViewModel(activity)
-    val offeredFeatures by aiViewModel.offeredFeatures.collectAsState()
-    val fixer: FixTextViewModel = hiltViewModel()
-    val fixState by fixer.state.collectAsState()
-    // The structured view is corrected, and the plain one made from it, so the scan keeps both.
-    val onFixText: () -> Unit = {
-        scanViewModel.triggerAiWithRateLimit {
-            fixer.fix(extracted) { fixed ->
-                val scanned = unifiedViewModel.uiState.value
-                unifiedViewModel.applyFixes(fixed)
-                val undo = { unifiedViewModel.restoreText(scanned) }
-                undo
-            }
-        }
-    }
-    FixTextSheets(fixer, scanViewModel, onSignIn = { navigator.go(Destination.Auth) })
-
     val find = rememberTextFindState()
     val onBack: () -> Unit = { if (find.isOpen) find.close() else navigator.back() }
 
@@ -173,8 +148,6 @@ fun UnifiedResultsScreen() {
     val showBar = phase == UnifiedPhase.CONTENT && sections.showText
     val finding = showBar && find.isOpen
     BackHandler(enabled = finding, onBack = find::close)
-    // An edit starts from the text on screen, so a correction must not land in it, or be undone over it.
-    LaunchedEffect(textState.editing) { if (textState.editing) fixer.dismiss() }
 
     Box(
         modifier = Modifier
@@ -291,12 +264,6 @@ fun UnifiedResultsScreen() {
             if (finding) {
                 ResultFindBar(find)
             } else if (showBar) {
-                FixTextStrip(
-                    state = fixState,
-                    onUndo = fixer::undo,
-                    onDismiss = fixer::dismiss,
-                    onShow = find::open
-                )
                 ResultActionBar(
                     state = textState,
                     text = visibleText,
@@ -327,7 +294,6 @@ fun UnifiedResultsScreen() {
                 export = export,
                 actions = ResultMenuActions(
                     onFind = { find.open() },
-                    onFixText = onFixText.takeIf { AiFeature.FIX_TEXT in offeredFeatures },
                     quick = quickActions,
                     onQuick = { ActionExecutor.execute(context, it) }
                 )

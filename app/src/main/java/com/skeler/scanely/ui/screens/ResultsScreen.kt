@@ -127,6 +127,7 @@ fun ResultsScreen() {
     }
     val primaryResultText = historyText ?: aiResultText ?: ocrResultText
     val isAiResult = aiResultText != null
+    val isAiScan = if (historyText != null) scanState.historyFromAi else isAiResult
 
     val cachedLanguages = aiState.translationCache.keys.toList()
     val currentLanguage = aiState.currentLanguage
@@ -214,18 +215,13 @@ fun ResultsScreen() {
                 fixer.fix(displayText) { fixed ->
                     val undo: () -> Unit
                     when {
-                        currentLanguage != null || (historyText == null && isAiResult) -> {
+                        currentLanguage != null || historyText == null -> {
                             undo = { aiViewModel.updateText(displayText, currentLanguage) }
                             aiViewModel.updateText(fixed.text, currentLanguage)
                         }
-                        historyText != null -> {
+                        else -> {
                             undo = { scanViewModel.updateHistoryText(displayText) }
                             scanViewModel.updateHistoryText(fixed.text)
-                        }
-                        else -> {
-                            val scanned = ocrState.result as? OcrResult.Success
-                            undo = { scanned?.let(ocrViewModel::restore) }
-                            ocrViewModel.applyFixes(fixed)
                         }
                     }
                     undo
@@ -561,7 +557,7 @@ fun ResultsScreen() {
                 export = export,
                 actions = ResultMenuActions(
                     onFind = { find.open() },
-                    onFixText = onFixText.takeIf { AiFeature.FIX_TEXT in offeredFeatures },
+                    onFixText = onFixText.takeIf { isAiScan && AiFeature.FIX_TEXT in offeredFeatures },
                     onPrint = { printText(it.text, it.isMarkdown) },
                     onRescan = onRescan.takeIf { showRescan }
                 )

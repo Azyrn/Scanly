@@ -19,7 +19,9 @@ data class HistoryItem(
     val id: String = UUID.randomUUID().toString(),
     val text: String,
     val imageUri: String,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    /** Read by AI, not the offline engine. False as well for scans saved before this was recorded. */
+    val fromAi: Boolean = false
 )
 
 /** Returns null for malformed JSON; an empty list represents a valid empty history. */
@@ -34,7 +36,8 @@ internal fun parseHistoryJson(json: String): List<HistoryItem>? {
                     id = obj.optString("id", UUID.randomUUID().toString()),
                     text = obj.optString("text"),
                     imageUri = obj.optString("imageUri"),
-                    timestamp = obj.optLong("timestamp", System.currentTimeMillis())
+                    timestamp = obj.optLong("timestamp", System.currentTimeMillis()),
+                    fromAi = obj.optBoolean("fromAi")
                 )
             )
         }
@@ -52,6 +55,7 @@ internal fun historyToJson(items: List<HistoryItem>): String {
             put("text", item.text)
             put("imageUri", item.imageUri)
             put("timestamp", item.timestamp)
+            put("fromAi", item.fromAi)
         }
         jsonArray.put(obj)
     }
@@ -79,8 +83,8 @@ class HistoryManager @Inject constructor(
      */
     private val lock = Any()
 
-    fun saveItem(text: String, imageUri: String): HistoryItem {
-        val item = HistoryItem(text = text, imageUri = imageUri)
+    fun saveItem(text: String, imageUri: String, fromAi: Boolean = false): HistoryItem {
+        val item = HistoryItem(text = text, imageUri = imageUri, fromAi = fromAi)
         synchronized(lock) {
             val currentList = getHistory().toMutableList()
             currentList.add(0, item)

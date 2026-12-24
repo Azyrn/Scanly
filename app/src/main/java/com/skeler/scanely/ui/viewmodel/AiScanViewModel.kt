@@ -275,7 +275,7 @@ class AiScanViewModel @Inject constructor(
     private fun saveToHistory(text: String, uri: Uri?) {
         savedHistoryId = viewModelScope.async(Dispatchers.IO) {
             try {
-                historyManager.saveItem(text, uri?.toString().orEmpty()).id
+                historyManager.saveItem(text, uri?.toString().orEmpty(), fromAi = true).id
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

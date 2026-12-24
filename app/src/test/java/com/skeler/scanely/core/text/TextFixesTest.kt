@@ -70,17 +70,6 @@ class TextFixesTest {
     }
 
     @Test
-    fun `fixes reach the markdown copy, whose lines are others, and touch nothing else in it`() {
-        val text = "RENTAL AGREEMENT\nThis agreernent starts\nin tbe month.\nSign tbe form\nItern\nQty"
-        val markdown = "This **agreernent** starts in tbe month.\n\n- Sign tbe form\n\n| Itern | Qty |\n|---|---|"
-        val fixes = listOf(TextFix(2, "agreernent", "agreement"), TextFix(3, "tbe", "the"), TextFix(5, "Itern", "Item"))
-        assertEquals(
-            "This **agreement** starts in the month.\n\n- Sign tbe form\n\n| Item | Qty |\n|---|---|",
-            TextFixes.carryOver(fixes, text, markdown)
-        )
-    }
-
-    @Test
     fun `a short word is repaired by its shape, not swapped for another`() {
         assertEquals("my car", fixed("rny car", """[1,"rny","my"]""").text)
         assertEquals("he is home", fixed("he is home", """[1,"is","at"]""").text)

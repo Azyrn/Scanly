@@ -110,3 +110,6 @@
 -dontwarn com.tom_roush.fontbox.**
 -dontwarn java.awt.**
 -dontwarn javax.imageio.**
+
+# play:review-ktx 2.0.2 puts this annotation on a parameter but does not ship its class; nothing reads it.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite

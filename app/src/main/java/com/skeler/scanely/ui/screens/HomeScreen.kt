@@ -85,6 +85,7 @@ import com.skeler.scanely.core.ai.showsAiScanCard
 import com.skeler.scanely.core.common.LocalDarkMode
 import com.skeler.scanely.core.common.LocalSettings
 import com.skeler.scanely.core.network.MeResponse
+import com.skeler.scanely.core.review.ReviewPromptEffect
 import com.skeler.scanely.core.update.PlayUpdate
 import com.skeler.scanely.core.update.PlayUpdateState
 import com.skeler.scanely.core.update.rememberPlayUpdate
@@ -453,6 +454,7 @@ fun HomeScreen() {
             if (result == SnackbarResult.ActionPerformed) playUpdate.restart()
         }
     }
+    ReviewPromptEffect(enabled = !showUpdateNotes && !updateDownloaded)
 
     // The backdrop sits behind a see-through Scaffold and top bar; with it off this is the plain background.
     val backdrop = LocalSettings.current.homeBackdrop

@@ -19,6 +19,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.skeler.scanely.core.review.recordFileSaved
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -41,6 +42,7 @@ internal fun saveOneToGallery(context: Context, bitmap: Bitmap, displayName: Str
         null
     } ?: return false
     return writeGalleryImage(resolver, uri, bitmap, values, displayName)
+        .also { saved -> if (saved) recordFileSaved(context) }
 }
 
 /** The MediaStore row for a new gallery JPEG; null when the pre-Q album folder can't be made. */
@@ -104,7 +106,7 @@ internal fun exportToDownloads(
     exportToMediaStoreDownloads(context.contentResolver, displayName, mimeType, write)
 } else {
     exportToLegacyDownloads(context, displayName, write)
-}
+}.also { recordFileSaved(context) }
 
 @RequiresApi(Build.VERSION_CODES.Q)
 private fun exportToMediaStoreDownloads(

@@ -4,8 +4,10 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
@@ -53,6 +55,9 @@ private const val TAG = "PlayUpdate"
 /** The Play listing's id; debug builds carry a ".debug" suffix that has no listing. */
 private const val PLAY_LISTING_ID = "com.skeler.scanely"
 
+/** The Play Store app, as the installer Android records. */
+private const val PLAY_STORE_PACKAGE = "com.android.vending"
+
 /** Where Play's in-app update stands for this install. */
 sealed interface PlayUpdateState {
     data object None : PlayUpdateState
@@ -65,12 +70,15 @@ sealed interface PlayUpdateState {
 
 class PlayUpdate(
     val state: PlayUpdateState,
-    /** GitHub release notes for the versions Play is offering; empty until fetched, or when none. */
+    /** GitHub release notes for the versions on offer; empty until fetched, or when none. */
     val notes: List<ReleaseNote>,
     /** True once per offered version, so the notes open by themselves only the first time. */
     val notesUnseen: Boolean,
     val markNotesSeen: () -> Unit,
-    /** Shows Play's update sheet; the download then runs while the app stays usable. */
+    /**
+     * Shows Play's update sheet; the download then runs while the app stays usable. Where Play has
+     * no in-app offer (an install from GitHub), opens the Play listing, whose Update button takes over.
+     */
     val start: () -> Unit,
     /** Installs a downloaded update; Play restarts the app. */
     val restart: () -> Unit
@@ -98,6 +106,10 @@ interface PlayUpdateEntryPoint {
 
 private const val PREFS = "play_update"
 private const val KEY_NOTES_SEEN = "notes_seen_version_code"
+private const val KEY_GITHUB_NOTES_SEEN = "github_notes_seen_version"
+
+// GitHub allows 60 unauthenticated calls an hour per IP, and Home resumes far more often than releases ship.
+private const val GITHUB_CHECK_INTERVAL_MS = 60L * 60 * 1000
 
 // Fetched once per offered version per process, not on every return to Home.
 private var cachedNotes: Pair<Int, List<ReleaseNote>>? = null
@@ -114,6 +126,32 @@ private suspend fun releaseNotesFor(context: Context, versionCode: Int): List<Re
     cachedNotes = versionCode to notes
     return notes
 }
+
+private var githubCheck: Pair<Long, List<ReleaseNote>>? = null
+
+/** Published GitHub releases newer than this install, newest first; asked at most once an hour. */
+private suspend fun newerGitHubReleases(context: Context): List<ReleaseNote> {
+    val now = SystemClock.elapsedRealtime()
+    githubCheck?.takeIf { now - it.first < GITHUB_CHECK_INTERVAL_MS }?.let { return it.second }
+    val client = EntryPointAccessors.fromApplication(context, PlayUpdateEntryPoint::class.java).httpClient()
+    return fetchReleaseNotes(client, installedVersion = BuildConfig.VERSION_NAME)
+        .also { githubCheck = now to it }
+}
+
+/**
+ * Play reports no update to an install it does not own yet, so an APK from GitHub looks up
+ * newer releases itself. Installs from Play listen to Play alone: a release can reach GitHub first.
+ */
+internal fun looksForGitHubRelease(play: PlayUpdateState, installer: String?, debug: Boolean): Boolean =
+    play == PlayUpdateState.None && installer != PLAY_STORE_PACKAGE && !debug
+
+private fun Context.installerPackage(): String? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        packageManager.getInstallSourceInfo(packageName).installingPackageName
+    } else {
+        @Suppress("DEPRECATION")
+        packageManager.getInstallerPackageName(packageName)
+    }
 
 private var sharedManager: AppUpdateManager? = null
 
@@ -144,6 +182,9 @@ fun rememberPlayUpdate(): PlayUpdate {
     var notes by remember { mutableStateOf(emptyList<ReleaseNote>()) }
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var notesSeenVersionCode by remember { mutableIntStateOf(prefs.getInt(KEY_NOTES_SEEN, 0)) }
+    // Set only while the offer comes from GitHub, which knows version names but not version codes.
+    var githubVersion by remember { mutableStateOf<String?>(null) }
+    var githubNotesSeen by remember { mutableStateOf(prefs.getString(KEY_GITHUB_NOTES_SEEN, null)) }
 
     // Play can take seconds to report the download it was just told to start, and closing its sheet
     // resumes Home: that one check must not put the offer back over the progress ring.
@@ -167,7 +208,19 @@ fun rememberPlayUpdate(): PlayUpdate {
     LaunchedEffect(lifecycle, manager) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val (current, versionCode) = manager.currentState()
-            if (!(justAccepted && current == PlayUpdateState.Available)) state = current
+            val app = context.applicationContext
+            val releases = if (looksForGitHubRelease(current, app.installerPackage(), BuildConfig.DEBUG)) {
+                newerGitHubReleases(app)
+            } else {
+                emptyList()
+            }
+            githubVersion = releases.firstOrNull()?.version
+            if (releases.isNotEmpty()) {
+                notes = releases
+                state = PlayUpdateState.Available
+            } else if (!(justAccepted && current == PlayUpdateState.Available)) {
+                state = current
+            }
             justAccepted = false
             if (versionCode > 0) availableVersionCode = versionCode
         }
@@ -181,10 +234,16 @@ fun rememberPlayUpdate(): PlayUpdate {
         state = state,
         notes = notes,
         notesUnseen = state == PlayUpdateState.Available && notes.isNotEmpty() &&
-            notesSeenVersionCode != availableVersionCode,
+            (githubVersion?.let { it != githubNotesSeen } ?: (notesSeenVersionCode != availableVersionCode)),
         markNotesSeen = {
-            notesSeenVersionCode = availableVersionCode
-            prefs.edit { putInt(KEY_NOTES_SEEN, availableVersionCode) }
+            val version = githubVersion
+            if (version != null) {
+                githubNotesSeen = version
+                prefs.edit { putString(KEY_GITHUB_NOTES_SEEN, version) }
+            } else {
+                notesSeenVersionCode = availableVersionCode
+                prefs.edit { putInt(KEY_NOTES_SEEN, availableVersionCode) }
+            }
         },
         start = {
             scope.launch {
@@ -210,7 +269,7 @@ private suspend fun AppUpdateManager.currentState(): Pair<PlayUpdateState, Int> 
 } catch (e: CancellationException) {
     throw e
 } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-    // Not installed from Play, no Play Store, or offline: there is nothing to offer.
+    // Not installed from Play, no Play Store, or offline: Play has nothing to offer.
     Log.w(TAG, "Play update check failed", e)
     PlayUpdateState.None to 0
 }

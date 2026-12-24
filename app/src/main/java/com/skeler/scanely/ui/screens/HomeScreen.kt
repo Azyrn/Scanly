@@ -856,7 +856,7 @@ private fun homeArrangement(gap: Dp) = object : Arrangement.Vertical {
 
 private const val LEFTOVER_PARTS = 5
 
-/** Shown only while Play has a newer version; gone once updated. */
+/** Shown only while a newer version is on offer; gone once updated. */
 @Composable
 private fun PlayUpdateAction(update: PlayUpdate, onShowNotes: () -> Unit) {
     when (val state = update.state) {

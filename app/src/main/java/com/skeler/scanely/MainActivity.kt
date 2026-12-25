@@ -33,6 +33,7 @@ import com.skeler.scanely.core.billing.EntitlementRepository
 import com.skeler.scanely.core.billing.ProEntitlementGate
 import com.skeler.scanely.core.common.AppLanguage
 import com.skeler.scanely.core.common.CompositionLocals
+import com.skeler.scanely.core.incoming.IncomingFiles
 import com.skeler.scanely.core.license.LicenseRepository
 import com.skeler.scanely.core.reports.FailureReporter
 import com.skeler.scanely.core.update.PlayUpdateDebug
@@ -66,6 +67,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var proEntitlementGate: ProEntitlementGate
 
+    @Inject lateinit var incomingFiles: IncomingFiles
+
     /** A chat a notification asked to open; the nav host opens it and clears this. */
     private val chatToOpen = MutableStateFlow<String?>(null)
 
@@ -95,7 +98,10 @@ class MainActivity : ComponentActivity() {
 
         // Avoid a blank first frame while settings load.
         installSplashScreen().apply {
-            setKeepOnScreenCondition { settingsViewModel.settingsUiState.value == null }
+            // A PDF opened from another app goes to the editor; Home must not flash by on the way.
+            setKeepOnScreenCondition {
+                settingsViewModel.settingsUiState.value == null || incomingFiles.request.value?.opens == true
+            }
             setOnExitAnimationListener(::fadeOutSplash)
         }
         super.onCreate(savedInstanceState)

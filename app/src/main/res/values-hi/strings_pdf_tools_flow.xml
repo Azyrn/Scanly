@@ -15,4 +15,11 @@
     </plurals>
     <string name="pdf_tool_flow_open_output">%1$s खोलें</string>
     <string name="pdf_tool_flow_share_all">सभी शेयर करें</string>
+    <string name="incoming_title">आप क्या करना चाहते हैं?</string>
+    <string name="incoming_all_tools">सभी टूल</string>
+    <string name="incoming_unsupported">यह नहीं खुल सकता। PDF, फ़ोटो या Word, Excel या PowerPoint फ़ाइल शेयर करें, एक बार में एक ही तरह की।</string>
+    <plurals name="incoming_photos">
+        <item quantity="one">%1$d फ़ोटो</item>
+        <item quantity="other">%1$d फ़ोटो</item>
+    </plurals>
 </resources>

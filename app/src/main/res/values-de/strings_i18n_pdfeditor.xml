@@ -233,4 +233,5 @@
     <string name="pdf_share_chooser">Teilen</string>
     <string name="pe_discard_title">Änderungen verwerfen?</string>
     <string name="pe_discard_body">Nicht gespeicherte Änderungen an dieser PDF gehen verloren.</string>
+    <string name="pe_unit_kb">kB</string>
 </resources>

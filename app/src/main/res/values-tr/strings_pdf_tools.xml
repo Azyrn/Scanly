@@ -126,4 +126,11 @@
         <item quantity="one">%1$d krediniz kaldı.</item>
         <item quantity="other">%1$d krediniz kaldı.</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">Boyutun altına</string>
+    <string name="pdf_tool_compress_fit_body">Yükleme sınırına uygun en iyi kalite</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">En büyük boyut</string>
+    <string name="pdf_tool_compress_fit_already">Bu PDF zaten daha küçük.</string>
+    <string name="pdf_tool_compress_fit_missed">Bu PDF %1$s altına inemiyor. Scanly en fazla bu kadar küçültebiliyor.</string>
+    <string name="pdf_tool_error_smallest_already">Bu PDF daha fazla küçülmüyor.</string>
 </resources>

@@ -13,4 +13,10 @@
     </plurals>
     <string name="pdf_tool_flow_open_output">%1$s 열기</string>
     <string name="pdf_tool_flow_share_all">모두 공유</string>
+    <string name="incoming_title">무엇을 할까요?</string>
+    <string name="incoming_all_tools">모든 도구</string>
+    <string name="incoming_unsupported">열 수 없어요. PDF, 사진 또는 Word, Excel, PowerPoint 파일을 한 종류씩 공유하세요.</string>
+    <plurals name="incoming_photos">
+        <item quantity="other">사진 %1$d장</item>
+    </plurals>
 </resources>

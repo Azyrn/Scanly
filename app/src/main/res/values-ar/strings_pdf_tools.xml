@@ -138,4 +138,11 @@
         <item quantity="many">لديك %1$d رصيدًا.</item>
         <item quantity="other">لديك %1$d رصيد.</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">أقل من حجم محدد</string>
+    <string name="pdf_tool_compress_fit_body">أفضل جودة ضمن حد الرفع</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">الحجم الأقصى</string>
+    <string name="pdf_tool_compress_fit_already">ملف PDF هذا أصغر من ذلك أصلًا.</string>
+    <string name="pdf_tool_compress_fit_missed">لا يمكن جعل الملف أقل من %1$s. هذا أصغر حجم ممكن في Scanly.</string>
+    <string name="pdf_tool_error_smallest_already">لا يمكن تصغير هذا الملف أكثر.</string>
 </resources>

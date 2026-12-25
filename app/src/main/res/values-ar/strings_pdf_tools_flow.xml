@@ -29,4 +29,15 @@
     <!-- Result -->
     <string name="pdf_tool_flow_open_output">فتح %1$s</string>
     <string name="pdf_tool_flow_share_all">مشاركة الكل</string>
+    <string name="incoming_title">ماذا تريد أن تفعل؟</string>
+    <string name="incoming_all_tools">كل الأدوات</string>
+    <string name="incoming_unsupported">لا يمكن فتح هذا. شارك ملفات PDF أو صورًا أو ملف Word أو Excel أو PowerPoint، نوعًا واحدًا كل مرة.</string>
+    <plurals name="incoming_photos">
+        <item quantity="zero">%1$d صور</item>
+        <item quantity="one">صورة واحدة</item>
+        <item quantity="two">صورتان</item>
+        <item quantity="few">%1$d صور</item>
+        <item quantity="many">%1$d صورة</item>
+        <item quantity="other">%1$d صورة</item>
+    </plurals>
 </resources>

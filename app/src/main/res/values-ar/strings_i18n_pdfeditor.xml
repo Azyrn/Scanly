@@ -263,4 +263,5 @@
     <string name="pdf_share_chooser">مشاركة</string>
     <string name="pe_discard_title">تجاهل التغييرات؟</string>
     <string name="pe_discard_body">في ملف PDF هذا تعديلات لم تحفظها بعد، وستفقدها.</string>
+    <string name="pe_unit_kb">KB</string>
 </resources>

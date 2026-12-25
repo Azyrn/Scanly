@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -36,7 +37,12 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
 import javax.inject.Inject
 
-data class CompressOptions(val level: CompressionLevel)
+sealed interface CompressOptions {
+    data class Level(val level: CompressionLevel) : CompressOptions
+
+    /** The best quality that comes to at most [bytes], for an upload limit. */
+    data class Fit(val bytes: Long) : CompressOptions
+}
 
 /** Compress is the one tool whose whole point is the size, so its result shows the saving. */
 class CompressToolSpec @Inject constructor(private val engine: PdfToolEngine) : ToolSpec {
@@ -45,7 +51,14 @@ class CompressToolSpec @Inject constructor(private val engine: PdfToolEngine) : 
 
     @Composable
     override fun Options(state: ToolOptionsState, onRun: (options: Any) -> Unit) {
+        val document = state.documents.firstOrNull() ?: return
         var level by rememberSaveable { mutableStateOf(CompressionLevel.BALANCED) }
+        var fitting by rememberSaveable { mutableStateOf(false) }
+        val suggested = remember(document.file) { TargetSize.suggestedFor(document.sizeBytes) }
+        var amount by rememberSaveable(document.file.path) { mutableStateOf(suggested.amount) }
+        var unit by rememberSaveable(document.file.path) { mutableStateOf(suggested.unit) }
+        val target = TargetSize(amount, unit)
+
         Column(
             modifier = Modifier.selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(OPTIONS_ROW_GAP)
@@ -54,21 +67,46 @@ class CompressToolSpec @Inject constructor(private val engine: PdfToolEngine) : 
                 SelectableRow(
                     title = stringResource(choice.title),
                     body = stringResource(choice.body),
-                    selected = level == choice.level,
-                    onSelect = { level = choice.level }
+                    selected = !fitting && level == choice.level,
+                    onSelect = {
+                        fitting = false
+                        level = choice.level
+                    }
                 )
             }
+            SelectableRow(
+                title = stringResource(R.string.pdf_tool_compress_fit),
+                body = stringResource(R.string.pdf_tool_compress_fit_body),
+                selected = fitting,
+                onSelect = { fitting = true }
+            )
         }
+        if (fitting) {
+            TargetSizeControls(
+                target = target,
+                sizeBytes = document.sizeBytes,
+                onChange = {
+                    amount = it.amount
+                    unit = it.unit
+                }
+            )
+        }
+        val bytes = target.bytes?.takeIf { it < document.sizeBytes }
         PrimaryActionButton(
             text = stringResource(R.string.pdf_tool_compress_action),
-            enabled = state.documents.isNotEmpty(),
-            onClick = { onRun(CompressOptions(level)) }
+            enabled = !fitting || bytes != null,
+            onClick = {
+                onRun(if (fitting && bytes != null) CompressOptions.Fit(bytes) else CompressOptions.Level(level))
+            }
         )
     }
 
     override suspend fun run(input: ToolJobInput, options: Any): ToolResult {
-        val level = (options as CompressOptions).level
-        return engine.compress(input.documents.first(), level, input.run, input.onProgress).copy(showSizeChange = true)
+        val document = input.documents.first()
+        return when (val chosen = options as CompressOptions) {
+            is CompressOptions.Level -> engine.compress(document, chosen.level, input.run, input.onProgress)
+            is CompressOptions.Fit -> engine.compressToFit(document, chosen.bytes, input.run, input.onProgress)
+        }.copy(showSizeChange = true)
     }
 }
 

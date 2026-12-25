@@ -88,6 +88,8 @@ fun ToolDoneContent(
             Text(
                 text = if (note.plural) {
                     pluralStringResource(note.res, note.count, note.count)
+                } else if (note.bytes > 0) {
+                    stringResource(note.res, Formatter.formatShortFileSize(LocalContext.current, note.bytes))
                 } else if (note.pages.isNotEmpty()) {
                     stringResource(note.res, note.pages, note.count)
                 } else if (note.count > 0) {
@@ -257,6 +259,7 @@ private val ToolFailure.messageRes: Int
         ToolFailure.WrongPassword -> R.string.pdf_tool_error_wrong_password
         ToolFailure.NotEncrypted -> R.string.pdf_tool_error_not_encrypted
         ToolFailure.NoGain -> R.string.pdf_tool_error_no_gain
+        ToolFailure.SmallestAlready -> R.string.pdf_tool_error_smallest_already
         ToolFailure.NothingFound -> R.string.pdf_tool_error_nothing_found
         is ToolFailure.Failed -> R.string.pdf_tool_error_failed
         is ToolFailure.BrokenOutput -> R.string.pdf_tool_error_broken_output

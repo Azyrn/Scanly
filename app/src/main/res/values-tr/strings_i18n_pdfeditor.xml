@@ -231,4 +231,5 @@
     <string name="pdf_share_chooser">Paylaş</string>
     <string name="pe_discard_title">Değişiklikler silinsin mi?</string>
     <string name="pe_discard_body">Bu PDF\'de kaydetmediğiniz değişiklikler var. Bunlar kaybolacak.</string>
+    <string name="pe_unit_kb">KB</string>
 </resources>

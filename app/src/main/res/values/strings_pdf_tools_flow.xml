@@ -21,4 +21,13 @@
     <!-- Result -->
     <string name="pdf_tool_flow_open_output">Open %1$s</string>
     <string name="pdf_tool_flow_share_all">Share all</string>
+
+    <!-- Files opened in or shared to Scanly from another app -->
+    <string name="incoming_title">What do you want to do?</string>
+    <string name="incoming_all_tools">All tools</string>
+    <string name="incoming_unsupported">Scanly can\'t open this. Share PDFs, photos, or a Word, Excel or PowerPoint file, one kind at a time.</string>
+    <plurals name="incoming_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
 </resources>

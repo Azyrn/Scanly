@@ -247,4 +247,5 @@
     <string name="pdf_share_chooser">Поделиться</string>
     <string name="pe_discard_title">Отменить изменения?</string>
     <string name="pe_discard_body">Несохранённые изменения в этом PDF будут потеряны.</string>
+    <string name="pe_unit_kb">КБ</string>
 </resources>

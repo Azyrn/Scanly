@@ -152,13 +152,15 @@ fun PdfStudioScreen() {
 
     val paywallViewModel: PaywallViewModel = hiltViewModel(activity)
 
+    val documentId = remember { vm.documentId }
+
     // Saving can finish with "close when done"; leaving is then driven by the save, not by a tap.
     LaunchedEffect(state.isClosed) {
         if (state.isClosed) navigator.backWhenSettled()
     }
 
     // The pdfium session and its workspace are released on the one path every exit shares.
-    OnScreenExit { vm.close() }
+    OnScreenExit { vm.close(documentId) }
 
     // A tools-grid entry such as Sign PDF lands on the first page with its tool armed. It waits
     // for a loaded, unlocked document because the page editor has nothing to show before that,
@@ -172,6 +174,8 @@ fun PdfStudioScreen() {
         state.pages.isNotEmpty()
     ) {
         val tool = state.pendingTool ?: return@LaunchedEffect
+        // Meant for the editor that is replacing this one.
+        if (vm.documentId != documentId) return@LaunchedEffect
         if (!documentReady) return@LaunchedEffect
         pageEditorVm.startWith(tool)
         navigator.go(Destination.PageEditor(0))
@@ -272,7 +276,17 @@ fun PdfStudioScreen() {
             fileName = state.displayName,
             isRetry = state.passwordError,
             onConfirm = vm::unlock,
-            onDismiss = vm::close
+            onDismiss = { vm.close(documentId) }
+        )
+    }
+
+    state.openFailure?.let { reason ->
+        AlertDialog(
+            onDismissRequest = { vm.close(documentId) },
+            text = { Text(reason) },
+            confirmButton = {
+                TextButton(onClick = { vm.close(documentId) }) { Text(stringResource(R.string.scan_close)) }
+            }
         )
     }
 

@@ -25,4 +25,13 @@
     <!-- Result -->
     <string name="pdf_tool_flow_open_output">Открыть %1$s</string>
     <string name="pdf_tool_flow_share_all">Поделиться всеми</string>
+    <string name="incoming_title">Что нужно сделать?</string>
+    <string name="incoming_all_tools">Все</string>
+    <string name="incoming_unsupported">Не открыть. Отправьте PDF, фото или файл Word, Excel или PowerPoint, только одного типа.</string>
+    <plurals name="incoming_photos">
+        <item quantity="one">%1$d фото</item>
+        <item quantity="few">%1$d фото</item>
+        <item quantity="many">%1$d фото</item>
+        <item quantity="other">%1$d фото</item>
+    </plurals>
 </resources>

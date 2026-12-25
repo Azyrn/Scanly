@@ -155,6 +155,78 @@ class PdfToolEngineTest {
     }
 
     @Test
+    fun aScanFitsUnderTheSizeAskedForAndStillOpens() = runBlocking {
+        val document = open(imageFixture("scan.pdf", side = NOISE_SIDE))
+        val target = document.sizeBytes / 6
+        val run = workspace.newRun()
+
+        val result = engine.compressToFit(document, target, run)
+
+        val output = result.outputs.single()
+        assertTrue("${output.sizeBytes} over $target", output.sizeBytes <= target)
+        assertEquals("no note when it fits", emptyList<ToolNote>(), result.notes)
+        assertEquals("scan_compressed.pdf", output.fileName)
+        assertEquals(document.pageCount, open(output.file).pageCount)
+        assertEquals("only the result is left", listOf(output.file.name), run.list()?.toList())
+    }
+
+    @Test
+    fun aSizeOutOfReachGivesTheSmallestAndSaysSo() = runBlocking {
+        val document = open(imageFixture("scan.pdf", side = NOISE_SIDE))
+        val run = workspace.newRun()
+
+        val result = engine.compressToFit(document, 1_000, run)
+
+        assertTrue(result.outputs.single().sizeBytes < document.sizeBytes)
+        assertEquals(1_000L, result.notes.single().bytes)
+        assertEquals(1, run.list()?.size)
+    }
+
+    @Test
+    fun aLockedScanStaysLockedWhenMadeToFit() = runBlocking {
+        val document = open(encryptedFixture(), SECRET)
+        val run = workspace.newRun()
+
+        runCatching { engine.compressToFit(document, document.sizeBytes - 1, run) }
+            .onSuccess { result ->
+                val output = result.outputs.single()
+                assertEquals(ProbeResult.NeedsPassword, engine.probe(imported(output.file)))
+                assertTrue(engine.probe(imported(output.file), SECRET) is ProbeResult.Opened)
+            }
+            .onFailure {
+                assertEquals(ToolFailure.SmallestAlready, (it as ToolException).failure)
+                assertRunEmpty(run)
+            }
+        Unit
+    }
+
+    @Test
+    fun aFileThatCannotShrinkSaysSoAndLeavesNothing() = runBlocking {
+        val packed = engine.compress(
+            open(fixture("big.pdf", pages = 2, paddingBytes = 2 * MB)),
+            CompressionLevel.LOSSLESS,
+            workspace.newRun()
+        ).outputs.single()
+        val run = workspace.newRun()
+
+        assertEquals(ToolFailure.SmallestAlready, failureOf { engine.compressToFit(open(packed.file), 100, run) })
+        assertRunEmpty(run)
+    }
+
+    @Test
+    fun cancelledFitLeavesNothing() = runBlocking {
+        val document = open(imageFixture("noise.pdf", side = NOISE_SIDE))
+        val run = workspace.newRun()
+
+        val job = launch(Dispatchers.Default) { engine.compressToFit(document, document.sizeBytes / 6, run) }
+        delay(CANCEL_AFTER_MS)
+        job.cancelAndJoin()
+
+        assertTrue("finished before it could be cancelled", job.isCancelled)
+        assertRunEmpty(run)
+    }
+
+    @Test
     fun noFreeSpaceIsLowStorageAndLeavesNothing() = runBlocking {
         val full = ToolWorkspace(context) { 0L }
         val fullEngine = PdfToolEngine(qpdf, PdfPageReader(context), full)

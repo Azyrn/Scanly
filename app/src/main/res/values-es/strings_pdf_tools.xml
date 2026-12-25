@@ -129,4 +129,11 @@
         <item quantity="many">Te quedan %1$d créditos.</item>
         <item quantity="other">Te quedan %1$d créditos.</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">Hasta un tamaño</string>
+    <string name="pdf_tool_compress_fit_body">La mejor calidad para tu límite</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">Tamaño máximo</string>
+    <string name="pdf_tool_compress_fit_already">Este PDF ya pesa menos.</string>
+    <string name="pdf_tool_compress_fit_missed">No puede bajar de %1$s. Es lo mínimo que logra Scanly con este PDF.</string>
+    <string name="pdf_tool_error_smallest_already">Este PDF no se puede reducir más.</string>
 </resources>

@@ -7,13 +7,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleDestroyedException
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.withResumed
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlin.reflect.KClass
 
 /**
@@ -33,7 +36,8 @@ class Navigator internal constructor(
     private val controller: NavController,
     private val entry: NavBackStackEntry,
     private val departures: Departures,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val visit: OutsideVisit? = null
 ) {
     internal val screenLifecycle: Lifecycle get() = entry.lifecycle
 
@@ -75,6 +79,7 @@ class Navigator internal constructor(
     }
 
     fun back() {
+        if (isTop && !moving && visit?.end(entry.id, controller) == true) return
         leave { controller.popBackStack() }
     }
 
@@ -112,6 +117,31 @@ class Navigator internal constructor(
     suspend fun backWhenSettled() {
         if (screenLifecycle.currentState == Lifecycle.State.DESTROYED) return
         screenLifecycle.withResumed { back() }
+    }
+}
+
+/**
+ * Makes [move] for something that belongs to no screen, such as a file another app sent, with the same
+ * care [Navigator] takes: from a settled screen, which leaves with its picture. Waits for one if need be.
+ */
+internal suspend fun NavController.moveWhenSettled(departures: Departures, move: () -> Unit) {
+    var moved = false
+    while (!moved) {
+        val top = currentBackStackEntryFlow.first()
+        try {
+            top.lifecycle.withResumed {
+                if (currentBackStackEntry?.id != top.id) return@withResumed
+                departures.navigating()
+                departures.capture(top.id)
+                move()
+                moved = true
+                val popped = screenStack().value.none { it.id == top.id }
+                if (currentBackStackEntry?.id != top.id) departures.departed(top.id, popped)
+            }
+        } catch (_: LifecycleDestroyedException) {
+            // That screen was popped while this waited: go from the one now on top.
+            yield()
+        }
     }
 }
 

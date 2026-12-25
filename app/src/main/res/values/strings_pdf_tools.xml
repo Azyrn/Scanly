@@ -81,6 +81,7 @@
     <string name="pdf_tool_error_wrong_password">That password didn\'t open the file.</string>
     <string name="pdf_tool_error_not_encrypted">This PDF has no password to remove.</string>
     <string name="pdf_tool_error_no_gain">This PDF is already as small as this level can make it. Try a stronger level.</string>
+    <string name="pdf_tool_error_smallest_already">Scanly can\'t make this PDF any smaller.</string>
     <string name="pdf_tool_error_nothing_found">This PDF has nothing this tool can extract.</string>
     <string name="pdf_tool_error_failed">Something went wrong while processing this file.</string>
 
@@ -91,6 +92,13 @@
     <string name="pdf_tool_compress_balanced_body">Good quality, much smaller images</string>
     <string name="pdf_tool_compress_smallest">Smallest</string>
     <string name="pdf_tool_compress_smallest_body">Lower image quality, smallest file</string>
+    <string name="pdf_tool_compress_fit">Fit under a size</string>
+    <string name="pdf_tool_compress_fit_body">The best quality that meets an upload limit</string>
+    <!-- 1 is a number, 2 is its unit: "5 MB" -->
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">Maximum size</string>
+    <string name="pdf_tool_compress_fit_already">This PDF is already under that size.</string>
+    <string name="pdf_tool_compress_fit_missed">This PDF can\'t get under %1$s. This is the smallest Scanly can make it.</string>
     <string name="pdf_tool_compress_action">Compress</string>
     <string name="pdf_tool_compress_little">This PDF was already compact, so there was little left to save.</string>
 

@@ -239,4 +239,5 @@
     <string name="pdf_share_chooser">Enviar</string>
     <string name="pe_discard_title">Descartar as alterações?</string>
     <string name="pe_discard_body">Este PDF tem alterações não salvas. Elas serão perdidas.</string>
+    <string name="pe_unit_kb">KB</string>
 </resources>

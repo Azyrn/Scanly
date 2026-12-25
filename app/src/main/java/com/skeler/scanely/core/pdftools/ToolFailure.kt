@@ -30,6 +30,9 @@ sealed interface ToolFailure {
     /** Compression that couldn't beat the original; the larger copy is never handed back. */
     data object NoGain : ToolFailure
 
+    /** Compress to a size: not even the strongest pass made the file smaller. */
+    data object SmallestAlready : ToolFailure
+
     /**
      * The job finished but its output failed the check every result gets before it is offered (it
      * does not open, has no pages, or every page is blank). The file is deleted, never saved.

@@ -129,4 +129,11 @@
         <item quantity="many">Il vous reste %1$d crédits.</item>
         <item quantity="other">Il vous reste %1$d crédits.</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">Sous une taille</string>
+    <string name="pdf_tool_compress_fit_body">La meilleure qualité sous la limite</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">Taille maximale</string>
+    <string name="pdf_tool_compress_fit_already">Ce PDF est déjà en dessous.</string>
+    <string name="pdf_tool_compress_fit_missed">Impossible de passer sous %1$s. C\'est le minimum possible pour ce PDF.</string>
+    <string name="pdf_tool_error_smallest_already">Impossible de réduire plus ce PDF.</string>
 </resources>

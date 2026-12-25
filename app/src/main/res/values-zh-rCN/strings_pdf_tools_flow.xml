@@ -19,4 +19,10 @@
     <!-- Result -->
     <string name="pdf_tool_flow_open_output">打开 %1$s</string>
     <string name="pdf_tool_flow_share_all">全部分享</string>
+    <string name="incoming_title">您想做什么？</string>
+    <string name="incoming_all_tools">全部工具</string>
+    <string name="incoming_unsupported">无法打开。请分享 PDF、照片，或 Word、Excel、PowerPoint 文件，每次一种。</string>
+    <plurals name="incoming_photos">
+        <item quantity="other">%1$d 张照片</item>
+    </plurals>
 </resources>

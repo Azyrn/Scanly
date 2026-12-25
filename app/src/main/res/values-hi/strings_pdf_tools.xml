@@ -108,4 +108,11 @@
         <item quantity="one">आपके पास %1$d क्रेडिट बचा है।</item>
         <item quantity="other">आपके पास %1$d क्रेडिट बचे हैं।</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">तय साइज़ से कम</string>
+    <string name="pdf_tool_compress_fit_body">अपलोड सीमा में सबसे अच्छी क्वालिटी</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">अधिकतम साइज़</string>
+    <string name="pdf_tool_compress_fit_already">यह PDF पहले से उससे छोटा है।</string>
+    <string name="pdf_tool_compress_fit_missed">यह PDF %1$s से कम नहीं हो सकता। Scanly इसे इतना ही छोटा कर सकता है।</string>
+    <string name="pdf_tool_error_smallest_already">यह PDF और छोटा नहीं हो सकता।</string>
 </resources>

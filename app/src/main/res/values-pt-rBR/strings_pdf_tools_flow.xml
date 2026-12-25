@@ -23,4 +23,12 @@
     <!-- Result -->
     <string name="pdf_tool_flow_open_output">Abrir %1$s</string>
     <string name="pdf_tool_flow_share_all">Enviar</string>
+    <string name="incoming_title">O que você quer fazer?</string>
+    <string name="incoming_all_tools">Todas</string>
+    <string name="incoming_unsupported">Não dá para abrir. Compartilhe PDFs, fotos ou um arquivo do Word, Excel ou PowerPoint, um só tipo.</string>
+    <plurals name="incoming_photos">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="many">%1$d fotos</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
 </resources>

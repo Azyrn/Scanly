@@ -34,6 +34,7 @@
     <string name="pe_no_saving_at_these_settings">No saving at these settings</string>
     <string name="pe_get_this_under">Get this under</string>
     <string name="pe_unit_mb">MB</string>
+    <string name="pe_unit_kb">kB</string>
     <string name="pe_searching_pass">Searching — pass %1$d…</string>
     <string name="pe_reached_size_at">%1$s at %2$s.</string>
     <string name="pe_not_reached_smallest">Couldn\'t reach that. The smallest this document goes is %1$s, at %2$s.</string>

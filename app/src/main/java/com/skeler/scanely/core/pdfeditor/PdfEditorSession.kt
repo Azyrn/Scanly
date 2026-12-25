@@ -27,18 +27,22 @@ import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import com.skeler.scanely.core.pdfeditor.signature.PdfSigner
 import com.skeler.scanely.core.pdfeditor.signature.SignRequest
 import com.skeler.scanely.core.pdfeditor.signature.SignResult
+import com.skeler.scanely.core.pdftools.isOutOfSpace
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
 private const val TAG = "PdfEditorSession"
@@ -140,25 +144,42 @@ class PdfEditorSession @Inject constructor(
     private val snapshots = mutableMapOf<Int, PageTextSnapshot?>()
     private val snapshotLock = Mutex()
 
+    /** One file at a time becomes the document; see [open]. */
+    private val openLock = Mutex()
+
     private val workspace: File
         get() = File(context.cacheDir, "pdf-editor").apply { mkdirs() }
 
     suspend fun open(uri: Uri): PdfOpenResult = withContext(Dispatchers.IO) {
-        close()
-        val working = File(workspace, "working.pdf")
-        val copied = runCatching {
+        openLock.withLock { close() }
+        // Under a name of its own until it is whole: a file still arriving from a slow provider must not
+        // land on the document opened after it.
+        val arriving = File(workspace, "arriving-${System.nanoTime()}.pdf")
+        val failure = runCatching {
             context.contentResolver.openInputStream(uri)?.use { input ->
-                working.outputStream().use { input.copyTo(it) }
-            } ?: error("Unable to read $uri")
-        }
-        if (copied.isFailure) {
-            Log.w(TAG, "Could not copy $uri into the editor workspace", copied.exceptionOrNull())
-            return@withContext PdfOpenResult.Failed(context.getString(R.string.pe_err_open_file))
-        }
-
+                arriving.outputStream().use { input.copyTo(it) }
+            } ?: error("The provider gave no file")
+        }.exceptionOrNull()
         val name = UriNames.displayName(context, uri) ?: "Document.pdf"
-        pending = working to name
-        probe(working, name, password = "")
+        openLock.withLock {
+            if (!isActive) arriving.delete()
+            ensureActive()
+            val working = File(workspace, "working.pdf")
+            if (failure != null || !arriving.renameTo(working)) {
+                arriving.delete()
+                return@withContext notCopied(failure)
+            }
+            pending = working to name
+            probe(working, name, password = "")
+        }
+    }
+
+    private fun notCopied(cause: Throwable?): PdfOpenResult {
+        Log.w(TAG, "Could not copy the file into the editor workspace", cause)
+        val full = cause?.isOutOfSpace() == true
+        return PdfOpenResult.Failed(
+            context.getString(if (full) R.string.pdf_tool_error_low_storage else R.string.pe_err_open_file)
+        )
     }
 
     suspend fun unlock(password: String): PdfOpenResult {
@@ -394,6 +415,8 @@ class PdfEditorSession @Inject constructor(
         val geometries = pageReader.pageGeometries(file, password)
             ?: return PdfOpenResult.Failed(context.getString(R.string.pe_err_read_pages))
 
+        // Closed, or another file opened, while this one was being read.
+        coroutineContext.ensureActive()
         _document.value = OpenPdf(
             file = file,
             displayName = displayName,

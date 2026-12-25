@@ -116,7 +116,8 @@ fun UnifiedResultsScreen() {
 
     // Cleared on the way out rather than in the back button's onClick: the gesture and the button
     // are the same exit, and onClick would only cover the button.
-    OnScreenExit { unifiedViewModel.clearResult() }
+    val scanId = remember { unifiedViewModel.scanId }
+    OnScreenExit { unifiedViewModel.clearResult(scanId) }
 
     // Smart actions derived from the extracted text.
     val quickActions = remember(uiState.textActions) {

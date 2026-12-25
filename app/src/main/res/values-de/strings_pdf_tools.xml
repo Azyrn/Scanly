@@ -126,4 +126,11 @@
         <item quantity="one">Du hast noch %1$d Credit.</item>
         <item quantity="other">Du hast noch %1$d Credits.</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">Unter eine Größe</string>
+    <string name="pdf_tool_compress_fit_body">Beste Qualität fürs Upload-Limit</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">Maximalgröße</string>
+    <string name="pdf_tool_compress_fit_already">PDF ist schon kleiner.</string>
+    <string name="pdf_tool_compress_fit_missed">Unter %1$s geht es nicht. Kleiner kann Scanly dieses PDF nicht machen.</string>
+    <string name="pdf_tool_error_smallest_already">Kleiner geht dieses PDF nicht.</string>
 </resources>

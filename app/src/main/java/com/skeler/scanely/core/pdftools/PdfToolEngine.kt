@@ -22,6 +22,9 @@ import kotlin.coroutines.coroutineContext
 
 private const val TAG = "PdfToolEngine"
 
+/** The best pass so far, the one being written, and its images waiting on disk. */
+private const val FIT_SPACE_FACTOR = 3
+
 private const val SUFFIX_COMPRESSED = "_compressed"
 private const val SUFFIX_PROTECTED = "_protected"
 private const val SUFFIX_UNLOCKED = "_unlocked"
@@ -149,6 +152,51 @@ class PdfToolEngine @Inject constructor(
             val little = output.sizeBytes > document.sizeBytes * LITTLE_SAVED
             if (little) result.copy(notes = result.notes + ToolNote(R.string.pdf_tool_compress_little)) else result
         }
+
+    /**
+     * The best-looking copy of at most [targetBytes]. When even the strongest pass is larger, the
+     * smallest one is delivered with a note saying so: it may still be what the user can use.
+     */
+    suspend fun compressToFit(
+        document: ToolDocument,
+        targetBytes: Long,
+        run: File,
+        onProgress: (Float) -> Unit = {}
+    ): ToolResult {
+        workspace.requireSpace(document.sizeBytes * FIT_SPACE_FACTOR)
+        val attempts = mutableListOf<File>()
+        val output = File(run, outputName(document.displayName, SUFFIX_COMPRESSED))
+        var delivered = false
+        try {
+            val best = TargetSizeSearch.run(
+                targetBytes,
+                attempt = { settings, pass ->
+                    val file = File(run, "fit-$pass$PDF_EXTENSION").also(attempts::add)
+                    val result = qpdf.compress(document.file, file, settings, document.password) { done ->
+                        onProgress((pass + done) / TargetSizeSearch.MAX_PASSES)
+                    }
+                    coroutineContext.ensureActive()
+                    result.requireOk("compress to fit")
+                    file.requireWritten("compress to fit")
+                    SizeAttempt(file.length(), file)
+                },
+                discard = { it.delete() }
+            )
+            if (best.bytes >= document.sizeBytes) throw ToolException(ToolFailure.SmallestAlready)
+            if (!best.output.renameTo(output)) throw ToolException(ToolFailure.Failed("could not keep the result"))
+            val toolOutput = output.toPdfOutput("compress to fit", document.password)
+            delivered = true
+            val notes = if (toolOutput.sizeBytes > targetBytes) {
+                listOf(ToolNote(R.string.pdf_tool_compress_fit_missed, bytes = targetBytes))
+            } else {
+                emptyList()
+            }
+            return ToolResult(listOf(toolOutput), document.sizeBytes, notes)
+        } finally {
+            attempts.forEach { it.delete() }
+            if (!delivered) output.delete()
+        }
+    }
 
     /**
      * One password for both roles: the grid offers "lock this file", not the owner/user split,

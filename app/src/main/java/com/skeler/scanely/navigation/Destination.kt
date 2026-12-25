@@ -58,8 +58,11 @@ sealed interface Destination {
     /** The PDF tools grid behind the home screen's Edit PDF card. */
     @Serializable data object PdfTools : Destination
 
-    /** One tool's pick → options → result flow; [tool] is a `core.pdftools.PdfTool` name. */
-    @Serializable data class PdfTool(val tool: String) : Destination
+    /**
+     * One tool's pick → options → result flow; [tool] is a `core.pdftools.PdfTool` name. [handoff] is an
+     * `IncomingFiles` key: the files another app shared, used in place of a pick.
+     */
+    @Serializable data class PdfTool(val tool: String, val handoff: String? = null) : Destination
 
     @Serializable data object Transcribe : Destination
 

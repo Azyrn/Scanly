@@ -16,6 +16,7 @@ import androidx.lifecycle.viewModelScope
 import com.skeler.scanely.R
 import com.skeler.scanely.core.ai.OnlineReadingPrompt
 import com.skeler.scanely.core.common.UriNames
+import com.skeler.scanely.core.incoming.IncomingFiles
 import com.skeler.scanely.core.pdf.ScanExporter
 import com.skeler.scanely.core.pdftools.ImportedFile
 import com.skeler.scanely.core.pdftools.PdfTool
@@ -50,6 +51,9 @@ private const val STOP_TIMEOUT_MS = 5_000L
 
 /** Survives process death, so a picker result that outlives the process isn't asked for twice. */
 private const val KEY_AWAITING_PICK = "awaiting_pick"
+
+/** The name of `Destination.PdfTool.handoff`, which navigation puts in the saved state. */
+private const val KEY_HANDOFF = "handoff"
 
 sealed interface ToolStage {
     data object Picking : ToolStage
@@ -94,7 +98,8 @@ class PdfToolViewModel @Inject constructor(
     private val specs: Map<PdfTool, @JvmSuppressWildcards ToolSpec>,
     private val savedState: SavedStateHandle,
     private val guard: ToolRunGuard,
-    private val onlineReading: OnlineReadingPrompt
+    private val onlineReading: OnlineReadingPrompt,
+    incoming: IncomingFiles
 ) : ViewModel() {
 
     /** Pages PDF to Word wants to read online, while it waits for Use credits / Convert without. */
@@ -119,8 +124,11 @@ class PdfToolViewModel @Inject constructor(
         }
     }
 
+    /** Files another app shared, until [start] imports them as if they had been picked. */
+    private var shared: List<Uri>? = savedState.get<String>(KEY_HANDOFF)?.let(incoming::take)
+
     private val _uiState = MutableStateFlow(
-        PdfToolUiState(launchPicker = savedState.get<Boolean>(KEY_AWAITING_PICK) != true)
+        PdfToolUiState(launchPicker = shared == null && savedState.get<Boolean>(KEY_AWAITING_PICK) != true)
     )
     val uiState: StateFlow<PdfToolUiState> = _uiState.asStateFlow()
 
@@ -147,6 +155,8 @@ class PdfToolViewModel @Inject constructor(
         if (spec != null) return
         spec = specs[tool]
         _uiState.update { it.copy(tool = tool, exit = it.exit || spec == null) }
+        shared?.let(::onPicked)
+        shared = null
     }
 
     /** The options screen's view of the inputs, with the callbacks a multi-file tool needs. */
@@ -370,7 +380,7 @@ class PdfToolViewModel @Inject constructor(
     private suspend fun open(gen: Int, file: ImportedFile): ToolDocument? {
         var password = ""
         while (true) {
-            when (val result = probe(file, password)) {
+            when (val result = engine.probeOrAskAgain(file, password)) {
                 is ProbeResult.Opened -> return result.document
                 ProbeResult.NeedsPassword -> {
                     val answer = CompletableDeferred<String?>()
@@ -383,12 +393,6 @@ class PdfToolViewModel @Inject constructor(
                 }
             }
         }
-    }
-
-    private suspend fun probe(file: ImportedFile, password: String): ProbeResult = try {
-        engine.probe(file, password)
-    } catch (e: ToolException) {
-        if (e.failure == ToolFailure.WrongPassword && password.isNotEmpty()) ProbeResult.NeedsPassword else throw e
     }
 
     private fun inputsReady(spec: ToolSpec) {
@@ -432,6 +436,13 @@ class PdfToolViewModel @Inject constructor(
         run?.let(workspace::release)
         run = null
     }
+}
+
+/** A wrong password is asked for again rather than reported. */
+private suspend fun PdfToolEngine.probeOrAskAgain(file: ImportedFile, password: String): ProbeResult = try {
+    probe(file, password)
+} catch (e: ToolException) {
+    if (e.failure == ToolFailure.WrongPassword && password.isNotEmpty()) ProbeResult.NeedsPassword else throw e
 }
 
 /**

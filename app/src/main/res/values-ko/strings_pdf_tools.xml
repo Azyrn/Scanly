@@ -105,4 +105,11 @@
     <plurals name="online_read_balance">
         <item quantity="other">남은 크레딧: %1$d.</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">지정 크기 이하</string>
+    <string name="pdf_tool_compress_fit_body">업로드 제한에 맞는 최고 화질</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">최대 크기</string>
+    <string name="pdf_tool_compress_fit_already">이미 그 크기보다 작아요.</string>
+    <string name="pdf_tool_compress_fit_missed">%1$s 이하로는 줄일 수 없어요. Scanly로 만들 수 있는 최소 크기예요.</string>
+    <string name="pdf_tool_error_smallest_already">이 PDF는 더 줄일 수 없어요.</string>
 </resources>

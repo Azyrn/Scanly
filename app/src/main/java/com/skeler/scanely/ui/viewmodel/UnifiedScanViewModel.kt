@@ -38,6 +38,10 @@ class UnifiedScanViewModel @Inject constructor(
 
     private var currentScanJob: Job? = null
 
+    /** Which scan is showing, so a results screen being replaced clears its own scan and not the next one's. */
+    var scanId = 0
+        private set
+
     private val savedScan = SavedScan(viewModelScope, historyManager)
 
     fun processImage(uri: Uri) = processImages(listOf(uri))
@@ -47,6 +51,7 @@ class UnifiedScanViewModel @Inject constructor(
 
         val uri = uris.first()
         currentScanJob?.cancel()
+        scanId++
         _uiState.value = UnifiedScanUiState(
             isLoading = true,
             sourceUri = uri,
@@ -108,7 +113,8 @@ class UnifiedScanViewModel @Inject constructor(
         savedScan.update(text)
     }
 
-    fun clearResult() {
+    fun clearResult(id: Int = scanId) {
+        if (id != scanId) return
         currentScanJob?.cancel()
         currentScanJob = null
         savedScan.forget()

@@ -222,4 +222,5 @@
     <string name="pdf_share_chooser">공유</string>
     <string name="pe_discard_title">변경사항을 삭제할까요?</string>
     <string name="pe_discard_body">이 PDF의 저장하지 않은 변경사항이 사라집니다.</string>
+    <string name="pe_unit_kb">KB</string>
 </resources>

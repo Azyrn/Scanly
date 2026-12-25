@@ -21,4 +21,11 @@
     <!-- Result -->
     <string name="pdf_tool_flow_open_output">%1$s aç</string>
     <string name="pdf_tool_flow_share_all">Tümünü paylaş</string>
+    <string name="incoming_title">Ne yapmak istiyorsunuz?</string>
+    <string name="incoming_all_tools">Tümü</string>
+    <string name="incoming_unsupported">Bu açılamıyor. PDF, fotoğraf ya da Word, Excel veya PowerPoint dosyası paylaşın, tek türde.</string>
+    <plurals name="incoming_photos">
+        <item quantity="one">%1$d fotoğraf</item>
+        <item quantity="other">%1$d fotoğraf</item>
+    </plurals>
 </resources>

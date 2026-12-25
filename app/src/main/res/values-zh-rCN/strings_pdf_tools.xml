@@ -123,4 +123,11 @@
     <plurals name="online_read_balance">
         <item quantity="other">你还剩 %1$d 点。</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">限制到指定大小</string>
+    <string name="pdf_tool_compress_fit_body">在上传限制内保持最佳画质</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">最大大小</string>
+    <string name="pdf_tool_compress_fit_already">此 PDF 已小于该大小。</string>
+    <string name="pdf_tool_compress_fit_missed">无法小于 %1$s。这是 Scanly 能压缩到的最小大小。</string>
+    <string name="pdf_tool_error_smallest_already">此 PDF 无法再缩小。</string>
 </resources>

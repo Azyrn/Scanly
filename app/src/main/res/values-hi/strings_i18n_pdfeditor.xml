@@ -230,4 +230,5 @@
     <string name="pdf_share_chooser">शेयर करें</string>
     <string name="pe_discard_title">बदलाव छोड़ दें?</string>
     <string name="pe_discard_body">इस PDF में ऐसे बदलाव हैं जो अभी सेव नहीं हुए हैं। वे मिट जाएँगे।</string>
+    <string name="pe_unit_kb">KB</string>
 </resources>

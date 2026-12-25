@@ -223,4 +223,5 @@
     <string name="pdf_share_chooser">分享</string>
     <string name="pe_discard_title">放弃更改？</string>
     <string name="pe_discard_body">此 PDF 有尚未保存的更改，这些更改将会丢失。</string>
+    <string name="pe_unit_kb">KB</string>
 </resources>

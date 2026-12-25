@@ -19,4 +19,10 @@
     <!-- Result -->
     <string name="pdf_tool_flow_open_output">%1$s を開く</string>
     <string name="pdf_tool_flow_share_all">すべて共有</string>
+    <string name="incoming_title">何をしますか？</string>
+    <string name="incoming_all_tools">すべて</string>
+    <string name="incoming_unsupported">開けません。PDF、写真、またはWord、Excel、PowerPointを1種類ずつ共有してください。</string>
+    <plurals name="incoming_photos">
+        <item quantity="other">写真%1$d枚</item>
+    </plurals>
 </resources>

@@ -23,6 +23,7 @@ import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import com.skeler.scanely.core.pdfeditor.signature.SignatureValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,6 +55,8 @@ data class PdfStudioUiState(
     val needsPassword: Boolean = false,
     val passwordError: Boolean = false,
     val message: String? = null,
+    /** Why the file did not open. There is nothing behind it to show, so the screen says so and leaves. */
+    val openFailure: String? = null,
     val savedUri: Uri? = null,
     /** Set when saving would invalidate signatures the document already carries. */
     val signaturesAtRisk: Int = 0,
@@ -117,19 +120,32 @@ class PdfStudioViewModel @Inject constructor(
         }
     }
 
+    private var opening: Job? = null
+
+    /**
+     * Which [open] the state belongs to. The editor can be replaced by another one on a new file, and
+     * the screen being replaced must not close the document of the one that took its place.
+     */
+    var documentId = 0
+        private set
+
     fun open(uri: Uri, startTool: EditorTool? = null) {
+        opening?.cancel()
+        documentId++
         _uiState.value = PdfStudioUiState(isLoading = true, pendingTool = startTool)
         _thumbnails.value = emptyMap()
         pending.clear()
-        viewModelScope.launch { handle(session.open(uri)) }
+        opening = viewModelScope.launch { handle(session.open(uri)) }
     }
 
     fun unlock(password: String) {
         _uiState.update { it.copy(isLoading = true, passwordError = false) }
-        viewModelScope.launch { handle(session.unlock(password), fromPasswordPrompt = true) }
+        opening = viewModelScope.launch { handle(session.unlock(password), fromPasswordPrompt = true) }
     }
 
-    fun close() {
+    fun close(id: Int) {
+        if (id != documentId) return
+        opening?.cancel()
         session.close()
         _thumbnails.value = emptyMap()
         pending.clear()
@@ -153,29 +169,10 @@ class PdfStudioViewModel @Inject constructor(
             if (pending[originalIndex] == width) pending.remove(originalIndex)
             if (bitmap != null) {
                 _thumbnails.update { current ->
-                    withinBudget(current + (originalIndex to PageThumbnail(bitmap, width)))
+                    (current + (originalIndex to PageThumbnail(bitmap, width))).within(thumbnailBudgetBytes)
                 }
             }
         }
-    }
-
-    private fun thumbnailWidthFor(tileWidthPx: Int): Int {
-        val stepped = ((tileWidthPx + THUMBNAIL_STEP_PX - 1) / THUMBNAIL_STEP_PX) * THUMBNAIL_STEP_PX
-        return stepped.coerceIn(THUMBNAIL_STEP_PX, MAX_THUMBNAIL_WIDTH_PX)
-    }
-
-    /** Drops the least recently rendered tiles once full-resolution bitmaps outgrow the heap slice. */
-    private fun withinBudget(thumbnails: Map<Int, PageThumbnail>): Map<Int, PageThumbnail> {
-        var total = thumbnails.values.sumOf { it.bitmap.allocationByteCount.toLong() }
-        if (total <= thumbnailBudgetBytes) return thumbnails
-
-        val trimmed = LinkedHashMap(thumbnails)
-        val iterator = trimmed.entries.iterator()
-        while (iterator.hasNext() && total > thumbnailBudgetBytes && trimmed.size > MIN_THUMBNAILS) {
-            total -= iterator.next().value.bitmap.allocationByteCount
-            iterator.remove()
-        }
-        return trimmed
     }
 
     suspend fun renderPage(originalIndex: Int, widthPx: Int): Bitmap? =
@@ -389,7 +386,7 @@ class PdfStudioViewModel @Inject constructor(
                     passwordError = fromPasswordPrompt
                 )
                 is PdfOpenResult.Failed ->
-                    state.copy(isLoading = false, message = result.message, isClosed = true)
+                    state.copy(isLoading = false, needsPassword = false, openFailure = result.message)
             }
         }
     }
@@ -404,21 +401,40 @@ class PdfStudioViewModel @Inject constructor(
 
     private fun fail(message: String) = _uiState.update { it.copy(message = message) }
 
-    private fun baseName(): String {
-        val name = _uiState.value.displayName.substringBeforeLast('.', "")
-            .ifBlank { "Document" }
-            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        return "${name}_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
-            .format(System.currentTimeMillis())
-    }
-
-    private companion object {
-        const val THUMBNAIL_STEP_PX = 64
-        const val MAX_THUMBNAIL_WIDTH_PX = 1080
-
-        // A floor well above a screenful, so eviction can never fight the tiles still on screen.
-        const val MIN_THUMBNAILS = 24
-        const val MIN_BUDGET_BYTES = 24L * 1024 * 1024
-        const val MAX_BUDGET_BYTES = 96L * 1024 * 1024
-    }
+    private fun baseName() = exportBaseName(_uiState.value.displayName)
 }
+
+private fun thumbnailWidthFor(tileWidthPx: Int): Int {
+    val stepped = ((tileWidthPx + THUMBNAIL_STEP_PX - 1) / THUMBNAIL_STEP_PX) * THUMBNAIL_STEP_PX
+    return stepped.coerceIn(THUMBNAIL_STEP_PX, MAX_THUMBNAIL_WIDTH_PX)
+}
+
+/** Drops the least recently rendered tiles once full-resolution bitmaps outgrow the heap slice. */
+private fun Map<Int, PageThumbnail>.within(budgetBytes: Long): Map<Int, PageThumbnail> {
+    var total = values.sumOf { it.bitmap.allocationByteCount.toLong() }
+    if (total <= budgetBytes) return this
+
+    val trimmed = LinkedHashMap(this)
+    val iterator = trimmed.entries.iterator()
+    while (iterator.hasNext() && total > budgetBytes && trimmed.size > MIN_THUMBNAILS) {
+        total -= iterator.next().value.bitmap.allocationByteCount
+        iterator.remove()
+    }
+    return trimmed
+}
+
+private fun exportBaseName(displayName: String): String {
+    val name = displayName.substringBeforeLast('.', "")
+        .ifBlank { "Document" }
+        .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+    return "${name}_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+        .format(System.currentTimeMillis())
+}
+
+private const val THUMBNAIL_STEP_PX = 64
+private const val MAX_THUMBNAIL_WIDTH_PX = 1080
+
+// A floor well above a screenful, so eviction can never fight the tiles still on screen.
+private const val MIN_THUMBNAILS = 24
+private const val MIN_BUDGET_BYTES = 24L * 1024 * 1024
+private const val MAX_BUDGET_BYTES = 96L * 1024 * 1024

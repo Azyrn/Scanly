@@ -132,4 +132,11 @@
         <item quantity="many">У вас осталось %1$d кредитов.</item>
         <item quantity="other">У вас осталось %1$d кредита.</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">До размера</string>
+    <string name="pdf_tool_compress_fit_body">Лучшее качество под лимит</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">Макс. размер</string>
+    <string name="pdf_tool_compress_fit_already">PDF уже меньше этого.</string>
+    <string name="pdf_tool_compress_fit_missed">Меньше %1$s не получится. Это минимум для этого PDF в Scanly.</string>
+    <string name="pdf_tool_error_smallest_already">Этот PDF уже не уменьшить.</string>
 </resources>

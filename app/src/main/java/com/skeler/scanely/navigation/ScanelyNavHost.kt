@@ -1,5 +1,8 @@
 package com.skeler.scanely.navigation
 
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,8 +16,10 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +45,7 @@ import com.skeler.scanely.settings.presentation.screen.CustomProviderScreen
 import com.skeler.scanely.settings.presentation.screen.LookAndFeelScreen
 import com.skeler.scanely.settings.presentation.screen.SettingsScreen
 import com.skeler.scanely.settings.presentation.screen.TextRecognitionScreen
+import com.skeler.scanely.ui.incoming.IncomingFilesHost
 import com.skeler.scanely.ui.pdfeditor.PageEditorScreen
 import com.skeler.scanely.ui.pdfeditor.PdfStudioScreen
 import com.skeler.scanely.ui.pdftools.PdfToolScreen
@@ -115,8 +121,13 @@ fun ScanelyNavHost(
     departures.scope = rememberCoroutineScope()
     departures.graphics = LocalGraphicsContext.current
 
+    val visitedEntry = rememberSaveable { mutableStateOf<String?>(null) }
+    val activity = LocalActivity.current as? ComponentActivity
+    val visit = remember(activity) { OutsideVisit(visitedEntry, activity) }
+
     CompositionLocalProvider(
         LocalNavDirection provides direction,
+        LocalOutsideVisit provides visit,
         LocalTapSync provides tapSync,
         LocalDepartures provides departures
     ) {
@@ -219,6 +230,8 @@ fun ScanelyNavHost(
             }
             DepartureLayer(departures, over = true)
         }
+        // After NavHost, so its effects find a back stack that is attached and already trimmed.
+        if (activity != null) IncomingFilesHost(navController, departures, visit, activity)
     }
 }
 
@@ -276,7 +289,8 @@ internal fun AnimatedContentScope.Screen(
 ) {
     val departures = LocalDepartures.current
     val scope = rememberCoroutineScope()
-    val navigator = remember(entry) { Navigator(navController, entry, departures, scope) }
+    val visit = LocalOutsideVisit.current
+    val navigator = remember(entry, visit) { Navigator(navController, entry, departures, scope, visit) }
     CompositionLocalProvider(LocalNavigator provides navigator) {
         val stack = navController.screenStack().collectAsState()
         val direction = LocalNavDirection.current
@@ -295,6 +309,8 @@ internal fun AnimatedContentScope.Screen(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
             ) {
+                // Before the content, whose own back handling comes first.
+                BackHandler(enabled = visit?.isAt(entry.id) == true && top.value) { navigator.back() }
                 content()
             }
         }

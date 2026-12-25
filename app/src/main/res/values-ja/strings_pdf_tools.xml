@@ -123,4 +123,11 @@
     <plurals name="online_read_balance">
         <item quantity="other">残り %1$d クレジットです。</item>
     </plurals>
+    <string name="pdf_tool_compress_fit">指定サイズ以下</string>
+    <string name="pdf_tool_compress_fit_body">上限内で最高の画質に</string>
+    <string name="pdf_tool_compress_fit_preset">%1$s %2$s</string>
+    <string name="pdf_tool_compress_fit_label">最大サイズ</string>
+    <string name="pdf_tool_compress_fit_already">すでにそのサイズ以下です。</string>
+    <string name="pdf_tool_compress_fit_missed">%1$s以下にはできません。これがScanlyで可能な最小サイズです。</string>
+    <string name="pdf_tool_error_smallest_already">これ以上小さくできません。</string>
 </resources>

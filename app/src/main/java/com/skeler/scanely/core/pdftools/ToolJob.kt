@@ -66,13 +66,14 @@ data class ToolJobInput(
 /**
  * A line the result screen shows under the outputs — "2 pages had no text", "charts were left
  * out". A [plural] note is shown with [count]; otherwise [res] is a plain string, which can name
- * [pages] before the count.
+ * [pages] before the count, or a file size of [bytes].
  */
 data class ToolNote(
     @StringRes @PluralsRes val res: Int,
     val count: Int = 0,
     val plural: Boolean = false,
-    val pages: String = ""
+    val pages: String = "",
+    val bytes: Long = 0
 )
 
 /** Binds a ToolSpec into the map the grid and the flow read. */

@@ -8,11 +8,13 @@ package com.skeler.scanely.core.pdf
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
+import com.skeler.scanely.IncomingFileActivity
 import com.skeler.scanely.R
 
 /**
@@ -91,6 +93,11 @@ object DocumentIntents {
         // Sharing genuinely wants the picker, so the chooser leads here — but it falls back to the
         // bare SEND intent for the ROMs where ACTION_CHOOSER cannot be resolved at all.
         val chooser = Intent.createChooser(send, context.getString(R.string.pdf_share_chooser)).apply {
+            // The file is already in Scanly.
+            putExtra(
+                Intent.EXTRA_EXCLUDE_COMPONENTS,
+                arrayOf(ComponentName(context, IncomingFileActivity::class.java))
+            )
             if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return context.launch(chooser) || context.launch(send)

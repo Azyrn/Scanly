@@ -254,7 +254,7 @@ private fun ToolSectionBlock(
  * once, then Pro or Beta, as "Compress PDF, Pro, Button".
  */
 @Composable
-private fun ToolTile(
+internal fun ToolTile(
     tool: PdfTool,
     locked: Boolean,
     container: Color,

@@ -21,4 +21,11 @@
     <!-- Result -->
     <string name="pdf_tool_flow_open_output">%1$s öffnen</string>
     <string name="pdf_tool_flow_share_all">Alle teilen</string>
+    <string name="incoming_title">Was möchtest du tun?</string>
+    <string name="incoming_all_tools">Alle Tools</string>
+    <string name="incoming_unsupported">Das geht nicht. Teile PDFs, Fotos oder eine Word-, Excel- oder PowerPoint-Datei, je nur eine Art.</string>
+    <plurals name="incoming_photos">
+        <item quantity="one">%1$d Foto</item>
+        <item quantity="other">%1$d Fotos</item>
+    </plurals>
 </resources>

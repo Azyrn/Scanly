@@ -76,7 +76,7 @@ private fun IncomingFlow(
 
     var choice by remember {
         val edit = IncomingChoice.Tool(PdfTool.EDIT)
-        mutableStateOf<IncomingChoice?>(edit.takeIf { request.opens && request.uris.isNotEmpty() })
+        mutableStateOf<IncomingChoice?>(edit.takeIf { request.opensPdf })
     }
     var look by remember { mutableStateOf<IncomingLook?>(null) }
     var askToDiscard by remember { mutableStateOf(false) }
@@ -154,6 +154,10 @@ private fun DiscardEditsDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
     )
 }
 
+/** "Open with" on a PDF goes straight to the editor, without asking its provider what it is. */
+private val IncomingRequest.opensPdf: Boolean
+    get() = opens && uris.isNotEmpty() && incomingKind(null, null, mimeType) == IncomingKind.PDF
+
 private fun NavHostController.isEditorOpen(): Boolean =
     screenStack().value.any { it.destination.hasRoute(Destination.PdfStudio::class) }
 
@@ -170,6 +174,8 @@ private fun NavHostController.start(
             studio.open(request.uris.first(), if (choice.tool == PdfTool.SIGN) EditorTool.SIGNATURE else null)
             navigate(Destination.PdfStudio) { popUpTo(Destination.PdfStudio::class) { inclusive = true } }
         }
+        choice == IncomingChoice.Tool(PdfTool.MARKDOWN_READER) ->
+            navigate(Destination.MarkdownReader(request.uris.first().toString()))
         choice is IncomingChoice.Tool ->
             navigate(Destination.PdfTool(choice.tool.name, handoff = vm.handOver(request.uris)))
         else -> {

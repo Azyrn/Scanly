@@ -33,7 +33,10 @@ enum class ToolInput(val mimeTypes: Array<String>, val multiple: Boolean, val is
         ),
         multiple = false,
         isPdf = false
-    )
+    ),
+
+    /** Any file: phones give `.md` files a different type each, or none, and a filter would hide them. */
+    TEXT(arrayOf("*/*"), multiple = false, isPdf = false)
 }
 
 const val MIME_PDF = "application/pdf"
@@ -45,6 +48,7 @@ const val MIME_PNG = "image/png"
 const val MIME_WEBP = "image/webp"
 const val MIME_GIF = "image/gif"
 const val MIME_TEXT = "text/plain"
+const val MIME_MARKDOWN = "text/markdown"
 
 /**
  * Everything a job gets. PDF inputs arrive in [documents], already probed and opened (with the

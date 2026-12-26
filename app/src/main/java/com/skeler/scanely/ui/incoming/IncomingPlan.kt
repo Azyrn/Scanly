@@ -1,14 +1,16 @@
 package com.skeler.scanely.ui.incoming
 
 import com.skeler.scanely.core.pdftools.MIME_DOCX
+import com.skeler.scanely.core.pdftools.MIME_MARKDOWN
 import com.skeler.scanely.core.pdftools.MIME_PDF
 import com.skeler.scanely.core.pdftools.MIME_PPTX
+import com.skeler.scanely.core.pdftools.MIME_TEXT
 import com.skeler.scanely.core.pdftools.MIME_XLSX
 import com.skeler.scanely.core.pdftools.PdfTool
 import com.skeler.scanely.core.pdftools.ToolInput
 
 /** The kinds of file Scanly takes from another app. */
-internal enum class IncomingKind { PDF, IMAGE, WORD, POWERPOINT, EXCEL }
+internal enum class IncomingKind { PDF, IMAGE, WORD, POWERPOINT, EXCEL, TEXT }
 
 /** Something the sheet offers to do with the files. */
 internal sealed interface IncomingChoice {
@@ -44,6 +46,9 @@ internal fun incomingKind(providerType: String?, name: String?, sentType: String
         ?: kindOfExtension(name?.substringAfterLast('.', "").orEmpty())
         ?: kindOfType(sentType)
 
+/** As the manifest lists them; the second is older than the registered name. */
+private val TEXT_TYPES = setOf(MIME_MARKDOWN, "text/x-markdown", MIME_TEXT)
+
 private fun kindOfType(mimeType: String?): IncomingKind? {
     val type = mimeType?.substringBefore(';')?.trim()?.lowercase()
     return when {
@@ -52,6 +57,7 @@ private fun kindOfType(mimeType: String?): IncomingKind? {
         type == MIME_DOCX -> IncomingKind.WORD
         type == MIME_PPTX -> IncomingKind.POWERPOINT
         type == MIME_XLSX -> IncomingKind.EXCEL
+        type in TEXT_TYPES -> IncomingKind.TEXT
         type.startsWith("image/") -> IncomingKind.IMAGE
         else -> null
     }
@@ -63,6 +69,7 @@ private fun kindOfExtension(extension: String): IncomingKind? = when (extension.
     "pptx" -> IncomingKind.POWERPOINT
     "xlsx" -> IncomingKind.EXCEL
     "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif" -> IncomingKind.IMAGE
+    "md", "markdown", "txt" -> IncomingKind.TEXT
     else -> null
 }
 
@@ -91,7 +98,7 @@ private fun wantedFirst(kind: IncomingKind): List<IncomingChoice> = when (kind) 
         IncomingChoice.ReadText,
         IncomingChoice.Tool(PdfTool.COMPRESS_IMAGE)
     )
-    IncomingKind.WORD, IncomingKind.POWERPOINT, IncomingKind.EXCEL -> emptyList()
+    IncomingKind.WORD, IncomingKind.POWERPOINT, IncomingKind.EXCEL, IncomingKind.TEXT -> emptyList()
 }
 
 private fun ToolInput.takes(kind: IncomingKind): Boolean = when (kind) {
@@ -100,4 +107,5 @@ private fun ToolInput.takes(kind: IncomingKind): Boolean = when (kind) {
     IncomingKind.WORD -> this == ToolInput.WORD
     IncomingKind.POWERPOINT -> this == ToolInput.POWERPOINT
     IncomingKind.EXCEL -> this == ToolInput.EXCEL
+    IncomingKind.TEXT -> this == ToolInput.TEXT
 }

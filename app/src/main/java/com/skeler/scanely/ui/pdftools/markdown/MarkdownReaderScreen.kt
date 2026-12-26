@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skeler.scanely.R
+import com.skeler.scanely.core.pdftools.ToolInput
 import com.skeler.scanely.navigation.LocalNavigator
 import com.skeler.scanely.ui.components.ExportContent
 import com.skeler.scanely.ui.components.ExportPanel
@@ -71,11 +72,10 @@ import com.skeler.scanely.ui.components.rememberTextFindState
 import com.skeler.scanely.ui.components.unavailableFormats
 import kotlinx.coroutines.delay
 
-/** Any file may be picked: phones give `.md` files a different type each, or none, and a filter would hide them. */
 @Composable
 fun rememberMarkdownFilePicker(onPicked: (Uri) -> Unit): () -> Unit {
     val picker = rememberLauncherForActivityResult(OpenContent()) { uri -> uri?.let(onPicked) }
-    return { picker.launch(arrayOf("*/*")) }
+    return { picker.launch(ToolInput.TEXT.mimeTypes) }
 }
 
 /** A text file from the phone, read as Markdown by the engine that draws the scan results, on the same frame. */

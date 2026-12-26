@@ -30,7 +30,10 @@ class IncomingFilesViewModel @Inject constructor(
     /** Asks each file's provider what it is; a provider can be slow, and can throw anything. */
     internal suspend fun look(request: IncomingRequest): IncomingLook = withContext(Dispatchers.IO) {
         val names = request.uris.map { UriNames.displayName(appContext, it) }
-        val kinds = request.uris.mapIndexed { index, uri -> incomingKind(typeOf(uri), names[index], request.mimeType) }
+        val kinds = request.uris.mapIndexed { index, uri ->
+            // The address may end in the name that a provider does not give.
+            incomingKind(typeOf(uri), names[index] ?: uri.lastPathSegment, request.mimeType)
+        }
         IncomingLook(planFor(kinds, offered()), names.firstOrNull())
     }
 
@@ -42,7 +45,11 @@ class IncomingFilesViewModel @Inject constructor(
     private fun offered(): Map<PdfTool, ToolInput> = PdfTool.entries
         .filter { !it.requiresPro || gate.isPro.value }
         .mapNotNull { tool ->
-            val input = if (tool.opensEditor) ToolInput.PDF else specs[tool]?.input
+            val input = when {
+                tool.opensEditor -> ToolInput.PDF
+                tool == PdfTool.MARKDOWN_READER -> ToolInput.TEXT
+                else -> specs[tool]?.input
+            }
             input?.let { tool to it }
         }
         .toMap()

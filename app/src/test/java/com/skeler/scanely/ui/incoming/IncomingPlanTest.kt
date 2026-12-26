@@ -24,6 +24,7 @@ class IncomingPlanTest {
         PdfTool.EXCEL_TO_PDF to ToolInput.EXCEL,
         PdfTool.POWERPOINT_TO_PDF to ToolInput.POWERPOINT,
         PdfTool.HTML_TO_PDF to ToolInput.HTML,
+        PdfTool.MARKDOWN_READER to ToolInput.TEXT,
         PdfTool.IMAGE_TO_PDF to ToolInput.IMAGES,
         PdfTool.COMPRESS_IMAGE to ToolInput.IMAGES,
         PdfTool.RESIZE_IMAGE to ToolInput.IMAGES
@@ -55,6 +56,16 @@ class IncomingPlanTest {
         assertEquals(IncomingPlan.Run(PdfTool.WORD_TO_PDF), planFor(listOf(IncomingKind.WORD), tools))
         assertEquals(IncomingPlan.Run(PdfTool.EXCEL_TO_PDF), planFor(listOf(IncomingKind.EXCEL), tools))
         assertEquals(IncomingPlan.Run(PdfTool.POWERPOINT_TO_PDF), planFor(listOf(IncomingKind.POWERPOINT), tools))
+    }
+
+    @Test
+    fun aTextFileGoesStraightToTheReader() {
+        assertEquals(IncomingPlan.Run(PdfTool.MARKDOWN_READER), planFor(listOf(IncomingKind.TEXT), tools))
+        assertEquals(IncomingPlan.Unsupported, planFor(List(2) { IncomingKind.TEXT }, tools))
+        assertEquals(IncomingKind.TEXT, incomingKind("application/octet-stream", "README.MD", "*/*"))
+        assertEquals(IncomingKind.TEXT, incomingKind("text/markdown", "notes", null))
+        assertEquals(IncomingKind.TEXT, incomingKind(null, null, "text/plain; charset=utf-8"))
+        assertNull(incomingKind("text/html", "page.html", "text/html"))
     }
 
     @Test

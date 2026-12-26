@@ -93,6 +93,16 @@ class IncomingIntentTest {
         assertTrue(offered(Intent(Intent.ACTION_SEND).setType(MIME_DOCX)))
         assertTrue(offered(Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*")))
 
+        assertTrue(offered(Intent(Intent.ACTION_VIEW).setDataAndType(first, "text/markdown")))
+        assertTrue(offered(Intent(Intent.ACTION_VIEW).setDataAndType(first, "text/plain")))
+        assertTrue(offered(Intent(Intent.ACTION_SEND).setType("text/markdown")))
+        listOf("README.md", "v1.2/my.notes.md", "a.markdown").forEach { name ->
+            val named = Uri.parse("content://sender/files/$name")
+            assertTrue(name, offered(Intent(Intent.ACTION_VIEW).setDataAndType(named, "application/octet-stream")))
+        }
+
+        val archive = Uri.parse("content://sender/files/a.zip")
+        assertFalse(offered(Intent(Intent.ACTION_VIEW).setDataAndType(archive, "application/octet-stream")))
         assertFalse(offered(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("file:///sdcard/a.pdf"), MIME_PDF)))
         assertFalse(offered(Intent(Intent.ACTION_VIEW).setDataAndType(first, "image/jpeg")))
         assertFalse(offered(Intent(Intent.ACTION_SEND).setType("text/plain")))

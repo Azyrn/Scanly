@@ -53,6 +53,9 @@ class LongResultDeviceTest {
     @Test
     fun tableOpensSmoothly() = opensSmoothly("table", TABLE) { Section(it, markdown = true) }
 
+    @Test
+    fun equationsAndCodeOpenSmoothly() = opensSmoothly("equations", LESSON) { Section(it, markdown = true) }
+
     private fun opensSmoothly(name: String, document: String = DOCUMENT, content: @Composable (String) -> Unit) {
         val shown = mutableStateOf("warm up")
         val scroll = ScrollState(0)
@@ -138,6 +141,9 @@ class LongResultScrollTest {
     fun json() = scrollsToTheEnd { Section(it, mono = true) }
 
     @Test
+    fun equationsAndCode() = scrollsToTheEnd(LESSON) { Section(it, markdown = true) }
+
+    @Test
     fun table() = scrollsToTheEnd(TABLE) { Section(it, markdown = true) }
 
     private fun scrollsToTheEnd(document: String = DOCUMENT, content: @Composable (String) -> Unit) {
@@ -171,6 +177,19 @@ private val DOCUMENT = buildString {
         repeat(PARAGRAPHS) {
             append("Paragraph $it of **page ${page + 1}** with enough words to fill two or three lines on a phone, as scans do.\n\n")
         }
+    }
+    append(LAST_LINE)
+}
+
+/** Pages of a textbook: every paragraph has equations in it, and every page some alone, and a program. */
+private val LESSON = buildString {
+    repeat(PAGES) { page ->
+        append("## Lesson ${page + 1}\n\n")
+        repeat(PARAGRAPHS) {
+            append("The root \\(x_{$it} = \\sqrt{b^2 - 4ac}\\) and the mean \\(\\bar{x} = \\frac{1}{n}\\sum x_i\\) of it.\n\n")
+        }
+        append("\\[\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2} + $page\\]\n\n")
+        append("```kotlin\nfun area(r: Double): Double = PI * r * r // page $page\nval text = \"$page\"\n```\n\n")
     }
     append(LAST_LINE)
 }

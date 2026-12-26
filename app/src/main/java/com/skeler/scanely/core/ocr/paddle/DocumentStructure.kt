@@ -21,18 +21,47 @@ object DocumentStructure {
         // A line the layout model never covered becomes its own text region, so it is
         // placed by reading order like any other. Appending it at the end instead moved
         // a heading below the tables it introduced.
-        val covered = regions.flatMap { region -> lines.filter { region.contains(it.quad) } }
-        val all = regions + textRegions(lines.filter { it !in covered.toSet() })
+        val kept = regions.filterNot { region -> region.label in PICTURES && holdsText(region, regions, lines) }
+        val all = kept + textRegions(lines.filter { line -> kept.none { it.contains(line.quad) } })
 
-        val used = mutableSetOf<PositionedLine>()
-        val blocks = readingOrder(all).mapNotNull { region ->
-            val inside = lines.filter { it !in used && region.contains(it.quad) }
-            used.addAll(inside)
-            render(region, inside, tableOf)
+        val ordered = readingOrder(all.distinct())
+        val owned = lines.groupBy { line ->
+            // A picture's box often lies over the text beside it, which knows better what the line is.
+            val over = ordered.filter { it.contains(line.quad) }
+            over.find { it.label !in PICTURES } ?: over.first()
         }
-
-        return blocks.filter { it.isNotBlank() }.joinToString("\n\n").trimEnd() + "\n"
+        return ordered.mapNotNull { region ->
+            val own = owned[region].orEmpty()
+            if (region.label == LayoutLabel.HEADER && isTitle(
+                    own,
+                    lines
+                )
+            ) {
+                paragraph(own)
+            } else {
+                render(region, own, tableOf)
+            }
+        }
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n").trimEnd() + "\n"
     }
+
+    /** A running head stands apart from the page; what is right on top of its text is the title of it. */
+    private fun isTitle(header: List<PositionedLine>, lines: List<PositionedLine>): Boolean {
+        val last = header.maxByOrNull { it.quad.maxY }?.quad ?: return false
+        val below = lines.map { it.quad }.filter { it.minY >= last.maxY && it.minX < last.maxX && it.maxX > last.minX }
+        val gap = (below.minOfOrNull { it.minY } ?: return false) - last.maxY
+        return gap < TITLE_GAP * (last.maxY - last.minY) && header.any { line -> line.text.any(Char::isLetter) }
+    }
+
+    /**
+     * True for a "picture" that is really a page: a photo of a screen, or a screenshot, whose box
+     * goes around other regions. Its remaining lines are placed among those regions one by one.
+     */
+    private fun holdsText(picture: LayoutRegion, regions: List<LayoutRegion>, lines: List<PositionedLine>): Boolean =
+        regions.any { region ->
+            region.label !in PICTURES && lines.any { picture.contains(it.quad) && region.contains(it.quad) }
+        }
 
     /** Uncovered lines, banded into regions so neighbouring lines stay one paragraph. */
     private fun textRegions(loose: List<PositionedLine>): List<LayoutRegion> =
@@ -55,7 +84,9 @@ object DocumentStructure {
         LayoutLabel.HEADER, LayoutLabel.FOOTER, LayoutLabel.ASIDE_TEXT,
         LayoutLabel.NUMBER, LayoutLabel.FORMULA_NUMBER, LayoutLabel.SEAL -> furniture(lines)
 
-        LayoutLabel.IMAGE, LayoutLabel.HEADER_IMAGE, LayoutLabel.FOOTER_IMAGE -> "*(image)*"
+        // The label says what the box looks like, not that nothing in it was read: a photo of a
+        // screen is one IMAGE, and leaving its lines out emptied the whole Markdown view.
+        LayoutLabel.IMAGE, LayoutLabel.HEADER_IMAGE, LayoutLabel.FOOTER_IMAGE -> picture(lines)
 
         // No on-device chart model: degrade to whatever text the OCR read out of it.
         LayoutLabel.CHART -> chart(lines)
@@ -131,14 +162,20 @@ object DocumentStructure {
         return groups
     }
 
+    private val PICTURES = setOf(LayoutLabel.IMAGE, LayoutLabel.HEADER_IMAGE, LayoutLabel.FOOTER_IMAGE)
     private const val OVERLAP_SLACK = 8f
     private const val FURNITURE_MAX_CHARS = 24
+
+    /** In heights of the header's own line: measured titles stand 0.7 to 0.95 above the text, running heads 1.55 up. */
+    private const val TITLE_GAP = 1.25f
 }
 
 private fun caption(lines: List<PositionedLine>): String? =
     lines.joinToString(" ") { it.text.trim() }
         .takeIf { it.isNotBlank() }
         ?.let { "*${Markdown.escape(it)}*" }
+
+private fun picture(lines: List<PositionedLine>): String = paragraph(lines) ?: "*(image)*"
 
 private fun chart(lines: List<PositionedLine>): String = paragraph(lines) ?: "*(chart)*"
 

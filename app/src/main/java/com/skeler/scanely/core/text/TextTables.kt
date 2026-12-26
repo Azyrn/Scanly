@@ -25,7 +25,7 @@ object TextTables {
 
     private fun markdownRows(source: String): List<List<String>> =
         MarkdownParser.parse(source)
-            .filterIsInstance<MdBlock.Table>()
+            .mapNotNull { it.unwrapped() as? MdBlock.Table }
             .flatMapIndexed { index, table ->
                 val rows = (listOf(table.header) + table.rows).map { row ->
                     row.map(MarkdownParser::plain)

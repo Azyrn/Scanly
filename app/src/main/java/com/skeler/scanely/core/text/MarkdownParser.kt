@@ -1,52 +1,21 @@
 package com.skeler.scanely.core.text
 
-sealed interface MdBlock {
-    data class Heading(val level: Int, val text: String) : MdBlock
-    data class Paragraph(val lines: List<String>) : MdBlock
-    data class Bullet(val text: String, val indent: Int, val checked: Boolean?) : MdBlock
-    data class Numbered(val marker: String, val text: String, val indent: Int) : MdBlock
-    data class Quote(val lines: List<String>) : MdBlock
-    data class Code(val text: String) : MdBlock
-    data class Table(val header: List<String>, val rows: List<List<String>>) : MdBlock
-    data class Equation(val latex: String) : MdBlock
-    data class Image(val alt: String, val url: String) : MdBlock {
-        /** What a text-only surface (plain view, print, Word) shows in the image's place. */
-        val label: String get() = if (alt.isBlank()) "[Image]" else "[Image: $alt]"
-    }
-    data object Divider : MdBlock
-}
-
-data class MdSpan(
-    val text: String,
-    val bold: Boolean = false,
-    val italic: Boolean = false,
-    val strike: Boolean = false,
-    val underline: Boolean = false,
-    val code: Boolean = false,
-    val link: String? = null
-)
-
+/** Markdown as the app reads it everywhere: CommonMark and GitHub's tables, tasks, strikethrough and addresses. */
 object MarkdownParser {
 
     /** Longer than this above a fenced answer is content, not the model clearing its throat. */
     private const val MAX_LEAD_IN = 200
 
-    private val MARKDOWN_LINE_TESTS: List<(String) -> Boolean> = listOf(
-        { it.startsWith("|") && it.endsWith("|") },
-        { HEADING.matches(it) },
-        { it.startsWith("```") },
-        { it.startsWith("- ") },
-        { it == "$$" || isInlineEquation(it) },
-        { IMAGE.matches(it) },
-        { "**" in it },
-    )
+    /** Whether [text] says anything in Markdown that its own characters do not show already. */
+    fun looksLikeMarkdown(text: String): Boolean =
+        parse(text).any { it !is MdBlock.Paragraph || saysMore(it.text) }
 
-    fun looksLikeMarkdown(text: String): Boolean {
-        val lines = text.lines()
-        return lines.indices.any { index ->
-            val trimmed = lines[index].trim()
-            MARKDOWN_LINE_TESTS.any { test -> test(trimmed) } || isTableStart(lines, index)
-        }
+    private fun saysMore(text: String): Boolean = plain(text) != text || parseInline(text).any(::isStyled)
+
+    // An address is a link in any text, so one alone does not make it Markdown.
+    private fun isStyled(span: MdSpan): Boolean {
+        val named = span.link != null && !span.link.endsWith(span.text)
+        return named || span.copy(link = null) != MdSpan(span.text)
     }
 
     /**
@@ -69,48 +38,41 @@ object MarkdownParser {
         return lines.subList(open + 1, close).joinToString("\n").trim()
     }
 
-    fun parse(source: String): List<MdBlock> =
-        MarkdownBlockParser(source.replace("\r\n", "\n").split("\n")).parse()
+    fun parse(source: String): List<MdBlock> = MarkdownFlattener(MarkdownBlockParser(source).parse()).blocks()
 
     /** Reading view: same content, Markdown syntax taken back out, tables aligned with spaces. */
     fun toPlainText(source: String): String = buildString {
-        parse(source).forEach { block -> appendPlain(block) }
+        parse(source).forEach { block -> append(plainBlock(block)) }
     }.trim()
 
-    private fun StringBuilder.appendPlain(block: MdBlock) {
-        when (block) {
-            is MdBlock.Bullet -> appendLine(plainBullet(block))
-            is MdBlock.Numbered ->
-                appendLine(" ".repeat(block.indent) + block.marker + " " + plain(block.text))
-            is MdBlock.Table -> appendLine(alignTable(block))
-            MdBlock.Divider -> appendLine()
-            else -> appendBlock(plainBlockText(block))
-        }
+    /** [block] and the blank line that sets it apart; list items follow each other without one. */
+    private fun plainBlock(block: MdBlock): String = when (block) {
+        is MdBlock.Bullet -> plainBullet(block) + "\n"
+        is MdBlock.Numbered -> " ".repeat(block.indent) + block.marker + " " + plain(block.text) + "\n"
+        is MdBlock.Table -> alignTable(block) + "\n"
+        is MdBlock.Quoted -> plainBlock(block.block)
+        is MdBlock.InItem -> plainBlock(block.block).prependIndent(" ".repeat(block.indent + LIST_STEP))
+        MdBlock.Divider -> "\n"
+        else -> plainBlockText(block) + "\n\n"
     }
 
-    /** [text] on its own lines, then a blank line. */
-    private fun StringBuilder.appendBlock(text: String) {
-        appendLine(text)
-        appendLine()
-    }
-
-    fun parseInline(source: String): List<MdSpan> = MarkdownInlineParser(source).parse()
-
-    private fun alignTable(table: MdBlock.Table): String {
-        val rows = listOf(table.header) + table.rows
-        val widths = table.header.indices.map { column ->
-            rows.maxOf { plain(it.getOrElse(column) { "" }).length }
-        }
-        return rows.joinToString("\n") { row ->
-            table.header.indices.joinToString("   ") { column ->
-                plain(row.getOrElse(column) { "" }).padEnd(widths[column])
-            }.trimEnd()
-        } + "\n"
+    fun parseInline(source: String): List<MdSpan> = if (isPlain(source)) {
+        source.trim(' ', '\t').let { if (it.isEmpty()) emptyList() else listOf(MdSpan(it)) }
+    } else {
+        parseMarks(source)
     }
 
     /** The text of a line with its inline Markdown markers taken out. */
     fun plain(text: String): String = parseInline(text).joinToString("") { it.text }
 }
+
+/** Every character that can begin inline Markdown; the slash is an address's. */
+private const val MARKS = "\n\\`*_~=[]!<&\$@/"
+
+/** Most lines and nearly every table cell of a scan: nothing in them to parse. */
+private fun isPlain(source: String): Boolean = source.none { it in MARKS } && "www." !in source
+
+internal fun parseMarks(source: String): List<MdSpan> = MarkdownSpans(MarkdownInlineParser(source).parse()).build()
 
 private fun plainBullet(block: MdBlock.Bullet): String {
     val box = when (block.checked) {
@@ -124,10 +86,26 @@ private fun plainBullet(block: MdBlock.Bullet): String {
 /** The text of a block that stands as its own paragraph in the reading view. */
 private fun plainBlockText(block: MdBlock): String = when (block) {
     is MdBlock.Heading -> MarkdownParser.plain(block.text)
-    is MdBlock.Paragraph -> block.lines.joinToString("\n") { MarkdownParser.plain(it) }
-    is MdBlock.Quote -> block.lines.joinToString("\n") { MarkdownParser.plain(it) }
+    is MdBlock.Paragraph -> MarkdownParser.plain(block.text)
+    is MdBlock.Quote -> MarkdownParser.plain(block.text)
     is MdBlock.Code -> block.text
     is MdBlock.Equation -> MathText.prettify(block.latex)
     is MdBlock.Image -> block.label
     else -> ""
 }
+
+private fun alignTable(table: MdBlock.Table): String {
+    val rows = listOf(table.header) + table.rows
+    val widths = table.header.indices.map { column ->
+        rows.maxOf { cellText(it, column).length }
+    }
+    return rows.joinToString("\n") { row ->
+        table.header.indices.joinToString("   ") { column ->
+            cellText(row, column).padEnd(widths[column])
+        }.trimEnd()
+    } + "\n"
+}
+
+/** Kept on one line: a cell's own line break would tear the row apart. */
+private fun cellText(row: List<String>, column: Int): String =
+    MarkdownParser.plain(row.getOrElse(column) { "" }).replace('\n', ' ')

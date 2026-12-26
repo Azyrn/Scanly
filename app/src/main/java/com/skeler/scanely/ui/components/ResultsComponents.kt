@@ -2,6 +2,7 @@
 
 package com.skeler.scanely.ui.components
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -142,31 +144,6 @@ internal fun TextSizeMenuItem() {
     }
 }
 
-/** A format the preview can't produce stays visible, but says why it is off. */
-@Composable
-fun ExportMenuItem(
-    format: TextExportFormat,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    DropdownMenuItem(
-        text = { Text(format.label) },
-        enabled = enabled,
-        trailingIcon = if (enabled) {
-            null
-        } else {
-            {
-                Text(
-                    text = stringResource(R.string.cmp_no_table),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        onClick = onClick
-    )
-}
-
 /** What a result view draws, parsed ahead so the view before it stays up until this one is ready. */
 private sealed interface ResultBody {
     class Reading(val blocks: List<ReadingBlock>) : ResultBody
@@ -187,10 +164,13 @@ private data class ResultBodyInput(
     val headings: Map<String, Int>
 )
 
-private fun ResultBodyInput.parser(): (() -> ResultBody)? = text?.let { source ->
+private fun ResultBodyInput.parser(context: Context): (() -> ResultBody)? = text?.let { source ->
     {
         when {
-            markdown -> ResultBody.Markdown(MarkdownParser.parse(source))
+            markdown -> {
+                prepareEquations(source, context)
+                ResultBody.Markdown(MarkdownParser.parse(source))
+            }
             mono -> ResultBody.Mono(lineBlocks(source))
             else -> ResultBody.Reading(readingBlocks(source, headings))
         }
@@ -219,7 +199,7 @@ fun ExtractedTextSection(
         counts = computeForDisplay { shown.trim().split(Regex("\\s+")).count { it.isNotBlank() } to shown.length }
     }
     val input = ResultBodyInput(text, markdown, mono, headings)
-    val body = rememberLatestValue(input, input.parser())
+    val body = rememberLatestValue(input, input.parser(LocalContext.current))
     LaunchedEffect(find, find?.isOpen, body) {
         if (find != null && find.isOpen && body != null) find.search { body.findableTexts() }
     }

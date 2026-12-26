@@ -151,13 +151,28 @@ internal fun FindBlock(index: Int, content: @Composable () -> Unit) {
  */
 @Composable
 internal fun FindableText(
-    text: AnnotatedString,
+    text: StyledText,
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
     leaf: Int = 0,
     fontWeight: FontWeight? = null,
     fontStyle: FontStyle? = null
+) {
+    val fitted = fitted(text, style, color)
+    FindableText(fitted.text, fitted.style, color, modifier, leaf, fontWeight, fontStyle, fitted.equations)
+}
+
+@Composable
+internal fun FindableText(
+    text: AnnotatedString,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    leaf: Int = 0,
+    fontWeight: FontWeight? = null,
+    fontStyle: FontStyle? = null,
+    equations: EquationLayer? = null
 ) {
     val find = LocalBlockFind.current
     val found by remember(find, leaf) { derivedStateOf { find?.matches(leaf).orEmpty() } }
@@ -168,13 +183,14 @@ internal fun FindableText(
         color = color,
         fontWeight = fontWeight,
         fontStyle = fontStyle,
+        inlineContent = equations?.content.orEmpty(),
         onTextLayout = { layout.value = it },
         // Only a text with a match pays for marking it: a long scan is composed whole to reach its last match.
         modifier = if (found.isEmpty()) {
             modifier
         } else {
-            modifier.marked(found, layout) { find?.current?.takeIf { it.leaf == leaf }?.range }
-        }
+            modifier.marked(found, layout, equations) { find?.current?.takeIf { it.leaf == leaf }?.range }
+        }.equations(equations, layout)
     )
 }
 
@@ -183,6 +199,7 @@ internal fun FindableText(
 private fun Modifier.marked(
     found: List<IntRange>,
     layout: State<TextLayoutResult?>,
+    equations: EquationLayer?,
     shown: () -> IntRange?
 ): Modifier {
     val requester = remember { BringIntoViewRequester() }
@@ -191,7 +208,7 @@ private fun Modifier.marked(
     LaunchedEffect(shownRange) {
         val range = shownRange ?: return@LaunchedEffect
         val lines = snapshotFlow { layout.value }.filterNotNull().first { range.last < it.layoutInput.text.length }
-        requester.bringIntoView(lines.boxAround(range, margin))
+        requester.bringIntoView(lines.boxAround(equations?.whole(range) ?: range, margin))
     }
 
     val surface = MaterialTheme.colorScheme.surface
@@ -201,7 +218,10 @@ private fun Modifier.marked(
         val lines = layout.value
         val marks = found
             .filter { lines != null && it.last < lines.layoutInput.text.length }
-            .associateWith { lines!!.getPathForRange(it.first, it.last + 1) }
+            .associateWith { range ->
+                val whole = equations?.whole(range) ?: range
+                lines!!.getPathForRange(whole.first, whole.last + 1)
+            }
         onDrawBehind {
             marks.values.forEach { drawMark(it, match) }
             shownRange?.let { marks[it] }?.let { drawMark(it, shownMatch) }

@@ -53,7 +53,7 @@ object TextExporter {
     ): Uri = withContext(Dispatchers.IO) {
         exportToDownloads(context, "$baseName.pdf", ScanExporter.PDF_MIME_TYPE) { out ->
             val document =
-                if (asMarkdown) MarkdownPdf.render(text) else buildTextPdfDocument(text)
+                if (asMarkdown) MarkdownPdf.render(context, text) else buildTextPdfDocument(text)
             try {
                 document.writeTo(out)
             } finally {
@@ -77,7 +77,7 @@ object TextExporter {
         val file = java.io.File.createTempFile("preview", ".pdf", context.cacheDir)
         try {
             val document =
-                if (asMarkdown) MarkdownPdf.render(text) else buildTextPdfDocument(text)
+                if (asMarkdown) MarkdownPdf.render(context, text) else buildTextPdfDocument(text)
             try {
                 file.outputStream().use(document::writeTo)
             } finally {

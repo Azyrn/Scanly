@@ -8,6 +8,7 @@ package com.skeler.scanely.core.pdf
 
 import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MdSpan
+import com.skeler.scanely.core.text.readsRightToLeft
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -90,12 +91,15 @@ internal fun wordTextDocument(text: String): String = buildString {
     append(WORD_TEXT_FOOTER)
 }
 
+/** [border] is a border or a fill; the schema has every property in this order. */
 internal fun wordParagraph(
     runs: String,
     indent: String = "",
-    properties: String = ""
+    border: String = "",
+    align: String = "",
+    isRightToLeft: Boolean = false
 ): String {
-    val paragraphProperties = indent + properties
+    val paragraphProperties = border + (if (isRightToLeft) "<w:bidi/>" else "") + indent + align
     val prefix = if (paragraphProperties.isEmpty()) "" else "<w:pPr>$paragraphProperties</w:pPr>"
     return "<w:p>$prefix$runs</w:p>"
 }
@@ -103,25 +107,43 @@ internal fun wordParagraph(
 internal fun wordIndent(level: Int): String =
     if (level <= 0) "" else "<w:ind w:left=\"${level * TWIPS_PER_INDENT_LEVEL}\"/>"
 
-internal fun wordLines(lines: List<String>, italic: Boolean = false): String =
-    lines.joinToString(WORD_LINE_BREAK) { wordRuns(it, italic = italic) }
-
-/** The line's inline emphasis, carried over as Word run properties. */
+/** The text's inline emphasis, carried over as Word run properties, and its line breaks. */
 internal fun wordRuns(
     text: String,
     bold: Boolean = false,
     italic: Boolean = false,
     size: Int = 0
 ): String = MarkdownParser.parseInline(text).joinToString("") { span: MdSpan ->
-    wordRun(
-        text = span.text,
-        bold = bold || span.bold,
-        italic = italic || span.italic,
-        strike = span.strike,
-        underline = span.underline || span.link != null,
-        mono = span.code,
-        size = size
-    )
+    if (span.math != null) return@joinToString wordMath(span.math)
+    span.text.split('\n').joinToString(WORD_LINE_BREAK) { line ->
+        wordRun(
+            text = line,
+            bold = bold || span.bold,
+            italic = italic || span.italic,
+            strike = span.strike,
+            underline = span.underline || span.link != null,
+            mono = span.code,
+            size = size,
+            highlight = span.highlight,
+            position = wordPosition(span)
+        )
+    }
+}
+
+private fun wordPosition(span: MdSpan): String = when {
+    span.superscript -> "superscript"
+    span.subscript -> "subscript"
+    else -> ""
+}
+
+/** Arabic and Hebrew letters take their style from its "complex script" twin. */
+private fun styleTags(name: String, isRightToLeft: Boolean): String =
+    if (isRightToLeft) "<w:$name/><w:${name}Cs/>" else "<w:$name/>"
+
+private fun wordMarks(highlight: Boolean, underline: Boolean, position: String): String = buildString {
+    if (highlight) append("<w:highlight w:val=\"yellow\"/>")
+    if (underline) append("<w:u w:val=\"single\"/>")
+    if (position.isNotEmpty()) append("<w:vertAlign w:val=\"$position\"/>")
 }
 
 internal fun wordRun(
@@ -131,15 +153,21 @@ internal fun wordRun(
     strike: Boolean = false,
     underline: Boolean = false,
     mono: Boolean = false,
-    size: Int = 0
+    size: Int = 0,
+    highlight: Boolean = false,
+    position: String = "",
+    color: String = ""
 ): String = buildString {
     append("<w:r><w:rPr>")
-    if (bold) append("<w:b/>")
-    if (italic) append("<w:i/>")
-    if (strike) append("<w:strike/>")
-    if (underline) append("<w:u w:val=\"single\"/>")
+    val rtl = readsRightToLeft(text)
     if (mono) append("<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>")
+    if (bold) append(styleTags("b", rtl))
+    if (italic) append(styleTags("i", rtl))
+    if (strike) append("<w:strike/>")
+    if (color.isNotEmpty()) append("<w:color w:val=\"$color\"/>")
     if (size > 0) append("<w:sz w:val=\"$size\"/><w:szCs w:val=\"$size\"/>")
+    append(wordMarks(highlight, underline, position))
+    if (rtl) append("<w:rtl/>")
     append("</w:rPr><w:t xml:space=\"preserve\">")
     append(escapeXml(text))
     append("</w:t></w:r>")
@@ -147,7 +175,8 @@ internal fun wordRun(
 
 internal const val WORD_TEXT_HEADER =
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
-        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>"
+        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" " +
+        "xmlns:m=\"$WORD_MATH_NAMESPACE\"><w:body>"
 
 /**
  * `w:br` is a *run* element. Emitted as a direct child of `w:p` it is invalid, and readers drop

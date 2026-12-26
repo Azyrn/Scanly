@@ -40,7 +40,7 @@ class MarkdownPdfTest {
 
     @Test
     fun markdownPdfDrawsTheRenderedPage() {
-        val pixels = render(MarkdownPdf.render(markdown))
+        val pixels = render(MarkdownPdf.render(context, markdown))
 
         assertEquals(1, pixels.size)
         // A rendered page is neither blank nor a wall of text: it has the table's rules on it.
@@ -51,7 +51,7 @@ class MarkdownPdfTest {
     @Test
     fun longMarkdownFlowsOntoMoreThanOnePage() {
         val rows = (1..80).joinToString("\n") { "| Row $it | value $it |" }
-        val pixels = render(MarkdownPdf.render("| A | B |\n| --- | --- |\n$rows"))
+        val pixels = render(MarkdownPdf.render(context, "| A | B |\n| --- | --- |\n$rows"))
 
         assertTrue(pixels.size > 1)
         // The header is carried onto every page of the grid.
@@ -60,7 +60,7 @@ class MarkdownPdfTest {
 
     @Test
     fun emptyMarkdownStillProducesAPage() {
-        assertEquals(1, render(MarkdownPdf.render("")).size)
+        assertEquals(1, render(MarkdownPdf.render(context, "")).size)
     }
 
     /**
@@ -86,7 +86,7 @@ class MarkdownPdfTest {
             Transfer to account `[Account number]`, quoting invoice `[Invoice number]`.
         """.trimIndent()
 
-        val pixels = render(MarkdownPdf.render(invoice))
+        val pixels = render(MarkdownPdf.render(context, invoice))
 
         assertEquals(1, pixels.size)
         assertTrue(inked(pixels.first()) > 0.01f)
@@ -107,8 +107,8 @@ class MarkdownPdfTest {
             | Creative design consultation and execution | 3 days | ${'$'}400/day | ${'$'}1,200 |
         """.trimIndent()
 
-        val control = headerRowHeight(render(MarkdownPdf.render(table("Amt"))).first())
-        val actual = headerRowHeight(render(MarkdownPdf.render(table("Amount"))).first())
+        val control = headerRowHeight(render(MarkdownPdf.render(context, table("Amt"))).first())
+        val actual = headerRowHeight(render(MarkdownPdf.render(context, table("Amount"))).first())
 
         assertTrue("header row wrapped: $actual vs $control", actual <= control * 1.2f)
     }
@@ -118,7 +118,7 @@ class MarkdownPdfTest {
     fun aDocumentRendersWithoutColour() {
         val source = "# Invoice\n\n| Item | Cost |\n| --- | --- |\n| Pen | 2 |"
 
-        assertEquals(0, accentPixels(render(MarkdownPdf.render(source)).first()))
+        assertEquals(0, accentPixels(render(MarkdownPdf.render(context, source)).first()))
     }
 
     /** Bluish pixels — what a coloured heading or rule would leave. */

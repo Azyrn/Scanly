@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
@@ -38,23 +39,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skeler.scanely.R
 import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MathText
 import com.skeler.scanely.core.text.MdBlock
+import com.skeler.scanely.core.text.isRightToLeft
+import com.skeler.scanely.core.text.unwrapped
 
 @Composable
 fun MarkdownContent(
@@ -62,7 +66,12 @@ fun MarkdownContent(
     modifier: Modifier = Modifier,
     images: Map<String, String> = emptyMap()
 ) {
-    MarkdownContent(rememberBackgroundValue(text, emptyList()) { MarkdownParser.parse(text) }, modifier, images)
+    val context = LocalContext.current
+    val blocks = rememberBackgroundValue(text, emptyList()) {
+        prepareEquations(text, context)
+        MarkdownParser.parse(text)
+    }
+    MarkdownContent(blocks, modifier, images)
 }
 
 @Composable
@@ -82,10 +91,10 @@ internal fun MarkdownContent(
                 modifier = modifier
                     .fillMaxWidth()
                     .padding(top = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)
             ) {
                 val find = LocalTextFind.current
-                BlocksOnDemand(blocks, spacing = 8.dp, reveal = { find?.current?.block ?: -1 }) { index, block ->
+                BlocksOnDemand(blocks, spacing = BLOCK_GAP, reveal = { find?.current?.block ?: -1 }) { index, block ->
                     FindBlock(index) { MarkdownBlock(block, images) }
                 }
             }
@@ -111,71 +120,51 @@ private fun MarkdownBlock(
                 style = style.copy(textDirection = TextDirection.Content),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 6.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
             )
         }
 
         is MdBlock.Paragraph -> FindableText(
-            text = inline(block.lines.joinToString("\n")),
+            text = inline(block.text),
             style = bodyStyle(),
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth()
         )
 
-        is MdBlock.Bullet -> Row(
-            modifier = Modifier.padding(start = (block.indent * 6).dp),
-            verticalAlignment = androidx.compose.ui.Alignment.Top
-        ) {
+        is MdBlock.Bullet -> InReadingDirection(block) {
             val marker = when (block.checked) {
                 true -> "☑"
                 false -> "☐"
                 null -> "•"
             }
-            Text(
-                text = marker,
-                style = bodyStyle(),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.width(20.dp)
-            )
-            FindableText(
-                text = inline(block.text),
-                style = bodyStyle(),
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            ListItem(marker, block.text, block.indent)
         }
 
-        is MdBlock.Numbered -> Row(
-            modifier = Modifier.padding(start = (block.indent * 6).dp),
-            verticalAlignment = androidx.compose.ui.Alignment.Top
-        ) {
-            Text(
-                text = block.marker,
-                style = bodyStyle(),
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.width(26.dp)
-            )
+        is MdBlock.Numbered -> InReadingDirection(block) { ListItem(block.marker, block.text, block.indent) }
+
+        is MdBlock.Quote -> InReadingDirection(block) {
             FindableText(
                 text = inline(block.text),
-                style = bodyStyle(),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-
-        is MdBlock.Quote -> Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .width(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.primary)
-            )
-            Spacer(modifier = Modifier.size(10.dp))
-            FindableText(
-                text = inline(block.lines.joinToString("\n")),
                 style = bodyStyle(),
                 fontStyle = FontStyle.Italic,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .quoteBar(MaterialTheme.colorScheme.primary, if (block.goesOn) BLOCK_GAP else 0.dp)
             )
+        }
+
+        is MdBlock.Quoted -> InReadingDirection(block) {
+            val gap = if (block.goesOn) BLOCK_GAP else 0.dp
+            Box(Modifier.fillMaxWidth().quoteBar(MaterialTheme.colorScheme.primary, gap)) {
+                MarkdownBlock(block.block, images)
+            }
+        }
+
+        is MdBlock.InItem -> InReadingDirection(block) {
+            Box(Modifier.padding(start = itemIndent(block.indent) + MARKER_WIDTH)) {
+                MarkdownBlock(block.block, images)
+            }
         }
 
         is MdBlock.Code -> Box(
@@ -187,7 +176,7 @@ private fun MarkdownBlock(
                 .padding(12.dp)
         ) {
             FindableText(
-                text = remember(block) { AnnotatedString(block.text) },
+                text = codeText(block.text, block.language, MaterialTheme.colorScheme.surfaceContainerHigh),
                 style = bodyStyle().copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -204,15 +193,10 @@ private fun MarkdownBlock(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
-            val pretty = remember(block.latex) { AnnotatedString(MathText.prettify(block.latex)) }
+            val context = LocalContext.current
             FindableText(
-                text = pretty,
-                style = bodyStyle().copy(
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp
-                ),
-                fontStyle = FontStyle.Italic,
+                text = remember(block.latex, context) { displayEquation(block.latex, context) },
+                style = bodyStyle().copy(fontSize = EQUATION_SIZE),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -225,6 +209,42 @@ private fun MarkdownBlock(
         )
     }
 }
+
+@Composable
+private fun ListItem(marker: String, text: String, indent: Int) {
+    Row(modifier = Modifier.fillMaxWidth().padding(start = itemIndent(indent))) {
+        Text(
+            text = marker,
+            style = bodyStyle(),
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.alignByBaseline().widthIn(min = MARKER_WIDTH).padding(end = 6.dp)
+        )
+        FindableText(
+            text = inline(text),
+            style = bodyStyle(),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.alignByBaseline().weight(1f)
+        )
+    }
+}
+
+/** An Arabic list has its bullets, and an Arabic quote its bar, on the right, whatever language the app is in. */
+@Composable
+private fun InReadingDirection(block: MdBlock, content: @Composable () -> Unit) {
+    val rtl = remember(block) { block.isRightToLeft() }
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        content = content
+    )
+}
+
+private fun itemIndent(indent: Int) = (indent * INDENT_DP).coerceAtMost(MAX_ITEM_INDENT).dp
+
+private const val INDENT_DP = 6
+private val BLOCK_GAP = 8.dp
+private const val MAX_ITEM_INDENT = 96
+private val MARKER_WIDTH = 20.dp
 
 @Composable
 private fun MarkdownImage(block: MdBlock.Image, base64: String?) {
@@ -297,13 +317,16 @@ private fun MarkdownImage(block: MdBlock.Image, base64: String?) {
 @Composable
 private fun MarkdownTable(table: MdBlock.Table) {
     val outline = MaterialTheme.colorScheme.outlineVariant
-    val widths = remember(table) {
+    // Columns are measured in letters, so they grow with the text size like the letters do.
+    val letters = with(LocalDensity.current) { bodyStyle().fontSize.toDp() } / BODY_SIZE
+    val widths = remember(table, letters) {
         table.header.indices.map { column ->
-            val longest = (listOf(table.header) + table.rows)
-                .maxOf { row -> row.getOrElse(column) { "" }.length }
-            (longest * 9 + 24).coerceIn(64, 220).dp
+            val longest = longestCell(table, column)
+            ((longest * 9 + 24).coerceIn(64, 220) * letters).dp
         }
     }
+
+    val lineWidth = widths.fold(0.dp) { sum, width -> sum + width } + 1.dp * (widths.size - 1)
 
     Box(
         modifier = Modifier
@@ -317,6 +340,7 @@ private fun MarkdownTable(table: MdBlock.Table) {
         ) {
             TableRow(
                 cells = table.header,
+                table = table,
                 widths = widths,
                 outline = outline,
                 background = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -329,9 +353,11 @@ private fun MarkdownTable(table: MdBlock.Table) {
                 table.rows,
                 reveal = { find?.current?.let { it.leaf / table.header.size - 1 } ?: -1 }
             ) { index, row ->
-                HorizontalDivider(thickness = 1.dp, color = outline)
+                // In a sideways scroll there is no width to fill, and without its own the line is not drawn.
+                HorizontalDivider(Modifier.width(lineWidth), thickness = 1.dp, color = outline)
                 TableRow(
                     cells = row,
+                    table = table,
                     widths = widths,
                     outline = outline,
                     background = if (index % 2 == 0) {
@@ -347,10 +373,33 @@ private fun MarkdownTable(table: MdBlock.Table) {
     }
 }
 
+private val CELL_MARGINS = 20.dp
+
+/** The size of the letters the column widths are counted in. */
+private val BODY_SIZE = 14.dp
+
+/** Letters after which a column grows no wider and wraps its text. */
+private const val WIDEST_COLUMN = 22
+
+/** Letters on the longest line of [column]. All rows are measured before the first is drawn, so most only by length. */
+private fun longestCell(table: MdBlock.Table, column: Int): Int {
+    var longest = shownLength(table.header[column])
+    for (row in table.rows) {
+        val cell = row.getOrElse(column) { "" }
+        if (cell.length > longest) longest = maxOf(longest, shownLength(cell))
+        if (longest >= WIDEST_COLUMN) break
+    }
+    return longest
+}
+
+/** Without the marks: a linked name is as wide as the name, not its address. */
+private fun shownLength(cell: String): Int = MarkdownParser.plain(cell).lineSequence().maxOf { it.length }
+
 @Composable
 private fun TableRow(
     cells: List<String>,
-    widths: List<androidx.compose.ui.unit.Dp>,
+    table: MdBlock.Table,
+    widths: List<Dp>,
     outline: Color,
     background: Color,
     bold: Boolean,
@@ -371,9 +420,9 @@ private fun TableRow(
                 )
             }
             FindableText(
-                text = inline(cells.getOrElse(column) { "" }),
+                text = inline(cells.getOrElse(column) { "" }, width - CELL_MARGINS),
                 leaf = firstLeaf + column,
-                style = bodyStyle(),
+                style = bodyStyle().copy(textAlign = table.align(column).textAlign()),
                 fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
@@ -393,44 +442,32 @@ private fun bodyStyle() = MaterialTheme.typography.bodyLarge.copy(
 )
 
 @Composable
-private fun inline(text: String): AnnotatedString {
-    val codeBackground = MaterialTheme.colorScheme.surfaceContainerHigh
-    val linkColor = MaterialTheme.colorScheme.primary
+private fun inline(text: String, width: Dp = textWidth()): StyledText {
+    val colors = rememberMarkdownColors()
+    val context = LocalContext.current
+    val widest = emsIn(width, bodyStyle())
+    val style = { styledMarkdown(text, colors, EquationWriter(context, widest)) }
     // An ordinary paragraph takes microseconds; parsed later it would first be laid out empty, then jump.
     if (text.length <= INLINE_AT_ONCE_CHARS) {
-        return remember(text, codeBackground, linkColor) { styled(text, codeBackground, linkColor) }
+        return remember(text, colors, widest) { style() }
     }
-    return rememberBackgroundValue(Triple(text, codeBackground, linkColor), AnnotatedString("")) {
-        styled(text, codeBackground, linkColor)
-    }
+    return rememberBackgroundValue(Triple(text, colors, widest), StyledText(AnnotatedString("")), style)
 }
+
+/** The room a line of text surely has, whatever it is quoted or listed in. */
+@Composable
+private fun textWidth(): Dp = with(LocalDensity.current) {
+    LocalWindowInfo.current.containerSize.width.toDp() - TEXT_MARGINS
+}
+
+private val TEXT_MARGINS = 96.dp
+private val EQUATION_SIZE = 17.sp
 
 private const val INLINE_AT_ONCE_CHARS = 2_000
 
-private fun styled(text: String, codeBackground: Color, linkColor: Color): AnnotatedString = buildAnnotatedString {
-    MarkdownParser.parseInline(text).forEach { span ->
-        val decorations = listOfNotNull(
-            TextDecoration.Underline.takeIf { span.underline || span.link != null },
-            TextDecoration.LineThrough.takeIf { span.strike }
-        )
-        withStyle(
-            SpanStyle(
-                fontWeight = if (span.bold) FontWeight.Bold else null,
-                fontStyle = if (span.italic) FontStyle.Italic else null,
-                fontFamily = if (span.code) FontFamily.Monospace else null,
-                background = if (span.code) codeBackground else Color.Unspecified,
-                color = if (span.link != null) linkColor else Color.Unspecified,
-                textDecoration = decorations.takeIf { it.isNotEmpty() }
-                    ?.let { TextDecoration.combine(it) }
-            )
-        ) {
-            append(span.text)
-        }
-    }
-}
-
 /** The texts [MarkdownBlock] draws for each block, in order, as [FindableText] numbers them. */
-internal fun findableTexts(blocks: List<MdBlock>): List<List<String>> = blocks.map { block ->
+internal fun findableTexts(blocks: List<MdBlock>): List<List<String>> = blocks.map { outer ->
+    val block = outer.unwrapped()
     if (block is MdBlock.Table) cellTexts(block) else listOfNotNull(blockText(block))
 }
 
@@ -440,11 +477,11 @@ private fun cellTexts(table: MdBlock.Table): List<String> = (listOf(table.header
 
 private fun blockText(block: MdBlock): String? = when (block) {
     is MdBlock.Heading -> MarkdownParser.plain(block.text)
-    is MdBlock.Paragraph -> MarkdownParser.plain(block.lines.joinToString("\n"))
+    is MdBlock.Paragraph -> MarkdownParser.plain(block.text)
     is MdBlock.Bullet -> MarkdownParser.plain(block.text)
     is MdBlock.Numbered -> MarkdownParser.plain(block.text)
-    is MdBlock.Quote -> MarkdownParser.plain(block.lines.joinToString("\n"))
+    is MdBlock.Quote -> MarkdownParser.plain(block.text)
     is MdBlock.Code -> block.text
-    is MdBlock.Equation -> MathText.prettify(block.latex)
+    is MdBlock.Equation -> MathText.prettify(block.latex).replace('\n', ' ')
     else -> null
 }

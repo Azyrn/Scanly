@@ -6,12 +6,20 @@
  */
 package com.skeler.scanely.core.pdf.markdown
 
+import android.content.Context
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import com.skeler.scanely.core.pdf.MathPainter
 import com.skeler.scanely.core.text.MarkdownParser
-import com.skeler.scanely.core.text.MathText
 import com.skeler.scanely.core.text.MdBlock
+import com.skeler.scanely.core.text.code.CodeColors
+import com.skeler.scanely.core.text.code.CodeHighlighter
+import com.skeler.scanely.core.text.isRightToLeft
+import com.skeler.scanely.core.text.readsRightToLeft
 
 /**
  * Draws the parsed Markdown blocks — the same ones the preview composes — onto PDF pages, so the
@@ -20,13 +28,13 @@ import com.skeler.scanely.core.text.MdBlock
 internal object MarkdownPdf {
 
     /** Caller owns and must close the returned document. */
-    fun render(source: String): PdfDocument {
+    fun render(context: Context, source: String): PdfDocument {
         val document = PdfDocument()
         // Closed on any failure, which still propagates; the caller owns it only once built.
         var built = false
         try {
-            val pager = Pager(document)
-            MarkdownParser.parse(source).forEach { block -> draw(pager, block) }
+            val pager = Pager(document, MathPainter.of(context))
+            MarkdownParser.parse(source).forEach { block -> draw(pager, block, PdfArea.PAGE) }
             pager.finish()
             if (document.pages.isEmpty()) pager.blankPage()
             built = true
@@ -36,91 +44,85 @@ internal object MarkdownPdf {
         return document
     }
 
-    private fun draw(pager: Pager, block: MdBlock) {
+    @Suppress("CyclomaticComplexMethod")
+    private fun draw(pager: Pager, block: MdBlock, area: PdfArea) {
+        pager.settleGap()
         when (block) {
-            is MdBlock.Heading, is MdBlock.Paragraph, is MdBlock.Equation, is MdBlock.Image -> text(pager, block)
-
-            is MdBlock.Bullet -> listItem(pager, bulletMarker(block), block.text, block.indent, BULLET_WIDTH)
-
-            is MdBlock.Numbered ->
-                listItem(pager, block.marker, block.text, block.indent, NUMBER_WIDTH)
-
-            is MdBlock.Quote -> quote(pager, block)
-            is MdBlock.Code -> code(pager, block)
-            is MdBlock.Table -> drawTable(pager, block)
+            is MdBlock.Heading, is MdBlock.Paragraph, is MdBlock.Image -> text(pager, block, area)
+            is MdBlock.Equation -> equation(pager, block, area)
+            is MdBlock.Bullet -> listItem(pager, bulletMarker(block), block.text, area.inItem(block, block.indent))
+            is MdBlock.Numbered -> listItem(pager, block.marker, block.text, area.inItem(block, block.indent))
+            is MdBlock.Quote, is MdBlock.Quoted -> quote(pager, block, area)
+            is MdBlock.InItem ->
+                draw(pager, block.block, area.inItem(block, block.indent).inset(BULLET_WIDTH, block.isRightToLeft()))
+            is MdBlock.Code -> code(pager, block, area)
+            is MdBlock.Table -> drawTable(pager, block, area)
             MdBlock.Divider -> divider(pager)
         }
     }
 
-    private fun bulletMarker(block: MdBlock.Bullet): String = when (block.checked) {
-        true -> "☑"
-        false -> "☐"
-        null -> "•"
-    }
+    private fun PdfArea.inItem(block: MdBlock, indent: Int): PdfArea =
+        inset(indent * INDENT_STEP, block.isRightToLeft())
 
-    /** A block that is one run of text: heading, paragraph, equation or image label. */
-    private fun text(pager: Pager, block: MdBlock) {
+    /** A block that is one run of text: heading, paragraph or image label. */
+    private fun text(pager: Pager, block: MdBlock, area: PdfArea) {
+        val width = area.width.toInt()
         if (block is MdBlock.Heading) pager.advance(HEADING_GAP)
         val content = when (block) {
-            is MdBlock.Heading -> layout(spans(block.text), heading(block.level), CONTENT_WIDTH)
-            is MdBlock.Paragraph -> layout(spans(block.lines.joinToString("\n")), body(), CONTENT_WIDTH)
-            is MdBlock.Equation -> {
-                val paint = body().apply {
-                    typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-                }
-                layout(MathText.prettify(block.latex), paint, CONTENT_WIDTH)
-            }
-            is MdBlock.Image -> layout(block.label, body(italic = true, color = MUTED_COLOR), CONTENT_WIDTH)
+            is MdBlock.Heading -> layout(spans(block.text, pager.math), heading(block.level), width)
+            is MdBlock.Paragraph -> layout(spans(block.text, pager.math), body(), width)
+            is MdBlock.Image -> layout(block.label, body(italic = true, color = MUTED_COLOR), width)
             else -> return
         }
-        flow(pager, content, MARGIN.toFloat())
-        pager.advance(BLOCK_GAP)
+        flow(pager, content, area.left)
+        pager.gap(BLOCK_GAP)
     }
 
-    private fun listItem(pager: Pager, marker: String, text: String, indent: Int, gutter: Float) {
-        val left = MARGIN + indent * INDENT_STEP
+    private fun listItem(pager: Pager, marker: String, text: String, area: PdfArea) {
         val paint = body()
-        val width = (CONTENT_WIDTH - indent * INDENT_STEP - gutter).toInt().coerceAtLeast(1)
-        val content = layout(spans(text), paint, width)
+        val rtl = readsRightToLeft(MarkdownParser.plain(text))
+        val markerWidth = paint.measureText(marker)
+        val inside = area.inset(maxOf(BULLET_WIDTH, markerWidth + MARKER_GAP), rtl)
+        val content = layout(spans(text, pager.math), paint, inside.width.toInt())
 
         pager.reserve(lineHeight(content, 0))
-        pager.canvas().drawText(marker, left, pager.y - paint.ascent(), paint)
-        flow(pager, content, left + gutter)
-        pager.advance(LIST_GAP)
+        val x = if (rtl) area.right - markerWidth else area.left
+        pager.canvas().drawText(marker, x, pager.y - paint.ascent(), paint)
+        flow(pager, content, inside.left)
+        pager.gap(LIST_GAP)
     }
 
-    private fun quote(pager: Pager, block: MdBlock.Quote) {
-        val left = MARGIN + QUOTE_BAR + QUOTE_GAP
-        val width = (CONTENT_WIDTH - QUOTE_BAR - QUOTE_GAP).toInt()
-        val paint = body(italic = true, color = MUTED_COLOR)
-        val bar = fill(MUTED_COLOR)
-
-        flow(pager, layout(spans(block.lines.joinToString("\n")), paint, width), left) { canvas, top, height ->
-            canvas.drawRect(MARGIN.toFloat(), top, MARGIN + QUOTE_BAR, top + height, bar)
+    /** The bar runs on over the gap to what else is in the same quote. */
+    private fun quote(pager: Pager, block: MdBlock, area: PdfArea) {
+        val rtl = block.isRightToLeft()
+        val inside = area.inset(QUOTE_BAR + QUOTE_GAP, rtl)
+        pager.withBar(if (rtl) area.right - QUOTE_BAR else area.left) {
+            if (block is MdBlock.Quoted) draw(pager, block.block, inside)
+            if (block is MdBlock.Quote) {
+                val paint = body(italic = true, color = MUTED_COLOR)
+                flow(pager, layout(spans(block.text, pager.math), paint, inside.width.toInt()), inside.left)
+                pager.gap(BLOCK_GAP)
+            }
+            if (goesOn(block)) pager.settleGap()
         }
-        pager.advance(BLOCK_GAP)
     }
 
-    private fun code(pager: Pager, block: MdBlock.Code) {
+    private fun code(pager: Pager, block: MdBlock.Code, area: PdfArea) {
         val paint = body(size = CODE_SIZE).apply { typeface = Typeface.MONOSPACE }
-        val width = (CONTENT_WIDTH - 2 * CODE_PADDING).toInt()
+        val width = (area.width - 2 * CODE_PADDING).toInt()
         val background = fill(FILL_COLOR)
 
         pager.advance(CODE_PADDING)
-        flow(pager, layout(block.text, paint, width), MARGIN + CODE_PADDING) { canvas, top, height ->
+        flow(pager, layout(coloured(block), paint, width), area.left + CODE_PADDING) { canvas, top, height ->
             canvas.drawRoundRect(
-                RectF(
-                    MARGIN.toFloat(),
-                    top - CODE_PADDING,
-                    (MARGIN + CONTENT_WIDTH).toFloat(),
-                    top + height + CODE_PADDING
-                ),
+                RectF(area.left, top - CODE_PADDING, area.right, top + height + CODE_PADDING),
                 CODE_CORNER_RADIUS,
                 CODE_CORNER_RADIUS,
                 background
             )
         }
-        pager.advance(CODE_PADDING + BLOCK_GAP)
+        pager.advance(CODE_PADDING)
+        pager.gap(BLOCK_GAP)
     }
 
     private fun divider(pager: Pager) {
@@ -132,6 +134,23 @@ internal object MarkdownPdf {
             pager.y,
             stroke(RULE_COLOR)
         )
-        pager.advance(1f + BLOCK_GAP)
+        pager.advance(1f)
+        pager.gap(BLOCK_GAP)
     }
 }
+
+private fun coloured(block: MdBlock.Code): CharSequence = SpannableString(block.text).apply {
+    CodeHighlighter.tokens(block.text, block.language).forEach { token ->
+        val color = CodeColors.onLight.getValue(token.kind) or OPAQUE
+        setSpan(ForegroundColorSpan(color), token.start, token.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+}
+
+private fun bulletMarker(block: MdBlock.Bullet): String = when (block.checked) {
+    true -> "☑"
+    false -> "☐"
+    null -> "•"
+}
+
+private fun goesOn(block: MdBlock): Boolean =
+    (block as? MdBlock.Quote)?.goesOn ?: (block as? MdBlock.Quoted)?.goesOn ?: false

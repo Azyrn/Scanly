@@ -11,17 +11,22 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.text.Layout
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
+import android.text.style.SubscriptSpan
+import android.text.style.SuperscriptSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
 import androidx.core.graphics.withTranslation
+import com.skeler.scanely.core.pdf.MathPainter
 import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MdSpan
 
@@ -40,12 +45,15 @@ internal const val LIST_GAP = 3f
 internal const val HEADING_GAP = 6f
 internal const val INDENT_STEP = 10f
 internal const val BULLET_WIDTH = 16f
-internal const val NUMBER_WIDTH = 24f
+internal const val MARKER_GAP = 6f
 internal const val CELL_PADDING = 6f
 internal const val CODE_PADDING = 8f
 internal const val CODE_CORNER_RADIUS = 6f
 internal const val QUOTE_BAR = 3f
 internal const val QUOTE_GAP = 10f
+
+/** However deep a list or quote goes, its text keeps at least this much of the page's width. */
+private const val MIN_TEXT_WIDTH = 340f
 
 /**
  * Ceiling on the width one column may reserve for its longest word, so a single unbreakable
@@ -56,11 +64,14 @@ internal const val MAX_COLUMN_FLOOR = 0.5f
 internal val WHITESPACE = Regex("\\s+")
 
 internal const val TEXT_COLOR = Color.BLACK
+internal const val OPAQUE = 0xFF shl 24
 internal const val MUTED_COLOR = 0xFF444444.toInt()
 internal const val LINK_COLOR = 0xFF1A5FB4.toInt()
 internal const val RULE_COLOR = 0xFF999999.toInt()
 internal const val BORDER_COLOR = 0xFF555555.toInt()
 internal const val FILL_COLOR = 0xFFEEEEEE.toInt()
+private const val HIGHLIGHT_COLOR = 0xFFFFF176.toInt()
+private const val SCRIPT_SIZE = 0.7f
 
 /** Draws [content] from the cursor down, breaking pages between its lines. */
 internal fun flow(
@@ -97,15 +108,25 @@ internal fun flow(
 internal fun lineHeight(content: StaticLayout, line: Int): Float =
     (content.getLineBottom(line) - content.getLineTop(line)).toFloat()
 
-internal fun layout(text: CharSequence, paint: TextPaint, width: Int): StaticLayout =
+internal fun layout(
+    text: CharSequence,
+    paint: TextPaint,
+    width: Int,
+    align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL
+): StaticLayout =
     StaticLayout.Builder
         .obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
+        .setAlignment(align)
         .setLineSpacing(LINE_EXTRA, 1f)
         .setIncludePad(false)
         .build()
 
-internal fun spans(text: String): CharSequence = SpannableStringBuilder().apply {
+internal fun spans(text: String, math: MathPainter): CharSequence = SpannableStringBuilder().apply {
     MarkdownParser.parseInline(text).forEach { span ->
+        if (span.math != null) {
+            appendEquation(span.math, math)
+            return@forEach
+        }
         val start = length
         append(span.text)
         markStyles(span, start)
@@ -121,6 +142,14 @@ private fun SpannableStringBuilder.markStyles(span: MdSpan, start: Int) {
         mark(TypefaceSpan("monospace"), start)
         mark(BackgroundColorSpan(FILL_COLOR), start)
     }
+    if (span.highlight) mark(BackgroundColorSpan(HIGHLIGHT_COLOR), start)
+    markScript(span, start)
+}
+
+private fun SpannableStringBuilder.markScript(span: MdSpan, start: Int) {
+    if (!span.superscript && !span.subscript) return
+    mark(if (span.superscript) SuperscriptSpan() else SubscriptSpan(), start)
+    mark(RelativeSizeSpan(SCRIPT_SIZE), start)
 }
 
 private fun styleOf(span: MdSpan): Int? = when {
@@ -173,10 +202,29 @@ internal fun stroke(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     strokeWidth = 1f
 }
 
-internal class Pager(private val document: PdfDocument) {
+/** The part of the page's width that the quotes and list items around a block leave it. */
+internal class PdfArea(val left: Float, val right: Float) {
+    val width: Float get() = right - left
+
+    /** Moved in by [amount] on the side the text starts from. */
+    fun inset(amount: Float, isRightToLeft: Boolean): PdfArea {
+        val by = amount.coerceAtMost((width - MIN_TEXT_WIDTH).coerceAtLeast(0f))
+        return if (isRightToLeft) PdfArea(left, right - by) else PdfArea(left + by, right)
+    }
+
+    companion object {
+        val PAGE = PdfArea(MARGIN.toFloat(), (MARGIN + CONTENT_WIDTH).toFloat())
+    }
+}
+
+internal class Pager(private val document: PdfDocument, val math: MathPainter) {
 
     private var page: PdfDocument.Page? = null
     private var number = 0
+
+    /** Left edges of the bars beside the quotes being drawn. */
+    private val bars = ArrayDeque<Float>()
+    private val barPaint = fill(MUTED_COLOR)
 
     var y = 0f
         private set
@@ -195,8 +243,31 @@ internal class Pager(private val document: PdfDocument) {
         return canvas()
     }
 
+    /** Runs a quote's bar at [left] down every page [content] fills. */
+    fun withBar(left: Float, content: () -> Unit) {
+        bars.addLast(left)
+        content()
+        bars.removeLast()
+    }
+
+    /** Space after a block, left open until the next one shows whether a quote's bar runs on over it. */
+    private var pendingGap = 0f
+
+    fun gap(dy: Float) {
+        pendingGap = dy
+    }
+
+    fun settleGap() {
+        val dy = pendingGap
+        pendingGap = 0f
+        advance(dy)
+    }
+
     fun advance(dy: Float) {
-        if (page != null) y += dy
+        val canvas = page?.canvas ?: return
+        val bottom = minOf(y + dy, CONTENT_BOTTOM.toFloat())
+        bars.forEach { canvas.drawRect(it, y, it + QUOTE_BAR, bottom, barPaint) }
+        y += dy
     }
 
     fun finish() {

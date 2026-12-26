@@ -49,6 +49,7 @@ import com.skeler.scanely.navigation.OnScreenExit
 import com.skeler.scanely.ui.components.BatchScanProgress
 import com.skeler.scanely.ui.components.EmptyResultContent
 import com.skeler.scanely.ui.components.ExportContent
+import com.skeler.scanely.ui.components.ExportPanel
 import com.skeler.scanely.ui.components.ExtractedTextSection
 import com.skeler.scanely.ui.components.FloatingBackButton
 import com.skeler.scanely.ui.components.PADDLE_EXPORT_FORMATS
@@ -70,6 +71,7 @@ import com.skeler.scanely.ui.components.markdownHeadings
 import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
 import com.skeler.scanely.ui.components.rememberMarkdownPrinter
+import com.skeler.scanely.ui.components.rememberPanelState
 import com.skeler.scanely.ui.components.rememberTextExporter
 import com.skeler.scanely.ui.components.rememberTextFindState
 import com.skeler.scanely.ui.components.unavailableFormats
@@ -112,6 +114,7 @@ fun UnifiedResultsScreen() {
     val export = ResultExport(preview, exportFormats, disabledFormats, exportText)
 
     val find = rememberTextFindState()
+    val exportPanel = rememberPanelState()
     val onBack: () -> Unit = { if (find.isOpen) find.close() else navigator.back() }
 
     // Cleared on the way out rather than in the back button's onClick: the gesture and the button
@@ -266,7 +269,7 @@ fun UnifiedResultsScreen() {
                 ResultActionBar(
                     state = textState,
                     text = visibleText,
-                    export = export,
+                    onExport = exportPanel::open,
                     onCopy = { copyText(context, it) },
                     onSaveEdit = if (markdownMode) {
                         unifiedViewModel::updateMarkdown
@@ -280,6 +283,7 @@ fun UnifiedResultsScreen() {
         FloatingBackButton(onBack)
 
         if (showBar && !finding && !textState.editing) {
+            ExportPanel(exportPanel, export)
             ResultMenu(
                 export = export,
                 actions = ResultMenuActions(

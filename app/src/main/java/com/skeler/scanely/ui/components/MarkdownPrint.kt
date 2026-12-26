@@ -1,5 +1,6 @@
 package com.skeler.scanely.ui.components
 
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.os.Bundle
@@ -9,6 +10,7 @@ import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintManager
+import android.util.Base64
 import android.util.Log
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -48,7 +50,7 @@ fun rememberMarkdownPrinter(): (text: String, asMarkdown: Boolean) -> Unit {
 private suspend fun print(context: Context, text: String, asMarkdown: Boolean) {
     if (text.isBlank()) return
     val html = withContext(Dispatchers.Default) {
-        if (asMarkdown) MarkdownHtml.render(text) else MarkdownHtml.renderPlain(text)
+        if (asMarkdown) MarkdownHtml.render(text) { mathFont(context) } else MarkdownHtml.renderPlain(text)
     }
     val jobName = "Scanly_" +
         SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
@@ -69,6 +71,13 @@ private suspend fun print(context: Context, text: String, asMarkdown: Boolean) {
         Log.w(TAG, "No print service", e)
         Toast.makeText(context, R.string.cmp_print_unavailable, Toast.LENGTH_SHORT).show()
     }
+}
+
+/** The equation font inside the page itself, which has no other way to it. */
+@SuppressLint("ResourceType") // A font is a file in the app like any raw resource.
+internal fun mathFont(context: Context): String {
+    val font = context.resources.openRawResource(R.font.stix_two_math).use { it.readBytes() }
+    return "data:font/ttf;base64," + Base64.encodeToString(font, Base64.NO_WRAP)
 }
 
 private const val TAG = "MarkdownPrint"

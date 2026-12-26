@@ -2,16 +2,31 @@ package com.skeler.scanely.core.text
 
 object Markdown {
 
-    /** Escapes inline formatting; a leading list/heading marker is escaped too. */
+    /** Escapes what [MarkdownParser] would read as formatting; a leading list/heading marker is escaped too. */
     fun escape(line: String): String {
+        val dollars = line.count { it == '$' } > 1
+        // Between escaped brackets these would read as the display math `\[x^2\]`.
+        val brackets = '[' in line
         val inline = buildString(line.length) {
-            line.forEach { char ->
-                if (char in "\\`*_[]<|") append('\\')
+            line.forEachIndexed { index, char ->
+                val marks = when (char) {
+                    in "\\`*_[]<|" -> true
+                    // On their own these are ordinary text, and are left readable in the saved file.
+                    '$' -> dollars
+                    '^', '{', '}' -> brackets
+                    '~', '=' -> line.getOrNull(index - 1) == char || line.getOrNull(index + 1) == char
+                    '&' -> MarkdownEntities.at(line, index) != null
+                    else -> false
+                }
+                if (marks) append('\\')
                 append(char)
             }
         }
-        return if (inline.firstOrNull() in setOf('#', '>', '-', '+')) "\\$inline" else inline
+        return LEADING_MARK.replaceFirst(inline, "$1\\\\$2")
     }
+
+    /** Also behind a number, as "1. > 5" would be a quote in a list. */
+    private val LEADING_MARK = Regex("^((?:\\d{1,9}[.)]\\s+)*)([#>+=\\-])")
 
     /** Renders a grid as a pipe table; the first row becomes the header. */
     fun table(rows: List<List<String>>): String {

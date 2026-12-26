@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -61,7 +62,8 @@ class AutoCaptureCountdownDeviceTest {
         still.mainClock.autoAdvance = false
         still.setContent {
             MaterialTheme {
-                AutoCapture(Animatable(0f), armed = true, steady = true, windowMillis = WINDOW_MS) { captures++ }
+                val progress = remember { Animatable(0f) }
+                AutoCapture(progress, armed = true, steady = true, windowMillis = WINDOW_MS) { captures++ }
             }
         }
         still.mainClock.advanceTimeBy(WINDOW_MS / 2)

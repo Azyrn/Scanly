@@ -36,6 +36,8 @@ object DocumentJson {
                 putProse(json, block)
             is MdBlock.Bullet, is MdBlock.Numbered -> putListItem(json, block)
             is MdBlock.Table, is MdBlock.Equation, is MdBlock.Image -> putStructured(json, block)
+            is MdBlock.Quoted -> return element(index, block.block).put("quoted", true)
+            is MdBlock.InItem -> return element(index, block.block).put("in_item", true).put("indent", block.indent)
         }
         return json
     }
@@ -52,17 +54,18 @@ object DocumentJson {
             is MdBlock.Paragraph ->
                 json
                     .put("type", "paragraph")
-                    .put("text", MarkdownParser.plain(block.lines.joinToString("\n")))
+                    .put("text", MarkdownParser.plain(block.text))
 
             is MdBlock.Quote ->
                 json
                     .put("type", "quote")
-                    .put("text", MarkdownParser.plain(block.lines.joinToString("\n")))
+                    .put("text", MarkdownParser.plain(block.text))
 
             is MdBlock.Code ->
                 json
                     .put("type", "code")
                     .put("text", block.text)
+                    .apply { if (block.language.isNotEmpty()) put("language", block.language) }
 
             MdBlock.Divider -> json.put("type", "divider")
 

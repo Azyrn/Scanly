@@ -3,7 +3,7 @@
 package com.skeler.scanely.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -16,12 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DataObject
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -30,10 +34,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,7 +50,7 @@ import com.skeler.scanely.R
 fun ResultActionBar(
     state: ExtractedTextState,
     text: String?,
-    export: ResultExport,
+    onExport: () -> Unit,
     onCopy: (String) -> Unit,
     onSaveEdit: ((String) -> Unit)?
 ) {
@@ -66,7 +66,7 @@ fun ResultActionBar(
             }
         } else {
             BarPrimaryButton(CopyIcon, stringResource(R.string.act_copy)) { text?.let(onCopy) }
-            ExportButton(export)
+            BarIconButton(SaveIcon, stringResource(R.string.cmp_export), onClick = onExport)
             if (onSaveEdit != null) {
                 BarIconButton(Icons.Rounded.Edit, stringResource(R.string.cmp_edit_text)) {
                     if (text != null) {
@@ -142,22 +142,34 @@ internal fun neutralButtonColors() = IconButtonDefaults.filledTonalIconButtonCol
     contentColor = MaterialTheme.colorScheme.onSurface
 )
 
+/** The formats a result can be saved in, over the bar's save button; the same panel as [ResultMenu]'s. */
 @Composable
-private fun ExportButton(export: ResultExport) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        BarIconButton(SaveIcon, stringResource(R.string.cmp_export)) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            export.formats.forEach { format ->
-                ExportMenuItem(
-                    format = format,
-                    enabled = export.content != null && format !in export.disabledFormats,
-                    onClick = {
-                        open = false
-                        export.content?.let { export.onExport(it, format) }
-                    }
-                )
+fun BoxScope.ExportPanel(panel: PanelState, export: ResultExport) {
+    val title = stringResource(R.string.cmp_export)
+    ResultPanel(panel, Alignment.BottomEnd, title, clearOfButton = BAR_HEIGHT + 8.dp) {
+        export.formats.forEach { format ->
+            val hasTable = format !in export.disabledFormats
+            PanelItem(
+                icon = format.icon,
+                label = format.label,
+                enabled = export.content != null && hasTable,
+                note = if (hasTable) null else stringResource(R.string.cmp_no_table)
+            ) {
+                panel.close()
+                export.content?.let { export.onExport(it, format) }
             }
         }
     }
 }
+
+private val TextExportFormat.icon: ImageVector
+    get() = when (this) {
+        TextExportFormat.PDF -> Icons.Rounded.PictureAsPdf
+        TextExportFormat.WORD -> Icons.Rounded.Description
+        TextExportFormat.MARKDOWN -> Icons.AutoMirrored.Rounded.Article
+        TextExportFormat.CSV -> Icons.Rounded.TableChart
+        TextExportFormat.JSON -> Icons.Rounded.DataObject
+    }
+
+/** [ResultBarFrame]: its line, its buttons, and the space above and below them. */
+private val BAR_HEIGHT = 73.dp

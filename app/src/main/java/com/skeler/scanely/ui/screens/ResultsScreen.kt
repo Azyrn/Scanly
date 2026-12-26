@@ -57,6 +57,7 @@ import com.skeler.scanely.ui.components.CredentialBadge
 import com.skeler.scanely.ui.components.DocumentLinksCard
 import com.skeler.scanely.ui.components.EmptyResultContent
 import com.skeler.scanely.ui.components.ExportContent
+import com.skeler.scanely.ui.components.ExportPanel
 import com.skeler.scanely.ui.components.ExtractedFieldsCard
 import com.skeler.scanely.ui.components.ExtractedTextSection
 import com.skeler.scanely.ui.components.FixTextStrip
@@ -87,6 +88,7 @@ import com.skeler.scanely.ui.components.markdownHeadings
 import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
 import com.skeler.scanely.ui.components.rememberMarkdownPrinter
+import com.skeler.scanely.ui.components.rememberPanelState
 import com.skeler.scanely.ui.components.rememberTextExporter
 import com.skeler.scanely.ui.components.rememberTextFindState
 import com.skeler.scanely.ui.components.unavailableFormats
@@ -214,6 +216,7 @@ fun ResultsScreen() {
         }
     }
     val find = rememberTextFindState()
+    val exportPanel = rememberPanelState()
 
     val onBack: () -> Unit = { if (find.isOpen) find.close() else navigator.back() }
 
@@ -505,7 +508,7 @@ fun ResultsScreen() {
                 ResultActionBar(
                     state = textState,
                     text = visibleText,
-                    export = export,
+                    onExport = exportPanel::open,
                     onCopy = { copyText(context, it) },
                     // JSON is a generated view of the result, not editable text.
                     onSaveEdit = if (jsonMode) null else onSaveExtracted
@@ -518,6 +521,7 @@ fun ResultsScreen() {
         FloatingBackButton(onBack)
 
         if (showBar && !finding && !textState.editing) {
+            ExportPanel(exportPanel, export)
             ResultMenu(
                 export = export,
                 actions = ResultMenuActions(

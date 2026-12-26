@@ -1,0 +1,11 @@
+# Written by hand, next to the generated rules of the release build: the first scan or answer with equations,
+# code or a table is laid out by compiled code too.
+HSPLcom/skeler/scanely/core/text/**->**(**)**
+HSPLcom/skeler/scanely/core/pdf/MathPainter;->**(**)**
+HSPLcom/skeler/scanely/core/pdf/MathPainter$Companion;->**(**)**
+HSPLcom/skeler/scanely/ui/components/Markdown**->**(**)**
+HSPLcom/skeler/scanely/ui/components/Equation**->**(**)**
+HSPLcom/skeler/scanely/ui/components/CodeText**->**(**)**
+HSPLcom/skeler/scanely/ui/components/TextFind**->**(**)**
+HSPLcom/skeler/scanely/ui/components/BlocksOnDemand**->**(**)**
+Lcom/skeler/scanely/core/text/**;

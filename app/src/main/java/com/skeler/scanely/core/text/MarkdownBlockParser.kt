@@ -1,204 +1,157 @@
 package com.skeler.scanely.core.text
 
-internal val HEADING = Regex("^(#{1,6})\\s+(.*)$")
-private val DIVIDER = Regex("^\\s*([-*_])\\s*\\1\\s*\\1[\\s\\-*_]*$")
-private val BULLET = Regex("^(\\s*)[-*+]\\s+(.*)$")
-private val NUMBERED = Regex("^(\\s*)(\\d+[.)])\\s+(.*)$")
-private val CHECKBOX = Regex("^\\[([ xX])]\\s+(.*)$")
-private val TABLE_DIVIDER = Regex("^\\|?[\\s:|-]*-[\\s:|-]*\\|?$")
-internal val IMAGE = Regex("^!\\[([^]]*)]\\(([^)]*)\\)$")
+private const val MAX_DEPTH = 40
 
-private const val FENCE = "```"
-private const val MATH_FENCE = "$$"
+/** What a line did to the block it was offered to. */
+internal enum class MdStart { NONE, CONTAINER, LEAF }
 
-/** One pass over a document's lines into blocks; paragraph and quote lines gather until a break. */
-internal class MarkdownBlockParser(private val lines: List<String>) {
-    private val blocks = mutableListOf<MdBlock>()
-    private val paragraph = mutableListOf<String>()
-    private val quote = mutableListOf<String>()
-    private var i = 0
+/**
+ * Splits a document into its block tree, a line at a time, by the algorithm of the CommonMark spec
+ * (as commonmark.js and cmark-gfm run it): a line first continues the open blocks it can, then opens
+ * new ones, and what is left of it is text. Never fails: every input is some document.
+ */
+internal class MarkdownBlockParser(source: String) {
+    val lines: List<String> = source.replace("\r\n", "\n").replace('\r', '\n').replace('\u0000', '\uFFFD').split("\n")
+    private val root = MdNode(MdKind.DOCUMENT)
+    private val references = HashMap<String, MdReference>()
 
-    fun parse(): List<MdBlock> {
-        while (i < lines.size) {
-            val raw = lines[i]
-            val line = raw.trim()
-            if (!standaloneBlock(line)) lineBlock(raw, line)
-            i++
+    var line = MarkdownLine("")
+        private set
+    var lineIndex = 0
+        private set
+
+    /** The deepest open block. */
+    var tip = root
+        private set
+    private var previousTip = root
+    private var lastMatched = root
+
+    fun parse(): MdDocument {
+        lines.forEachIndexed { index, text ->
+            lineIndex = index
+            line = MarkdownLine(text)
+            take()
         }
-        flush()
-        return blocks
+        while (tip !== root) close(tip)
+        return MdDocument(root, references)
     }
 
-    private fun flush() {
-        if (paragraph.isNotEmpty()) {
-            blocks += MdBlock.Paragraph(paragraph.toList())
-            paragraph.clear()
+    private fun take() {
+        previousTip = tip
+        val matched = continued() ?: return
+        lastMatched = matched
+        var container = matched
+        var leaf = matched.takesLines && matched.kind != MdKind.PARAGRAPH
+        while (!leaf) {
+            line.findNonspace()
+            when (startBlock(container)) {
+                MdStart.NONE -> {
+                    line.skipSpaces()
+                    break
+                }
+                MdStart.CONTAINER -> container = tip
+                MdStart.LEAF -> {
+                    container = tip
+                    leaf = true
+                }
+            }
         }
-        if (quote.isNotEmpty()) {
-            blocks += MdBlock.Quote(quote.toList())
-            quote.clear()
-        }
+        addText(container)
     }
 
-    /** Fences, blank lines, equations, images and tables; false when [line] is none of them. */
-    private fun standaloneBlock(line: String): Boolean {
-        when {
-            line.startsWith(FENCE) -> code()
-            line.isEmpty() -> flush()
-
-            // Display math: `$$…$$` on one line, or a bare `$$` fence closed lines later.
-            // `$$50 off` is prose, not an opener, so money never swallows the document.
-            isInlineEquation(line) -> {
-                flush()
-                blocks += MdBlock.Equation(line.removeSurrounding(MATH_FENCE).trim())
-            }
-
-            line == MATH_FENCE -> equation()
-            IMAGE.matches(line) -> image(line)
-            isTableStart(lines, i) -> table()
-            else -> return false
-        }
-        return true
-    }
-
-    private fun lineBlock(raw: String, line: String) {
-        when {
-            DIVIDER.matches(line) -> {
-                flush()
-                blocks += MdBlock.Divider
-            }
-
-            HEADING.matches(line) -> {
-                flush()
-                val (hashes, text) = HEADING.find(line)!!.destructured
-                blocks += MdBlock.Heading(hashes.length, text.trim())
-            }
-
-            line.startsWith(">") -> {
-                if (paragraph.isNotEmpty()) flush()
-                quote += line.removePrefix(">").trim()
-            }
-
-            BULLET.matches(raw) -> bullet(raw)
-
-            NUMBERED.matches(raw) -> {
-                flush()
-                val (indent, marker, text) = NUMBERED.find(raw)!!.destructured
-                blocks += MdBlock.Numbered(marker, text, indent.length)
-            }
-
-            else -> {
-                if (quote.isNotEmpty()) flush()
-                paragraph += raw.trimEnd()
+    /** The deepest open block this line continues, or null when it was the line that ends one. */
+    private fun continued(): MdNode? {
+        var container = root
+        while (true) {
+            val child = container.children.lastOrNull()?.takeIf { it.isOpen } ?: return container
+            line.findNonspace()
+            when (continueBlock(child)) {
+                MdContinue.YES -> container = child
+                MdContinue.NO -> return container
+                MdContinue.ENDS_HERE -> {
+                    close(child)
+                    return null
+                }
             }
         }
     }
 
-    private fun code() {
-        flush()
-        val body = mutableListOf<String>()
-        i++
-        while (i < lines.size && !lines[i].trim().startsWith(FENCE)) {
-            body += lines[i]
-            i++
+    private fun addText(container: MdNode) {
+        // A paragraph goes on without the marks of the quote or list it is in.
+        if (!line.isBlank && mayGoOnWithParagraph()) {
+            tip.addLine()
+            return
         }
-        blocks += MdBlock.Code(body.joinToString("\n"))
-    }
-
-    private fun equation() {
-        flush()
-        val body = mutableListOf<String>()
-        i++
-        while (i < lines.size && !lines[i].trim().endsWith(MATH_FENCE)) {
-            body += lines[i].trim()
-            i++
-        }
-        if (i < lines.size) {
-            lines[i].trim().removeSuffix(MATH_FENCE).trim()
-                .takeIf { it.isNotEmpty() }?.let { body += it }
-        }
-        blocks += MdBlock.Equation(body.joinToString("\n").trim())
-    }
-
-    private fun image(line: String) {
-        flush()
-        val (alt, url) = IMAGE.find(line)!!.destructured
-        blocks += MdBlock.Image(alt.trim(), url.trim())
-    }
-
-    private fun table() {
-        flush()
-        val rows = mutableListOf<List<String>>()
-        val bordered = lines[i].trim().startsWith("|")
-        while (i < lines.size && isTableRow(lines[i].trim(), bordered)) {
-            val cells = lines[i].trim()
-            if (!TABLE_DIVIDER.matches(cells)) rows += splitRow(cells)
-            i++
-        }
-        i--
-        if (rows.isNotEmpty()) {
-            val width = rows.maxOf { it.size }
-            val padded = rows.map { row -> row + List(width - row.size) { "" } }
-            blocks += MdBlock.Table(padded.first(), padded.drop(1))
+        closeUnmatched()
+        if (container.takesLines) {
+            container.addLine()
+            if (container.kind == MdKind.HTML && endsHtml(container.htmlType, line.remainder())) close(container)
+        } else if (!line.atEnd && !line.isBlank) {
+            open(MdKind.PARAGRAPH)
+            tip.addLine()
         }
     }
 
-    private fun bullet(raw: String) {
-        flush()
-        val (indent, text) = BULLET.find(raw)!!.destructured
-        val box = CHECKBOX.find(text)
-        blocks += if (box != null) {
-            val (mark, rest) = box.destructured
-            MdBlock.Bullet(rest, indent.length, mark.isNotBlank())
-        } else {
-            MdBlock.Bullet(text, indent.length, null)
+    private fun MdNode.addLine() {
+        text.append(line.remainder()).append('\n')
+    }
+
+    /** True when the last line left a paragraph open that this one might only be going on with. */
+    fun mayGoOnWithParagraph(): Boolean =
+        previousTip !== lastMatched && tip === previousTip && tip.kind == MdKind.PARAGRAPH
+
+    fun canNest(): Boolean = tip.depth < MAX_DEPTH
+
+    /** Opens a block where the line stands, closing the ones it did not continue. */
+    fun open(kind: MdKind): MdNode {
+        closeUnmatched()
+        while (!tip.canContain(kind)) close(tip)
+        val node = MdNode(kind)
+        tip.append(node)
+        tip = node
+        return node
+    }
+
+    /** Puts [node] in the place of the open paragraph [paragraph], keeping what [paragraph] still says before it. */
+    fun replaceParagraph(paragraph: MdNode, node: MdNode) {
+        closeUnmatched()
+        paragraph.isOpen = false
+        if (paragraph.text.isBlank()) paragraph.replaceWith(node) else paragraph.insertAfter(node)
+        tip = node
+    }
+
+    private fun closeUnmatched() {
+        while (previousTip !== lastMatched) {
+            val parent = previousTip.parent
+            if (previousTip.isOpen) close(previousTip)
+            previousTip = parent ?: root
+        }
+    }
+
+    fun close(node: MdNode) {
+        node.isOpen = false
+        tip = node.parent ?: root
+        if (node.kind == MdKind.PARAGRAPH) {
+            takeReferences(node.text)
+            if (node.text.isBlank()) node.unlink()
+        }
+    }
+
+    /** Takes the link definitions (`[label]: /url`) off the top of a paragraph. */
+    fun takeReferences(text: StringBuilder) {
+        while (text.startsWith("[")) {
+            val definition = MarkdownLinks.definition(text) ?: return
+            if (definition.label !in references) references[definition.label] = definition.reference
+            text.delete(0, definition.end)
         }
     }
 }
 
-/** `$$…$$` with content between, on one line. */
-internal fun isInlineEquation(line: String): Boolean =
-    line.length > 2 * MATH_FENCE.length && line.startsWith(MATH_FENCE) && line.endsWith(MATH_FENCE)
+private val MdNode.takesLines: Boolean
+    get() = kind == MdKind.PARAGRAPH || kind == MdKind.CODE || kind == MdKind.HTML || kind == MdKind.EQUATION
 
-internal fun isTableStart(lines: List<String>, index: Int): Boolean {
-    val line = lines[index].trim()
-    val next = lines.getOrNull(index + 1)?.trim() ?: return false
-    if (line.startsWith("|")) return TABLE_DIVIDER.matches(next) || next.startsWith("|")
-    // A pipe table rewritten without its outer pipes — what a translator hands back. The
-    // separator row is what tells it apart from prose that happens to contain a pipe.
-    return '|' in line && '|' in next && TABLE_DIVIDER.matches(next)
-}
-
-private fun isTableRow(line: String, bordered: Boolean): Boolean =
-    if (bordered) line.startsWith("|") else '|' in line
-
-/** Splits on unescaped pipes only, so `\|` stays inside its cell. */
-private fun splitRow(line: String): List<String> {
-    val cells = mutableListOf<String>()
-    val current = StringBuilder()
-    var endedOnPipe = false
-    var i = if (line.startsWith("|")) 1 else 0
-    while (i < line.length) {
-        val c = line[i]
-        when {
-            c == '\\' && i + 1 < line.length -> {
-                current.append(c).append(line[i + 1])
-                endedOnPipe = false
-                i += 2
-            }
-            c == '|' -> {
-                cells += current.toString().trim()
-                current.clear()
-                endedOnPipe = true
-                i++
-            }
-            else -> {
-                current.append(c)
-                endedOnPipe = false
-                i++
-            }
-        }
-    }
-    if (!endedOnPipe) cells += current.toString().trim()
-    return cells
+private fun MdNode.canContain(child: MdKind): Boolean = when (kind) {
+    MdKind.DOCUMENT, MdKind.QUOTE, MdKind.ITEM -> child != MdKind.ITEM
+    MdKind.LIST -> child == MdKind.ITEM
+    else -> false
 }

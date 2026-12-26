@@ -54,4 +54,37 @@ class OfflineMarkdownExportTest {
 
         assertFalse(TextTables.hasTables(plain, asMarkdown = false))
     }
+
+    @Test
+    fun `word keeps line breaks, nesting and column alignment`() {
+        val document = wordMarkdownDocument(
+            MarkdownParser.parse("- *one\n  two*\n\n  under\n\n> | a |\n> |--:|\n> | 1 |\n\nx<sup>2</sup>")
+        )
+
+        assertTrue(document.contains("one</w:t></w:r><w:r><w:br/></w:r><w:r><w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">two"))
+        assertTrue(document.contains("<w:ind w:left=\"720\"/></w:pPr><w:r><w:rPr></w:rPr><w:t xml:space=\"preserve\">under"))
+        assertTrue(document.contains("<w:jc w:val=\"right\"/>"))
+        assertTrue(document.contains("<w:vertAlign w:val=\"superscript\"/>"))
+    }
+
+    @Test
+    fun `arabic text sets its bullets and bars on the right`() {
+        val blocks = MarkdownParser.parse("- **عنصر**\n- item\n\n> 12 اقتباس")
+
+        assertEquals(listOf(true, false, true), blocks.map { it.isRightToLeft() })
+        val word = wordMarkdownDocument(blocks)
+        assertTrue(word.contains("<w:p><w:pPr><w:bidi/></w:pPr>"))
+        assertTrue(word.contains("<w:rPr><w:b/><w:bCs/><w:rtl/></w:rPr>"))
+        assertTrue(word.contains("<w:pBdr><w:right "))
+        assertTrue(MarkdownHtml.render("- عنصر").contains("<ul dir=\"rtl\""))
+    }
+
+    @Test
+    fun `word cuts a paragraph where its direction turns`() {
+        fun paragraphs(text: String) = Regex("<w:p>.*?</w:p>").findAll(wordMarkdownDocument(MarkdownParser.parse(text)))
+            .map { it.value.contains("<w:bidi/>") }.toList()
+
+        assertEquals(listOf(false, true, false), paragraphs("File  \nView  \nعنوان،  \nسطر.  \nEnd"))
+        assertEquals("emphasis over the cut stays whole", listOf(false), paragraphs("*File  \nعنوان*"))
+    }
 }

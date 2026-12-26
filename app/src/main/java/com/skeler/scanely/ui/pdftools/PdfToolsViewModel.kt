@@ -16,7 +16,7 @@ import javax.inject.Inject
 /**
  * The grid needs the entitlement and which tools exist. Reading the entitlement from the gate
  * rather than the editor's state keeps the badges right before any document has been opened, and
- * when the editor is closed. A tool is listed only once it opens the editor or has a bound spec,
+ * when the editor is closed. A tool is listed only once it has its own screen or a bound spec,
  * so a tool that isn't built yet never shows as a dead tile.
  */
 @HiltViewModel
@@ -27,5 +27,5 @@ class PdfToolsViewModel @Inject constructor(
     val isPro: StateFlow<Boolean> = gate.isPro
 
     /** In [PdfTool] order. */
-    val tools: List<PdfTool> = PdfTool.entries.filter { it.opensEditor || it in specs }
+    val tools: List<PdfTool> = PdfTool.entries.filter { it.hasOwnScreen || it in specs }
 }

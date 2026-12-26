@@ -33,6 +33,7 @@
     <string name="pdf_tool_excel_to_pdf">Excel 转 PDF</string>
     <string name="pdf_tool_pdf_to_jpg">PDF 转 JPG</string>
     <string name="pdf_tool_image_to_pdf">图片转 PDF</string>
+    <string name="pdf_tool_markdown_reader">Markdown 阅读器</string>
     <string name="pdf_tool_page_numbers">页码</string>
     <string name="pdf_tool_watermark">水印</string>
     <string name="pdf_tool_repair">修复 PDF</string>

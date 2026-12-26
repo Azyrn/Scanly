@@ -64,6 +64,9 @@ sealed interface Destination {
      */
     @Serializable data class PdfTool(val tool: String, val handoff: String? = null) : Destination
 
+    /** Reads [uri] itself each time, so it restores after process death for as long as the file may be read. */
+    @Serializable data class MarkdownReader(val uri: String) : Destination
+
     @Serializable data object Transcribe : Destination
 
     /** Loads itself from `TranscriptStore`, so it restores after process death like Settings. */

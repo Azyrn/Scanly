@@ -14,8 +14,8 @@ enum class ToolSection { ORGANIZE, CONVERT, EDIT, IMAGE }
 /**
  * Every tool on the PDF tools grid, in grid order.
  *
- * [opensEditor] tools hand the picked document to the existing editor; every other tool runs
- * through the shared pick → options → result flow and is backed by a `ToolSpec` bound into a Hilt
+ * [opensEditor] tools hand the picked document to the existing editor, and the Markdown reader shows
+ * it on a screen of its own; every other tool runs through the shared pick → options → result flow and is backed by a `ToolSpec` bound into a Hilt
  * map. The grid shows an entry only once its spec exists, so a tool that isn't built yet never
  * appears as a dead tile. Pro gating comes from [feature], so a tool can never disagree with the
  * editor about it.
@@ -42,6 +42,7 @@ enum class PdfTool(
     PDF_TO_JPG(ToolSection.CONVERT, null),
     IMAGE_TO_PDF(ToolSection.CONVERT, null),
     HTML_TO_PDF(ToolSection.CONVERT, null, beta = true),
+    MARKDOWN_READER(ToolSection.CONVERT, null),
     EXTRACT_TEXT(ToolSection.CONVERT, null),
 
     EDIT(ToolSection.EDIT, null, opensEditor = true),
@@ -55,6 +56,9 @@ enum class PdfTool(
     CONVERT_TO_JPG(ToolSection.IMAGE, null),
     CONVERT_FROM_JPG(ToolSection.IMAGE, null),
     RESIZE_IMAGE(ToolSection.IMAGE, null);
+
+    /** Opened by the grid itself, so there is no `ToolSpec` for it. */
+    val hasOwnScreen: Boolean get() = opensEditor || this == MARKDOWN_READER
 
     val requiresPro: Boolean get() = feature?.requiresPro == true
 

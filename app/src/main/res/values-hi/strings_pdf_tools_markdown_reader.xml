@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Markdown reader. -->
+<resources>
+    <string name="pdf_tool_markdown_reader_not_text">यह टेक्स्ट फ़ाइल नहीं है। .md या .txt फ़ाइल चुनें।</string>
+    <string name="pdf_tool_markdown_reader_too_long">फ़ाइल 2 MB से बड़ी है, यहाँ नहीं दिखेगी।</string>
+    <string name="pdf_tool_markdown_reader_empty">यह फ़ाइल खाली है।</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Markdown reader. -->
+<resources>
+    <string name="pdf_tool_markdown_reader_not_text">Das ist keine Textdatei. Wähle .md oder .txt.</string>
+    <string name="pdf_tool_markdown_reader_too_long">Über 2 MB: Die Datei ist zu lang für hier.</string>
+    <string name="pdf_tool_markdown_reader_empty">Diese Datei ist leer.</string>
+</resources>

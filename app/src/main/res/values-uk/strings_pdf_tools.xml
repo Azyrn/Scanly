@@ -33,6 +33,7 @@
     <string name="pdf_tool_excel_to_pdf">Excel у PDF</string>
     <string name="pdf_tool_pdf_to_jpg">PDF у JPG</string>
     <string name="pdf_tool_image_to_pdf">Фото у PDF</string>
+    <string name="pdf_tool_markdown_reader">Читач Markdown</string>
     <string name="pdf_tool_page_numbers">Нумерація</string>
     <string name="pdf_tool_watermark">Водяний знак</string>
     <string name="pdf_tool_repair">Ремонт PDF</string>

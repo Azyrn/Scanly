@@ -33,6 +33,7 @@
     <string name="pdf_tool_excel_to_pdf">ExcelをPDFに</string>
     <string name="pdf_tool_pdf_to_jpg">PDFをJPGに</string>
     <string name="pdf_tool_image_to_pdf">画像をPDFに</string>
+    <string name="pdf_tool_markdown_reader">Markdown閲覧</string>
     <string name="pdf_tool_page_numbers">ページ番号</string>
     <string name="pdf_tool_watermark">透かし</string>
     <string name="pdf_tool_repair">PDFを修復</string>

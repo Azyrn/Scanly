@@ -78,6 +78,7 @@ import com.skeler.scanely.ui.components.PaywallSheet
 import com.skeler.scanely.ui.components.pressScale
 import com.skeler.scanely.ui.pdfeditor.EditorTool
 import com.skeler.scanely.ui.pdfeditor.rememberPdfEditorStarter
+import com.skeler.scanely.ui.pdftools.markdown.rememberMarkdownFilePicker
 import com.skeler.scanely.ui.viewmodel.PaywallViewModel
 import java.util.concurrent.ConcurrentHashMap
 
@@ -95,6 +96,7 @@ fun PdfToolsScreen() {
     val vm: PdfToolsViewModel = hiltViewModel()
     val isPro by vm.isPro.collectAsStateWithLifecycle()
     val startEditor = rememberPdfEditorStarter()
+    val startReader = rememberMarkdownFilePicker { navigator.go(Destination.MarkdownReader(it.toString())) }
 
     val paywallViewModel: PaywallViewModel = hiltViewModel(activity)
     var showPaywall by remember { mutableStateOf(false) }
@@ -103,6 +105,7 @@ fun PdfToolsScreen() {
         when {
             tool.requiresPro && !isPro -> showPaywall = true
             tool.opensEditor -> startEditor(if (tool == PdfTool.SIGN) EditorTool.SIGNATURE else null)
+            tool == PdfTool.MARKDOWN_READER -> startReader()
             else -> navigator.go(Destination.PdfTool(tool.name))
         }
     }

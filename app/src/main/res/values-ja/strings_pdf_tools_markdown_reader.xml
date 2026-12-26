@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Markdown reader. -->
+<resources>
+    <string name="pdf_tool_markdown_reader_not_text">テキストではありません。.md か .txt を選択。</string>
+    <string name="pdf_tool_markdown_reader_too_long">2 MB を超えるため表示できません。</string>
+    <string name="pdf_tool_markdown_reader_empty">空のファイルです。</string>
+</resources>

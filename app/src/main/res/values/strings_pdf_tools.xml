@@ -33,6 +33,7 @@
     <string name="pdf_tool_excel_to_pdf">Excel to PDF</string>
     <string name="pdf_tool_pdf_to_jpg">PDF to JPG</string>
     <string name="pdf_tool_image_to_pdf">Image to PDF</string>
+    <string name="pdf_tool_markdown_reader">Markdown reader</string>
     <string name="pdf_tool_page_numbers">Page numbers</string>
     <string name="pdf_tool_watermark">Watermark</string>
     <string name="pdf_tool_repair">Repair PDF</string>

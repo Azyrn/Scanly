@@ -84,7 +84,12 @@ internal fun MarkdownContent(
         backgroundColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
     )
 
-    CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
+    val sections = remember(blocks) { SectionLinks(blocks) }
+
+    CompositionLocalProvider(
+        LocalTextSelectionColors provides selectionColors,
+        LocalSectionLinks provides sections
+    ) {
         SelectionContainer {
             Column(
                 modifier = modifier
@@ -93,8 +98,9 @@ internal fun MarkdownContent(
                 verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)
             ) {
                 val find = LocalTextFind.current
-                BlocksOnDemand(blocks, spacing = BLOCK_GAP, reveal = { find?.current?.block ?: -1 }) { index, block ->
-                    FindBlock(index) { MarkdownBlock(block, images) }
+                val reveal = { maxOf(find?.current?.block ?: -1, sections.target) }
+                BlocksOnDemand(blocks, spacing = BLOCK_GAP, reveal = reveal) { index, block ->
+                    FindBlock(index) { SectionBlock(index, block, sections) { MarkdownBlock(block, images) } }
                 }
             }
         }

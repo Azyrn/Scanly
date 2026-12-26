@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Markdown reader. -->
+<resources>
+    <string name="pdf_tool_markdown_reader_not_text">텍스트 파일이 아니에요. .md나 .txt를 선택하세요.</string>
+    <string name="pdf_tool_markdown_reader_too_long">2 MB가 넘어 여기에 표시할 수 없어요.</string>
+    <string name="pdf_tool_markdown_reader_empty">빈 파일이에요.</string>
+</resources>

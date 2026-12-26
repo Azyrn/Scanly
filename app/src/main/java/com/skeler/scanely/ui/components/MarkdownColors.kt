@@ -32,19 +32,31 @@ import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MdAlign
 import com.skeler.scanely.core.text.MdSpan
 
-/** The colours inline Markdown is drawn in, taken once from the theme so text can be styled off the main thread. */
+/**
+ * The colours inline Markdown is drawn in, taken once from the theme so text can be styled off the main thread,
+ * and the [sections] its `#links` lead to, where the whole document is on the screen.
+ */
 @Immutable
-internal data class MarkdownColors(val link: Color, val code: Color, val highlight: Color)
+internal data class MarkdownColors(
+    val link: Color,
+    val code: Color,
+    val highlight: Color,
+    val sections: SectionLinks? = null
+)
 
 @Composable
 internal fun rememberMarkdownColors(): MarkdownColors {
     val scheme = MaterialTheme.colorScheme
-    return remember(scheme) {
-        MarkdownColors(scheme.primary, scheme.surfaceContainerHigh, scheme.tertiaryContainer)
+    val sections = LocalSectionLinks.current
+    return remember(scheme, sections) {
+        MarkdownColors(scheme.primary, scheme.surfaceContainerHigh, scheme.tertiaryContainer, sections)
     }
 }
 
-/** Inline Markdown as Compose text. Only web and mail addresses open: a scan must not launch anything else. */
+/**
+ * Inline Markdown as Compose text. Only web and mail addresses open, and sections of the document itself: a scan
+ * must not launch anything else.
+ */
 internal fun styledMarkdown(source: String, colors: MarkdownColors, equations: EquationWriter): StyledText {
     return equations.styled(buildAnnotatedString { appendMarkdown(source, colors, equations) })
 }
@@ -60,14 +72,21 @@ private fun AnnotatedString.Builder.appendMarkdown(
             equations.append(this, span.math)
             return@forEach
         }
-        val url = span.link?.takeIf { link -> OPENED.any { link.startsWith(it, ignoreCase = true) } }
+        val target = span.link?.let { linkTo(it, linked, colors.sections) }
         val style = spanStyle(span, colors)
-        if (url == null) {
+        if (target == null) {
             withStyle(style) { append(span.text) }
         } else {
-            withLink(LinkAnnotation.Url(url, linked)) { withStyle(style) { append(span.text) } }
+            withLink(target) { withStyle(style) { append(span.text) } }
         }
     }
+}
+
+private fun linkTo(link: String, styles: TextLinkStyles, sections: SectionLinks?): LinkAnnotation? = when {
+    OPENED.any { link.startsWith(it, ignoreCase = true) } -> LinkAnnotation.Url(link, styles)
+    sections != null && sections.leadsSomewhere(link) ->
+        LinkAnnotation.Clickable(link, styles) { sections.open(link) }
+    else -> null
 }
 
 private fun spanStyle(span: MdSpan, colors: MarkdownColors): SpanStyle {

@@ -33,6 +33,7 @@
     <string name="pdf_tool_excel_to_pdf">Excel → PDF</string>
     <string name="pdf_tool_pdf_to_jpg">PDF → JPG</string>
     <string name="pdf_tool_image_to_pdf">Resimden PDF\'e</string>
+    <string name="pdf_tool_markdown_reader">Markdown okuyucu</string>
     <string name="pdf_tool_page_numbers">Sayfa numaraları</string>
     <string name="pdf_tool_watermark">Filigran</string>
     <string name="pdf_tool_repair">PDF\'yi onar</string>

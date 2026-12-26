@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Markdown reader. -->
+<resources>
+    <string name="pdf_tool_markdown_reader_not_text">Это не текстовый файл. Нужен .md или .txt.</string>
+    <string name="pdf_tool_markdown_reader_too_long">Файл больше 2 MB, его не показать.</string>
+    <string name="pdf_tool_markdown_reader_empty">Файл пуст.</string>
+</resources>

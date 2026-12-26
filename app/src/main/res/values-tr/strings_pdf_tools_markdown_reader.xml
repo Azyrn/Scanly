@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Markdown reader. -->
+<resources>
+    <string name="pdf_tool_markdown_reader_not_text">Bu bir metin dosyası değil. .md veya .txt seçin.</string>
+    <string name="pdf_tool_markdown_reader_too_long">Dosya 2 MB üzerinde, burada gösterilemez.</string>
+    <string name="pdf_tool_markdown_reader_empty">Bu dosya boş.</string>
+</resources>

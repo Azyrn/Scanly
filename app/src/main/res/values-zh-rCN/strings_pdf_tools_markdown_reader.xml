@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Markdown reader. -->
+<resources>
+    <string name="pdf_tool_markdown_reader_not_text">这不是文本文件。请选择 .md 或 .txt 文件。</string>
+    <string name="pdf_tool_markdown_reader_too_long">文件超过 2 MB，无法在此显示。</string>
+    <string name="pdf_tool_markdown_reader_empty">此文件为空。</string>
+</resources>

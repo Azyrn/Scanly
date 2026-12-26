@@ -38,7 +38,10 @@ object MarkdownParser {
         return lines.subList(open + 1, close).joinToString("\n").trim()
     }
 
-    fun parse(source: String): List<MdBlock> = MarkdownFlattener(MarkdownBlockParser(source).parse()).blocks()
+    fun parse(source: String): List<MdBlock> {
+        val header = frontMatter(source) ?: return parseBody(source)
+        return listOf(MdBlock.Code(header.text, "yaml")) + parseBody(source.substring(header.end))
+    }
 
     /** Reading view: same content, Markdown syntax taken back out, tables aligned with spaces. */
     fun toPlainText(source: String): String = buildString {
@@ -65,6 +68,8 @@ object MarkdownParser {
     /** The text of a line with its inline Markdown markers taken out. */
     fun plain(text: String): String = parseInline(text).joinToString("") { it.text }
 }
+
+private fun parseBody(source: String): List<MdBlock> = MarkdownFlattener(MarkdownBlockParser(source).parse()).blocks()
 
 /** Every character that can begin inline Markdown; the slash is an address's. */
 private const val MARKS = "\n\\`*_~=[]!<&\$@/"

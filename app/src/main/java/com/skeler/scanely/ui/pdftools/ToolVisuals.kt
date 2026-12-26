@@ -38,6 +38,7 @@ val PdfTool.labelRes: Int
         PdfTool.PDF_TO_JPG -> R.string.pdf_tool_pdf_to_jpg
         PdfTool.IMAGE_TO_PDF -> R.string.pdf_tool_image_to_pdf
         PdfTool.HTML_TO_PDF -> R.string.pdf_tool_html_to_pdf
+        PdfTool.MARKDOWN_READER -> R.string.pdf_tool_markdown_reader
         PdfTool.PAGE_NUMBERS -> R.string.pdf_tool_page_numbers
         PdfTool.WATERMARK -> R.string.pdf_tool_watermark
         PdfTool.ROTATE -> R.string.pdf_tool_rotate
@@ -86,6 +87,7 @@ val PdfTool.iconRes: Int
         PdfTool.EXTRACT_TEXT -> R.drawable.ic_pdftool_text
         PdfTool.IMAGE_TO_PDF -> R.drawable.ic_pdftool_images
         PdfTool.HTML_TO_PDF -> R.drawable.ic_pdftool_file_code
+        PdfTool.MARKDOWN_READER -> R.drawable.ic_pdftool_book_open_cover
         PdfTool.EDIT -> R.drawable.ic_pdftool_edit
         PdfTool.SIGN -> R.drawable.ic_pdftool_signature
         PdfTool.WATERMARK -> R.drawable.ic_pdftool_stamp
@@ -110,8 +112,8 @@ val PdfTool.format: ToolFormat?
         PdfTool.PDF_TO_JPG, PdfTool.IMAGE_TO_PDF -> ToolFormat.IMAGE
         PdfTool.HTML_TO_PDF -> ToolFormat.HTML
         PdfTool.MERGE, PdfTool.SPLIT, PdfTool.ORGANIZE, PdfTool.ROTATE, PdfTool.COMPRESS, PdfTool.REPAIR,
-        PdfTool.EXTRACT_TEXT, PdfTool.EDIT, PdfTool.SIGN, PdfTool.WATERMARK, PdfTool.PAGE_NUMBERS,
-        PdfTool.PROTECT, PdfTool.UNLOCK, PdfTool.COMPRESS_IMAGE, PdfTool.CONVERT_TO_JPG,
+        PdfTool.EXTRACT_TEXT, PdfTool.MARKDOWN_READER, PdfTool.EDIT, PdfTool.SIGN, PdfTool.WATERMARK,
+        PdfTool.PAGE_NUMBERS, PdfTool.PROTECT, PdfTool.UNLOCK, PdfTool.COMPRESS_IMAGE, PdfTool.CONVERT_TO_JPG,
         PdfTool.CONVERT_FROM_JPG, PdfTool.RESIZE_IMAGE -> null
     }
 

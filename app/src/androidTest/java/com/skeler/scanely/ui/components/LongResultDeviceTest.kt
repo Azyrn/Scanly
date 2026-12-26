@@ -56,6 +56,13 @@ class LongResultDeviceTest {
     @Test
     fun equationsAndCodeOpenSmoothly() = opensSmoothly("equations", LESSON) { Section(it, markdown = true) }
 
+    /** A file the Markdown reader opens may have no blank line in it: a log, or words from an old program. */
+    @Test
+    fun oneEndlessParagraphOpensSmoothly() = opensSmoothly("paragraph", LOG) { Section(it, markdown = true) }
+
+    @Test
+    fun theLongestFileOpensSmoothly() = opensSmoothly("longest", LONGEST) { Section(it, markdown = true) }
+
     private fun opensSmoothly(name: String, document: String = DOCUMENT, content: @Composable (String) -> Unit) {
         val shown = mutableStateOf("warm up")
         val scroll = ScrollState(0)
@@ -193,6 +200,12 @@ private val LESSON = buildString {
     }
     append(LAST_LINE)
 }
+
+private const val FILE_CHARS = 2_000_000
+private val LOG = "12:00:01 a line of a log, as long as they usually are, with nothing to set it apart\n".let {
+    it.repeat(FILE_CHARS / it.length)
+}
+private val LONGEST = DOCUMENT.repeat(FILE_CHARS / DOCUMENT.length)
 
 private val TABLE = buildString {
     append("| No | Item | Amount |\n|---|---|---|\n")

@@ -50,6 +50,7 @@ import com.skeler.scanely.ui.pdfeditor.PageEditorScreen
 import com.skeler.scanely.ui.pdfeditor.PdfStudioScreen
 import com.skeler.scanely.ui.pdftools.PdfToolScreen
 import com.skeler.scanely.ui.pdftools.PdfToolsScreen
+import com.skeler.scanely.ui.pdftools.markdown.MarkdownReaderScreen
 import com.skeler.scanely.ui.scan.Handoff
 import com.skeler.scanely.ui.scan.ScanCameraScreen
 import com.skeler.scanely.ui.scan.ScanCropScreen
@@ -227,6 +228,8 @@ fun ScanelyNavHost(
                     val route = entry.toRoute<Destination.PdfTool>()
                     Screen(navController, entry) { PdfToolScreen(tool = PdfTool.valueOf(route.tool)) }
                 }
+
+                composable<Destination.MarkdownReader> { Screen(navController, it) { MarkdownReaderScreen() } }
             }
             DepartureLayer(departures, over = true)
         }

@@ -51,16 +51,21 @@ import com.skeler.scanely.core.ai.AiRunInfo
 import com.skeler.scanely.core.common.LocalReadingTextScale
 import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MdBlock
+import com.skeler.scanely.core.text.splitEndless
 import kotlin.math.roundToInt
 
 /** The title both results screens scroll under their pinned buttons. */
 @Composable
-fun ResultsTitle() {
+fun ResultsTitle(title: String = stringResource(R.string.scr_results_title)) {
     Box(modifier = Modifier.fillMaxWidth().height(RESULT_HEADER_HEIGHT), contentAlignment = Alignment.Center) {
         Text(
-            text = stringResource(R.string.scr_results_title),
+            text = title,
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // Clear of the buttons pinned over both ends.
+            modifier = Modifier.padding(horizontal = 48.dp)
         )
     }
 }
@@ -168,7 +173,9 @@ private data class ResultBodyInput(
 private fun ResultBodyInput.parser(context: Context): (() -> ResultBody)? = text?.let { source ->
     {
         when {
-            markdown -> ResultBody.Markdown(MarkdownParser.parse(source).also { prepareEquations(it, context) })
+            markdown -> ResultBody.Markdown(
+                splitEndless(MarkdownParser.parse(source)).also { prepareEquations(it, context) }
+            )
             mono -> ResultBody.Mono(lineBlocks(source))
             else -> ResultBody.Reading(readingBlocks(source, headings))
         }

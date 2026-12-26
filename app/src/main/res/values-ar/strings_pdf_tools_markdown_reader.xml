@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Markdown reader. -->
+<resources>
+    <string name="pdf_tool_markdown_reader_not_text">هذا ليس ملفًا نصيًا. اختر ملف .md أو .txt.</string>
+    <string name="pdf_tool_markdown_reader_too_long">حجم الملف يتجاوز 2 MB ولا يمكن عرضه.</string>
+    <string name="pdf_tool_markdown_reader_empty">هذا الملف فارغ.</string>
+</resources>

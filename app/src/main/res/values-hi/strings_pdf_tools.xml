@@ -27,6 +27,7 @@
     <string name="pdf_tool_excel_to_pdf">Excel से PDF</string>
     <string name="pdf_tool_pdf_to_jpg">PDF से JPG</string>
     <string name="pdf_tool_image_to_pdf">तस्वीर से PDF</string>
+    <string name="pdf_tool_markdown_reader">Markdown रीडर</string>
     <string name="pdf_tool_page_numbers">पेज नंबर</string>
     <string name="pdf_tool_watermark">वॉटरमार्क</string>
     <string name="pdf_tool_repair">PDF रिपेयर करें</string>

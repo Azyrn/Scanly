@@ -42,6 +42,35 @@ class ResultViewSwitchDeviceTest {
     @Test
     fun longResultStaysOnScreen() = staysOnScreen(paragraphs = 1_500)
 
+    @Test
+    fun aCancelledEditLeavesTheTextWhereItWas() {
+        val state = ExtractedTextState("")
+        val heights = mutableListOf<Int>()
+        activity.scenario.onActivity {
+            it.setContent {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    ExtractedTextSection(
+                        state = state,
+                        text = (1..300).joinToString("\n\n") { part -> "Paragraph $part" },
+                        markdown = true,
+                        modifier = Modifier.onSizeChanged { size -> heights += size.height }
+                    )
+                }
+            }
+        }
+        SystemClock.sleep(SETTLE_MS)
+        activity.scenario.onActivity { state.editing = true }
+        SystemClock.sleep(SETTLE_MS)
+        activity.scenario.onActivity {
+            heights.clear()
+            state.editing = false
+        }
+        SystemClock.sleep(SETTLE_MS)
+        activity.scenario.onActivity {
+            assertTrue("The text came back piece by piece: $heights", heights.min() > it.resources.displayMetrics.heightPixels)
+        }
+    }
+
     private fun staysOnScreen(paragraphs: Int) {
         val document = (1..paragraphs).joinToString("\n\n") { "## Part $it\n\nParagraph $it of the document." }
         val view = mutableStateOf(View.TEXT)

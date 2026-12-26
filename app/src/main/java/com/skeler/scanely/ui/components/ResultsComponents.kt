@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -167,10 +168,7 @@ private data class ResultBodyInput(
 private fun ResultBodyInput.parser(context: Context): (() -> ResultBody)? = text?.let { source ->
     {
         when {
-            markdown -> {
-                prepareEquations(source, context)
-                ResultBody.Markdown(MarkdownParser.parse(source))
-            }
+            markdown -> ResultBody.Markdown(MarkdownParser.parse(source).also { prepareEquations(it, context) })
             mono -> ResultBody.Mono(lineBlocks(source))
             else -> ResultBody.Reading(readingBlocks(source, headings))
         }
@@ -200,6 +198,8 @@ fun ExtractedTextSection(
     }
     val input = ResultBodyInput(text, markdown, mono, headings)
     val body = rememberLatestValue(input, input.parser(LocalContext.current))
+    val place = remember { ReadingPlace() }
+    SideEffect { if (body != null) place.hasText = true }
     LaunchedEffect(find, find?.isOpen, body) {
         if (find != null && find.isOpen && body != null) find.search { body.findableTexts() }
     }
@@ -213,7 +213,7 @@ fun ExtractedTextSection(
         if (state.editing) {
             EditableReadableText(value = state.draft, onValueChange = { state.draft = it })
         } else {
-            CompositionLocalProvider(LocalTextFind provides find) {
+            CompositionLocalProvider(LocalTextFind provides find, LocalReadingPlace provides place) {
                 when (body) {
                     is ResultBody.Reading -> ReadableTextContent(body.blocks)
                     is ResultBody.Markdown -> MarkdownContent(body.blocks, images = images)

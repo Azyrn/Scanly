@@ -37,8 +37,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import com.skeler.scanely.core.pdf.MathPainter
+import com.skeler.scanely.core.text.MarkdownParser
+import com.skeler.scanely.core.text.MdBlock
 import com.skeler.scanely.core.text.math.MathEquation
 import com.skeler.scanely.core.text.math.MathPicture
+import com.skeler.scanely.core.text.unwrapped
 import kotlin.math.max
 
 /** Text with equations in it. What they spell is in [text], so it can be searched, selected and read aloud. */
@@ -47,8 +50,12 @@ internal class StyledText(
     val text: AnnotatedString,
     val equations: Map<String, DrawnEquation> = emptyMap(),
     /** The letters of [text] that the equations stand for. */
-    val places: List<IntRange> = emptyList()
+    val places: List<IntRange> = emptyList(),
+    /** How many letters any line of it has at least, about. */
+    val lineLetters: Int = SHORTEST_LINE
 )
+
+private const val SHORTEST_LINE = 8
 
 /** An equation laid out for its place, [scale] times as large as the letters around it. */
 @Immutable
@@ -65,11 +72,10 @@ internal class EquationWriter(private val context: Context, private val widest: 
     private val drawn = LinkedHashMap<String, DrawnEquation>()
     private val places = mutableListOf<IntRange>()
 
-    fun styled(text: AnnotatedString) = StyledText(text, drawn, places)
+    fun styled(text: AnnotatedString) = StyledText(text, drawn, places, max(SHORTEST_LINE, widest.toInt()))
 
     fun append(builder: AnnotatedString.Builder, equation: MathEquation) {
-        val painter = MathPainter.of(context)
-        pieces(equation, painter).forEachIndexed { index, (text, picture) ->
+        laidOut(equation, context).forEachIndexed { index, (text, picture) ->
             if (index > 0) builder.append(' ')
             if (text.isEmpty() || picture.width <= 0f) return@forEachIndexed
             val id = "$PREFIX${drawn.size}"
@@ -80,18 +86,21 @@ internal class EquationWriter(private val context: Context, private val widest: 
         }
     }
 
-    /** A text names the same few letters again and again. */
-    private fun pieces(equation: MathEquation, painter: MathPainter): List<Pair<String, MathPicture>> =
-        laidOut[equation] ?: equation.pieces(painter, WHOLE_EMS)
-            .map { it.text to it.picture(painter, isDisplay = false) }
-            .also { laidOut.put(equation, it) }
-
     private companion object {
         const val PREFIX = "equation"
-        const val KEPT = 200
-        val laidOut = LruCache<MathEquation, List<Pair<String, MathPicture>>>(KEPT)
     }
 }
+
+/** The pieces of [equation] with what each spells. A text names the same few letters again and again. */
+private fun laidOut(equation: MathEquation, context: Context): List<Pair<String, MathPicture>> =
+    laidOutEquations[equation] ?: MathPainter.of(context).let { painter ->
+        equation.pieces(painter, WHOLE_EMS)
+            .map { it.text to it.picture(painter, isDisplay = false) }
+            .also { laidOutEquations.put(equation, it) }
+    }
+
+private const val KEPT_EQUATIONS = 400
+private val laidOutEquations = LruCache<MathEquation, List<Pair<String, MathPicture>>>(KEPT_EQUATIONS)
 
 /** An equation by itself, as a text that is nothing but it. */
 internal fun displayEquation(latex: String, context: Context): StyledText {
@@ -103,12 +112,27 @@ internal fun displayEquation(latex: String, context: Context): StyledText {
     return StyledText(text, mapOf(DISPLAYED to DrawnEquation(picture, 1f)), listOf(text.indices))
 }
 
-/** What the first equation needs, read off the main thread: how wide and tall each letter and sign is. */
-internal fun prepareEquations(source: String, context: Context) {
-    if (MARKS.any { it in source }) displayEquation("\\frac{a}{b}", context)
+/** Reads and lays out the equations [blocks] begin with, off the main thread, so that showing them only draws. */
+internal fun prepareEquations(blocks: List<MdBlock>, context: Context) {
+    blocks.take(PREPARED_BLOCKS).map(MdBlock::unwrapped).forEach { block ->
+        if (block is MdBlock.Equation) displayEquation(block.latex, context)
+        inlineTexts(block).filter { '$' in it || '\\' in it }.flatMap(MarkdownParser::parseInline)
+            .forEach { span -> span.math?.let { laidOut(it, context) } }
+    }
 }
 
-private val MARKS = listOf("$", "\\(", "\\[", "math")
+private fun inlineTexts(block: MdBlock): List<String> = when (block) {
+    is MdBlock.Heading -> listOf(block.text)
+    is MdBlock.Paragraph -> listOf(block.text)
+    is MdBlock.Bullet -> listOf(block.text)
+    is MdBlock.Numbered -> listOf(block.text)
+    is MdBlock.Quote -> listOf(block.text)
+    is MdBlock.Table -> block.header + block.rows.take(PREPARED_BLOCKS).flatten()
+    else -> emptyList()
+}
+
+/** What is on the first screens. The rest is read as the reader comes to it. */
+private const val PREPARED_BLOCKS = 32
 
 private const val DISPLAYED = "equation"
 
@@ -189,7 +213,8 @@ internal fun Modifier.equations(equations: EquationLayer?, layout: State<TextLay
 /**
  * Compose gives all lines the height that suits the first, and a fraction further down would run into the next
  * line. Without a set height each line is as tall as what is in it, so some spaces, a little larger than the
- * letters, hold the ordinary lines as far apart as they are in every other text.
+ * letters, hold the ordinary lines as far apart as they are in every other text. One in every line will do,
+ * and each takes time to lay out.
  */
 private fun growing(
     text: StyledText,
@@ -209,15 +234,12 @@ private fun growing(
             val isDue = index >= next || index == last
             if (char == ' ' && isDue && !isDrawn) {
                 addStyle(larger, index, index + 1)
-                next = index + LETTERS_PER_LARGER_SPACE
+                next = index + text.lineLetters
             }
         }
     }
     return FittedText(spaced, style.copy(lineHeight = TextUnit.Unspecified, lineHeightStyle = null), layer)
 }
-
-/** One in every line will do, and each takes time to lay out. */
-private const val LETTERS_PER_LARGER_SPACE = 10
 
 /** A line of text, in ems: how far its [middle] is over the baseline, its set and its letters' own height. */
 internal data class LineMetrics(val middle: Float, val height: Float, val natural: Float, val emPx: Float)

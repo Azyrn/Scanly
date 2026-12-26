@@ -68,8 +68,7 @@ fun MarkdownContent(
 ) {
     val context = LocalContext.current
     val blocks = rememberBackgroundValue(text, emptyList()) {
-        prepareEquations(text, context)
-        MarkdownParser.parse(text)
+        MarkdownParser.parse(text).also { prepareEquations(it, context) }
     }
     MarkdownContent(blocks, modifier, images)
 }

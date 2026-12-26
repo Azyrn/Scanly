@@ -61,8 +61,15 @@ class MathEquation private constructor(
 
     companion object {
         /** Never fails: what is not LaTeX is shown as it is written. */
-        fun read(latex: String): MathEquation =
-            MathEquation(MathParser(latex.replace(CONTROLS, " ").trim()).parse(), latex)
+        fun read(latex: String): MathEquation = synchronized(recent) { recent[latex] }
+            ?: MathEquation(MathParser(latex.replace(CONTROLS, " ").trim()).parse(), latex)
+                .also { synchronized(recent) { recent[latex] = it } }
+
+        /** A page is read to be shown, searched and counted, and again when the reader comes back to it. */
+        private val recent = object : LinkedHashMap<String, MathEquation>() {
+            override fun removeEldestEntry(eldest: Map.Entry<String, MathEquation>): Boolean = size > KEPT
+        }
+        private const val KEPT = 400
 
         /** No font has them and no XML may. */
         private val CONTROLS = Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]")

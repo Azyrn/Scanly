@@ -109,8 +109,9 @@ internal fun rememberParsedReplies(messages: List<ChatMessage>): Map<String, Par
         val todo = texts.filter { (id, text) -> parsed[id]?.text != text }
         if (todo.isEmpty()) return@LaunchedEffect
         val done = withContext(Dispatchers.Default) {
-            todo.values.forEach { prepareEquations(it, context) }
-            todo.mapValues { (_, text) -> ParsedReply(text, MarkdownParser.parse(text)) }
+            todo.mapValues { (_, text) ->
+                ParsedReply(text, MarkdownParser.parse(text).also { prepareEquations(it, context) })
+            }
         }
         parsed.putAll(done)
     }

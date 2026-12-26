@@ -207,7 +207,7 @@ fun TranscribeScreen() {
                 ) { panel ->
                     when (panel) {
                         Panel.RECORDING -> RecordingPanel(
-                            state = recording as? AudioRecorder.State.Recording
+                            state = rememberLast(recording as? AudioRecorder.State.Recording)
                                 ?: AudioRecorder.State.Recording(0, false, 0f),
                             maxMinutes = state.maxAudioMinutes,
                             onTogglePause = viewModel::togglePause,
@@ -215,12 +215,12 @@ fun TranscribeScreen() {
                             onDiscard = viewModel::discardRecording
                         )
                         Panel.WORKING -> WorkingPanel(
-                            state = job as? TranscriptionRunner.State.Working
+                            state = rememberLast(job as? TranscriptionRunner.State.Working)
                                 ?: TranscriptionRunner.State.Working(TranscriptionRunner.Phase.PREPARING, 0f),
                             onCancel = viewModel::cancel
                         )
                         Panel.PENDING -> PendingPanel(
-                            state = state,
+                            state = rememberLast(state.takeIf { it.pending != null }) ?: state,
                             onTranscribe = viewModel::transcribe,
                             onRemove = viewModel::clearPending
                         )
@@ -332,6 +332,20 @@ fun TranscribeScreen() {
 }
 
 private enum class Panel { START, RECORDING, WORKING, PENDING }
+
+/**
+ * [value], or once it is null the last one it was: a panel fading out keeps what it showed, where the clock
+ * fell back to 0:00 and "Transcribing" to "Preparing" for the length of the fade.
+ */
+@Composable
+internal fun <T : Any> rememberLast(value: T?): T? {
+    val last = remember { mutableListOf<T>() }
+    if (value != null) {
+        last.clear()
+        last += value
+    }
+    return value ?: last.firstOrNull()
+}
 
 @Composable
 private fun StartPanel(onRecord: () -> Unit, onPick: () -> Unit) {

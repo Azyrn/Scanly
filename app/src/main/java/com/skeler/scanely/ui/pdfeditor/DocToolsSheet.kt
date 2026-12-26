@@ -86,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.skeler.scanely.R
+import com.skeler.scanely.core.common.LocalDarkMode
 import com.skeler.scanely.core.pdf.DocumentIntents
 import com.skeler.scanely.core.pdfeditor.CompressionResult
 import com.skeler.scanely.core.pdfeditor.PdfFeature
@@ -1244,14 +1245,17 @@ private val SignatureVerdict.icon: ImageVector
 
 private val SignatureVerdict.tint: Color
     @Composable get() = when (this) {
-        SignatureVerdict.VALID -> VerdictGreen
-        SignatureVerdict.UNKNOWN -> VerdictAmber
+        SignatureVerdict.VALID -> if (LocalDarkMode.current) VerdictGreenDark else VerdictGreenLight
+        SignatureVerdict.UNKNOWN -> if (LocalDarkMode.current) VerdictAmberDark else VerdictAmberLight
         SignatureVerdict.INVALID -> MaterialTheme.colorScheme.error
     }
 
-// Fixed rather than themed: green and amber are the signature-status cue PDF readers already use.
-private val VerdictGreen = Color(0xFF2E7D32)
-private val VerdictAmber = Color(0xFFB26A00)
+// Fixed hues rather than themed: green and amber are the signature-status cue PDF readers already use. Each has a
+// light and a dark tone, as the headline is text: one tone for both read at 2.8:1 on a dark card.
+internal val VerdictGreenLight = Color(0xFF1B6B21)
+internal val VerdictGreenDark = Color(0xFF81C784)
+internal val VerdictAmberLight = Color(0xFF8A5000)
+internal val VerdictAmberDark = Color(0xFFFFB74D)
 
 @Composable
 private fun ReportLine(text: String) {

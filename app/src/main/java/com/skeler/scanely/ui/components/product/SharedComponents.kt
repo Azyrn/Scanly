@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -39,10 +40,11 @@ fun InfoColumn(label: String, value: String) {
     }
 }
 
+/** A grade on its badge colour, filled like the badge on a pack: as text on a pale wash, yellow read at 1.4:1. */
 @Composable
 fun ScoreCard(title: String, value: String, color: Color) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.15f))
+        colors = CardDefaults.cardColors(containerColor = color, contentColor = inkOn(color))
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -55,12 +57,16 @@ fun ScoreCard(title: String, value: String, color: Color) {
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = color
+                fontWeight = FontWeight.Bold
             )
         }
     }
 }
+
+/** Black or white, whichever stands out more on [color]: they are equal at a luminance of 0.179. */
+internal fun inkOn(color: Color): Color = if (color.luminance() > EQUAL_INK_LUMINANCE) Color.Black else Color.White
+
+private const val EQUAL_INK_LUMINANCE = 0.179f
 
 // Open Food Facts' own Nutri-Score and NOVA badge colours, so a grade reads as it does on the pack.
 private val GRADE_DARK_GREEN = Color(0xFF038141)

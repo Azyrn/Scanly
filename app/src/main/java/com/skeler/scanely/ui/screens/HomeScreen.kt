@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,6 +106,7 @@ import com.skeler.scanely.ui.components.PickerLimit
 import com.skeler.scanely.ui.components.SignInRequiredSheet
 import com.skeler.scanely.ui.components.TermsUpdateDialog
 import com.skeler.scanely.ui.components.UpdateNotesSheet
+import com.skeler.scanely.ui.components.cardFill
 import com.skeler.scanely.ui.components.homePillColor
 import com.skeler.scanely.ui.components.rangeFor
 import com.skeler.scanely.ui.components.rememberDisplayName
@@ -579,15 +579,7 @@ fun HomeScreen() {
                     )
 
                     val accents = rememberActionAccents()
-                    // Over Waves, which pass behind the cards, a hairline edge keeps each card's outline crisp, so the
-                    // eye finds the actions first. Aurora's soft glow reads better with plain cards (user's call),
-                    // Shapes stay clear of the cards, and the plain background has nothing to set them off from.
-                    val cardEdge = if (backdrop == HomeBackdropStyle.Waves) {
-                        BorderStroke(CARD_EDGE_WIDTH, MaterialTheme.colorScheme.onSurface.copy(alpha = CARD_EDGE_ALPHA))
-                    } else {
-                        null
-                    }
-
+                    val cardFill = cardFill(backdrop)
                     // Order (spec 2): the scanner first, then the two offline text tools, then AI Scan. AI Scan is the
                     // revenue tile, so it sits high; when it is not offered the next card follows at the same gap.
                     MainActionButton(
@@ -597,7 +589,7 @@ fun HomeScreen() {
                         onClick = { navigator.go(Destination.ScanCamera()) },
                         accentTint = accents.document,
                         contentPadding = cardPadding,
-                        border = cardEdge,
+                        containerColor = cardFill,
                         modifier = Modifier.recordedCard("scan_home_scan_document")
                     )
 
@@ -608,7 +600,7 @@ fun HomeScreen() {
                         onClick = { launchGalleryPicker() },
                         accentTint = accents.gallery,
                         contentPadding = cardPadding,
-                        border = cardEdge,
+                        containerColor = cardFill,
                         modifier = Modifier.recordedCard("scan_home_image_to_text")
                     )
 
@@ -619,7 +611,7 @@ fun HomeScreen() {
                         onClick = { pdfLauncher() },
                         accentTint = accents.pdf,
                         contentPadding = cardPadding,
-                        border = cardEdge,
+                        containerColor = cardFill,
                         modifier = Modifier.recordedCard("scan_home_pdf_to_text")
                     )
 
@@ -634,7 +626,7 @@ fun HomeScreen() {
                             onClick = { if (scanViewModel.requireSignInForAi()) showAiBottomSheet = true },
                             accentTint = accents.ai,
                             contentPadding = cardPadding,
-                            border = cardEdge,
+                            containerColor = cardFill,
                             modifier = Modifier.recordedCard(AI_SCAN_CARD)
                         )
                     }
@@ -646,7 +638,7 @@ fun HomeScreen() {
                         onClick = { navigator.go(Destination.PdfTools) },
                         accentTint = accents.edit,
                         contentPadding = cardPadding,
-                        border = cardEdge,
+                        containerColor = cardFill,
                         modifier = Modifier.recordedCard("scan_home_edit_pdf")
                     )
 
@@ -657,17 +649,16 @@ fun HomeScreen() {
                         onClick = { navigator.go(Destination.BarcodeScanner) },
                         accentTint = accents.qr,
                         contentPadding = cardPadding,
-                        border = cardEdge,
+                        containerColor = cardFill,
                         modifier = Modifier.recordedCard("scan_home_scan_barcode")
                     )
 
                     HistoryPillButton(
                         onClick = { navigator.go(Destination.History) },
-                        border = cardEdge,
                         containerColor = if (backdrop == HomeBackdropStyle.Shapes) {
                             homePillColor(MaterialTheme.colorScheme)
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainer
+                            cardFill
                         },
                         modifier = Modifier.onGloballyPositioned { layoutRecorder.pill(it, scroll.value) }
                     )
@@ -917,8 +908,5 @@ private fun PlayUpdateAction(update: PlayUpdate, onShowNotes: () -> Unit) {
         }
     }
 }
-
-private val CARD_EDGE_WIDTH = 1.dp
-private const val CARD_EDGE_ALPHA = 0.12f
 
 private const val PICKER_COVER_TIMEOUT_MS = 1_000L

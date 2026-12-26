@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.skeler.scanely.core.common.LocalSettings
 
 @Composable
 fun SettingsListSection(
@@ -59,7 +60,13 @@ fun SettingsListSection(
 
 @Composable
 private fun SettingsRow(item: SettingsItem, position: GroupPosition) {
-    ConnectedTile(position = position, onClick = item.onClick) {
+    val scheme = MaterialTheme.colorScheme
+    val fill = cardFill(
+        LocalSettings.current.homeBackdrop,
+        opaque = scheme.surfaceContainerHigh,
+        over = scheme.surfaceContainerHighest
+    )
+    ConnectedTile(position = position, onClick = item.onClick, color = fill) {
         SettingsRowLeading(item)
 
         Spacer(modifier = Modifier.width(16.dp))

@@ -6,7 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,13 +31,12 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -49,15 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skeler.scanely.R
@@ -86,8 +81,6 @@ fun HistoryScreen() {
     // Each time the screen is shown: a result opened from here can be edited before coming back.
     LaunchedEffect(historyViewModel) { historyViewModel.loadHistory() }
 
-    val topBarScrollBehavior =
-        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
     // Expanded at the top, when everything fits, and while scrolling up; collapsed otherwise.
     val isFabExpanded by remember {
@@ -98,22 +91,8 @@ fun HistoryScreen() {
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
-                scrollBehavior = topBarScrollBehavior,
-                title = {
-                    val collapsedFraction = topBarScrollBehavior.state.collapsedFraction
-                    val expandedFontSize = 33.sp
-                    val collapsedFontSize = 20.sp
-
-                    val fontSize = lerp(expandedFontSize, collapsedFontSize, collapsedFraction)
-                    Text(
-                        modifier = Modifier.basicMarquee(),
-                        text = stringResource(R.string.set_history_title),
-                        maxLines = 1,
-                        fontSize = fontSize,
-                        letterSpacing = 0.05.em
-                    )
-                },
+            TopAppBar(
+                title = { Text(stringResource(R.string.set_history_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = { navigator.back() }) {
                         Icon(
@@ -121,7 +100,11 @@ fun HistoryScreen() {
                             contentDescription = stringResource(R.string.pdf_tools_back)
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background
+                )
             )
         },
         floatingActionButton = {
@@ -173,8 +156,7 @@ fun HistoryScreen() {
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .nestedScroll(topBarScrollBehavior.nestedScrollConnection),
+                    .padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(16.dp)
             ) {
@@ -240,8 +222,11 @@ private fun HistoryItemCard(
     val locale = LocalLocale.current.platformLocale
     val formatter = remember(locale) { SimpleDateFormat("MMM dd, yyyy • HH:mm", locale) }
     val timestamp = remember(formatter, item.timestamp) { formatter.format(Date(item.timestamp)) }
-    // Two lines are shown, but Text measures all it is given, and a scan can be a hundred pages.
-    val preview = remember(item.text) { item.text.take(PREVIEW_CHARS) }
+    // Two lines are shown, but Text measures all it is given, and a scan can be a hundred pages. Blank lines
+    // would take one of the two: a title followed by one showed a bare "…" below it.
+    val preview = remember(item.text) {
+        item.text.take(PREVIEW_CHARS).lineSequence().filter { it.isNotBlank() }.joinToString("\n")
+    }
 
     Card(
         onClick = onClick,

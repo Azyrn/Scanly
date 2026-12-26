@@ -351,7 +351,7 @@ private fun HomeBackdropStyle.localizedName(): String = when (this) {
     HomeBackdropStyle.Off -> stringResource(R.string.set_backdrop_off)
     HomeBackdropStyle.Shapes -> stringResource(R.string.set_backdrop_shapes)
     HomeBackdropStyle.Aurora -> stringResource(R.string.set_backdrop_aurora)
-    HomeBackdropStyle.Waves -> stringResource(R.string.set_backdrop_waves)
+    HomeBackdropStyle.Snow -> stringResource(R.string.set_backdrop_snow)
 }
 
 @Composable

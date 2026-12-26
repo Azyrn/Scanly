@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.compositeOver
@@ -67,19 +66,24 @@ private const val LOOP_SECONDS = 24.0
 
 private const val TAU = 2 * PI
 
+/**
+ * The least time between two steps of the drift: every other frame at 120 Hz, every frame at 60 and 90 Hz.
+ * The fastest edge of a shape moves about half a pixel in a 60 Hz frame and the fastest flake a pixel and a half,
+ * so the steps in between showed next to nothing.
+ */
+private const val AMBIENT_FRAME_NANOS = 10_000_000L
+
 /** The width the sizes below are drawn for; a narrower box (the settings previews) scales them down. */
 private val REFERENCE_WIDTH = 400.dp
-
-/** Large forms in every style: a light wash of the scheme colour. */
-private const val WASH_ALPHA = 0.07f
 
 /**
  * The slowly moving background behind the home screen in the chosen [style]. It moves only while its
  * screen is resumed, and stays still when the system turns animations off.
  *
- * Every style is built from [DriftLayer]s: each form rasterises once into a texture, and a frame only
- * moves, turns and scales those textures. That costs the GPU next to nothing, so it runs at the display's
- * full rate; redrawing the forms every frame cost 9-13 ms a frame and had to be held to 30 Hz.
+ * Shapes and Aurora are built from [DriftLayer]s: each form rasterises once into a texture, and a frame only
+ * moves, turns and scales those textures; [Snowfall] does the same with small bitmaps. That costs the GPU next
+ * to nothing, but every frame still costs the CPU its share (half a core at 120 fps, all the time home is open),
+ * so it moves at [AMBIENT_FRAME_NANOS].
  *
  * Shapes and Aurora are placed around the content in front: [layout] is that content once measured (home's by
  * default), [scrolled] how many px it has scrolled, and [preview] draws home's cards too, so a settings preview
@@ -108,10 +112,10 @@ internal fun HomeBackdrop(
         when (style) {
             HomeBackdropStyle.Shapes -> if (content != null) EdgeShapes(stage, content, scheme, scrolled)
             HomeBackdropStyle.Aurora -> if (content != null) AuroraGlows(stage, content, scheme, scrolled)
-            HomeBackdropStyle.Waves -> Swells(stage, scheme)
+            HomeBackdropStyle.Snow -> Snowfall(stage.unit, seconds, scheme, preview)
             HomeBackdropStyle.Off -> Unit
         }
-        if (preview && content != null && style != HomeBackdropStyle.Waves) PreviewCards(stage, content, scheme)
+        if (preview && content != null) PreviewCards(stage, content, scheme, cardFill(style))
     }
 }
 
@@ -121,7 +125,7 @@ private class Stage(val width: Float, val height: Float, val unit: Float, val se
 }
 
 /**
- * Frame time in seconds, updated every frame while the screen is in view and has arrived. Frame time is
+ * Frame time in seconds, updated at [AMBIENT_FRAME_NANOS] while the screen is in view and has arrived. Frame time is
  * shared by every backdrop, so the home screen and the previews move in step and none restarts from the
  * same pose.
  */
@@ -138,7 +142,15 @@ private fun rememberAmbientSeconds(): State<Double> {
             // Asked on every start: the setting may have changed while the screen was away.
             if (GestureDefaults.reducedMotion(context)) return@repeatOnLifecycle
             snapshotFlow { arrived.value }.collectLatest { shown ->
-                if (shown) while (true) seconds.doubleValue = withFrameNanos { it } / 1e9
+                var drawn = 0L
+                if (shown) {
+                    while (true) {
+                        val now = withFrameNanos { it }
+                        if (now - drawn < AMBIENT_FRAME_NANOS) continue
+                        drawn = now
+                        seconds.doubleValue = now / 1e9
+                    }
+                }
             }
         }
     }
@@ -244,7 +256,7 @@ private fun Stage.originOf(layout: HomeLayout) =
 
 /** Home's cards and pill as plain blocks, so a preview shows what the shapes sit around. */
 @Composable
-private fun PreviewCards(stage: Stage, layout: HomeLayout, scheme: ColorScheme) {
+private fun PreviewCards(stage: Stage, layout: HomeLayout, scheme: ColorScheme, cardFill: Color) {
     Canvas(Modifier.fillMaxSize()) {
         val zoom = stage.zoomOf(layout)
         val origin = stage.originOf(layout)
@@ -254,7 +266,7 @@ private fun PreviewCards(stage: Stage, layout: HomeLayout, scheme: ColorScheme) 
             size = bounds.size * zoom,
             cornerRadius = CornerRadius(bounds.height * zoom * roundness)
         )
-        layout.cards.forEach { block(it, scheme.surfaceContainer, PREVIEW_CARD_ROUNDNESS) }
+        layout.cards.forEach { block(it, cardFill, PREVIEW_CARD_ROUNDNESS) }
         block(layout.pill, homePillColor(scheme), roundness = 0.5f)
     }
 }
@@ -444,71 +456,3 @@ private const val LIGHT_GLOW_ALPHA = 0.3f
  */
 private const val LIGHT_MOST_GLOW_STEP = 0.16f
 private const val DARK_MOST_GLOW_STEP = 0.21f
-
-/**
- * A swell resting at [base] (fraction of the stage height), [length] stage widths long, scrolling [pace]
- * lengths per cycle; [phase] offsets its crest and bob so the three never line up.
- */
-private class Swell(
-    val color: Color,
-    val base: Float,
-    val amplitudeDp: Float,
-    val length: Float,
-    val pace: Double,
-    val phase: Double
-)
-
-/**
- * Three layered swells along the bottom, each scrolling at its own pace (one flows back) and bobbing
- * gently, so they pass over one another with depth. A swell's crest repeats every length, so a strip one
- * length wider than the stage scrolls forever without a seam.
- */
-@Composable
-private fun Swells(stage: Stage, scheme: ColorScheme) {
-    val swells = listOf(
-        Swell(scheme.tertiary, base = 0.74f, amplitudeDp = 22f, length = 1.4f, pace = 1.0, phase = 0.0),
-        Swell(scheme.primary, base = 0.8f, amplitudeDp = 18f, length = 1.1f, pace = -1.4, phase = 2.0),
-        Swell(scheme.primary, base = 0.87f, amplitudeDp = 14f, length = 0.8f, pace = 2.0, phase = 4.0)
-    )
-    swells.forEach { swell ->
-        val amplitude = swell.amplitudeDp * stage.unit
-        val length = swell.length * stage.width
-        // Room above the rest line for the highest crest and the bob, and below for the bob.
-        val crest = amplitude * 1.7f
-        val stripWidth = stage.width + length
-        val stripHeight = (1 - swell.base) * stage.height + crest + amplitude
-        val path = remember { Path() }
-        val color = swell.color.copy(alpha = WASH_ALPHA)
-        DriftLayer(
-            width = stripWidth,
-            height = stripHeight,
-            // A soft, faint fill: half size is indistinguishable.
-            resolution = 0.5f,
-            motion = {
-                val t = stage.t
-                // At pace 1 one length scrolls by per cycle; the strip jumps back one length unseen.
-                val scrolled = ((t / TAU * swell.pace * length) % length + length) % length
-                val bob = (0.25 * amplitude * sin(t * 0.5 + swell.phase)).toFloat()
-                Placement(
-                    centerX = (stripWidth / 2 - scrolled).toFloat(),
-                    centerY = swell.base * stage.height - crest + bob + stripHeight / 2
-                )
-            }
-        ) {
-            val k = TAU / length
-            val step = 4f * stage.unit
-            path.reset()
-            path.moveTo(0f, stripHeight)
-            var x = 0f
-            while (true) {
-                val wave = sin(k * x + swell.phase) + 0.35 * sin(2 * k * x + swell.phase * 1.7)
-                path.lineTo(x, crest + amplitude * wave.toFloat())
-                if (x >= stripWidth) break
-                x = min(x + step, stripWidth)
-            }
-            path.lineTo(stripWidth, stripHeight)
-            path.close()
-            drawPath(path, color)
-        }
-    }
-}

@@ -5,7 +5,7 @@ enum class HomeBackdropStyle(val key: String) {
     Off("off"),
     Shapes("shapes"),
     Aurora("aurora"),
-    Waves("waves");
+    Snow("snow");
 
     companion object {
         val DEFAULT = Shapes

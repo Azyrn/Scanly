@@ -57,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -88,6 +89,7 @@ import com.skeler.scanely.ui.theme.GestureDefaults
 import com.skeler.scanely.ui.theme.ScanTokens
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -404,7 +406,7 @@ private fun guidanceText(mode: ScanMode, kind: IdDocumentKind?, index: Int?): St
  * steadiness window (linear), then the photo is taken; movement drains it with the fast effects spec.
  */
 @Composable
-private fun AutoCapture(
+internal fun AutoCapture(
     ring: Animatable<Float, *>,
     armed: Boolean,
     steady: Boolean,
@@ -415,13 +417,21 @@ private fun AutoCapture(
     LaunchedEffect(armed, steady) {
         if (armed && steady) {
             val left = ((1f - ring.value) * windowMillis).toInt()
-            ring.animateTo(1f, tween(left, easing = LinearEasing))
+            withContext(RealTime) { ring.animateTo(1f, tween(left, easing = LinearEasing)) }
             onCapture()
             ring.snapTo(0f)
         } else {
             ring.animateTo(0f, drain)
         }
     }
+}
+
+/**
+ * The countdown is time to hold still or back out, not decoration: under the system's animator scale, "Remove
+ * animations" took the photo with no countdown at all.
+ */
+private object RealTime : MotionDurationScale {
+    override val scaleFactor = 1f
 }
 
 /** True when the app is in a light scheme: the scan screens follow the app theme and adapt a few accents. */

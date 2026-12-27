@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skeler.scanely.R
+import com.skeler.scanely.core.common.LocalReadingTextScale
 import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MathText
 import com.skeler.scanely.core.text.MdBlock
@@ -122,7 +123,7 @@ private fun MarkdownBlock(
             }
             FindableText(
                 text = inline(block.text),
-                style = style.copy(textDirection = TextDirection.Content),
+                style = style.atReadingSize().copy(textDirection = TextDirection.Content),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
@@ -201,7 +202,7 @@ private fun MarkdownBlock(
             val context = LocalContext.current
             FindableText(
                 text = remember(block.latex, context) { displayEquation(block.latex, context) },
-                style = bodyStyle().copy(fontSize = EQUATION_SIZE),
+                style = bodyStyle().copy(fontSize = EQUATION_SIZE * LocalReadingTextScale.current.value),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -286,7 +287,7 @@ private fun MarkdownImage(block: MdBlock.Image, base64: String?) {
             if (block.alt.isNotBlank() && block.alt != block.url) {
                 Text(
                     text = block.alt,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.atReadingSize(),
                     fontStyle = FontStyle.Italic,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, start = 2.dp)
@@ -444,7 +445,7 @@ private fun bodyStyle() = MaterialTheme.typography.bodyLarge.copy(
     lineHeight = 20.sp,
     letterSpacing = 0.01.sp,
     textDirection = TextDirection.Content
-)
+).atReadingSize()
 
 @Composable
 private fun inline(text: String, width: Dp = textWidth()): StyledText {

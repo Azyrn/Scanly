@@ -125,6 +125,13 @@ private fun headingStyle(level: Int, scale: Float): TextStyle {
     )
 }
 
+/** This style at the size the reader chose in the result menu. */
+@Composable
+internal fun TextStyle.atReadingSize(): TextStyle {
+    val scale = LocalReadingTextScale.current.value
+    return copy(fontSize = fontSize * scale, lineHeight = lineHeight * scale)
+}
+
 @Composable
 internal fun CodeTextContent(
     blocks: List<String>,
@@ -155,7 +162,7 @@ internal fun CodeTextContent(
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp
-                            ),
+                            ).atReadingSize(),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }

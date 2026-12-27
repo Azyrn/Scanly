@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.graphics.drawable.toDrawable
 import com.skeler.scanely.R
+import com.skeler.scanely.core.common.LocalReadingTextScale
+import com.skeler.scanely.core.common.ReadingTextScale
 import com.skeler.scanely.core.pdf.PdfPreview
 import com.skeler.scanely.core.pdf.TextExporter
 
@@ -419,7 +422,10 @@ private fun DocumentBody(text: String, asMarkdown: Boolean) {
                 .padding(horizontal = 20.dp, vertical = 22.dp)
         ) {
             if (asMarkdown) {
-                MarkdownContent(text = text)
+                // The saved file keeps its own sizes, whatever size it is read at in the app.
+                CompositionLocalProvider(LocalReadingTextScale provides ReadingTextScale()) {
+                    MarkdownContent(text = text)
+                }
             } else {
                 TextOnDemand(
                     text = text,

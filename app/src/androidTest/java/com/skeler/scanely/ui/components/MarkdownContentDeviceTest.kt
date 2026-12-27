@@ -4,12 +4,24 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.skeler.scanely.core.common.LocalReadingTextScale
+import com.skeler.scanely.core.common.ReadingTextScale
 import com.skeler.scanely.core.text.MarkdownParser
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -45,6 +57,46 @@ class MarkdownContentDeviceTest {
         }
         compose.onNodeWithText("deep quote").assertExists()
     }
+
+    @Test
+    fun everyTextTakesTheReadingSize() = assertFollowsReadingSize(MARKDOWN_SAMPLE, markdown = true)
+
+    @Test
+    fun theJsonViewTakesTheReadingSize() = assertFollowsReadingSize("{\"pages\": 12}", mono = true)
+
+    private fun assertFollowsReadingSize(text: String, markdown: Boolean = false, mono: Boolean = false) {
+        var scale by mutableFloatStateOf(1f)
+        compose.setContent {
+            CompositionLocalProvider(LocalReadingTextScale provides ReadingTextScale(scale)) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ExtractedTextSection(remember { ExtractedTextState("") }, text, markdown = markdown, mono = mono)
+                }
+            }
+        }
+        val last = if (markdown) "The note itself." else text
+        compose.waitUntil(TIMEOUT_MS) {
+            compose.onAllNodesWithText(last, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        val before = drawnStyles()
+        scale = 1.5f
+        compose.waitForIdle()
+        val after = drawnStyles()
+        assertEquals(before.size, after.size)
+        // The word count under the text is part of the screen, not of the document.
+        before.zip(after).dropLast(1).forEach { (old, new) ->
+            assertEquals(old.first, old.second.fontSize.value * 1.5f, new.second.fontSize.value, 0.01f)
+            assertEquals(old.first, old.second.lineHeight.value * 1.5f, new.second.lineHeight.value, 0.01f)
+        }
+    }
+
+    private fun drawnStyles(): List<Pair<String, TextStyle>> =
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .map { node ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                layouts.single().layoutInput.let { it.text.text to it.style }
+            }
 
     private companion object {
         const val TIMEOUT_MS = 10_000L

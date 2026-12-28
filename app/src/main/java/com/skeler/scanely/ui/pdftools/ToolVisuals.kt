@@ -46,6 +46,7 @@ val PdfTool.labelRes: Int
         PdfTool.PROTECT -> R.string.pdf_tool_protect
         PdfTool.ORGANIZE -> R.string.pdf_tool_organize
         PdfTool.REPAIR -> R.string.pdf_tool_repair
+        PdfTool.FILL_FORMS -> R.string.pdf_tool_fill_forms
         PdfTool.SIGN -> R.string.pdf_tool_sign
         PdfTool.EXTRACT_TEXT -> R.string.pdf_tool_extract_text
         PdfTool.COMPRESS_IMAGE -> R.string.pdf_tool_compress_image
@@ -89,6 +90,7 @@ val PdfTool.iconRes: Int
         PdfTool.HTML_TO_PDF -> R.drawable.ic_pdftool_file_code
         PdfTool.MARKDOWN_READER -> R.drawable.ic_pdftool_book_open_cover
         PdfTool.EDIT -> R.drawable.ic_pdftool_edit
+        PdfTool.FILL_FORMS -> R.drawable.ic_pdftool_form
         PdfTool.SIGN -> R.drawable.ic_pdftool_signature
         PdfTool.WATERMARK -> R.drawable.ic_pdftool_stamp
         PdfTool.PAGE_NUMBERS -> R.drawable.ic_pdftool_square_1
@@ -112,9 +114,9 @@ val PdfTool.format: ToolFormat?
         PdfTool.PDF_TO_JPG, PdfTool.IMAGE_TO_PDF -> ToolFormat.IMAGE
         PdfTool.HTML_TO_PDF -> ToolFormat.HTML
         PdfTool.MERGE, PdfTool.SPLIT, PdfTool.ORGANIZE, PdfTool.ROTATE, PdfTool.COMPRESS, PdfTool.REPAIR,
-        PdfTool.EXTRACT_TEXT, PdfTool.MARKDOWN_READER, PdfTool.EDIT, PdfTool.SIGN, PdfTool.WATERMARK,
-        PdfTool.PAGE_NUMBERS, PdfTool.PROTECT, PdfTool.UNLOCK, PdfTool.COMPRESS_IMAGE, PdfTool.CONVERT_TO_JPG,
-        PdfTool.CONVERT_FROM_JPG, PdfTool.RESIZE_IMAGE -> null
+        PdfTool.EXTRACT_TEXT, PdfTool.MARKDOWN_READER, PdfTool.EDIT, PdfTool.FILL_FORMS, PdfTool.SIGN,
+        PdfTool.WATERMARK, PdfTool.PAGE_NUMBERS, PdfTool.PROTECT, PdfTool.UNLOCK,
+        PdfTool.COMPRESS_IMAGE, PdfTool.CONVERT_TO_JPG, PdfTool.CONVERT_FROM_JPG, PdfTool.RESIZE_IMAGE -> null
     }
 
 /** A file format other than PDF; each has its own colour. */

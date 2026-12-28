@@ -9,6 +9,8 @@ import com.skeler.scanely.core.pdfeditor.engine.PdfEditorEngine
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdfeditor.signature.PdfSigner
+import com.skeler.scanely.core.pdfeditor.form.FormAppearance
+import com.skeler.scanely.core.pdfeditor.form.FormFiller
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,8 +40,9 @@ class PdfOpenFailureTest {
             context,
             reader,
             qpdf,
-            PdfEditorEngine(qpdf, OverlayComposer(context), reader, dagger.Lazy { ToolWorkspace(context) }, context),
-            PdfSigner(context)
+            PdfEditorEngine(qpdf, OverlayComposer(context), reader, FormFiller(FormAppearance(context)), dagger.Lazy { ToolWorkspace(context) }, context),
+            PdfSigner(context),
+            FormFiller(FormAppearance(context))
         )
     }
 

@@ -32,6 +32,7 @@ enum class PdfFeature(val requiresPro: Boolean, val title: String) {
     DECRYPT(false, "Decrypt"),
     SIGNATURE(false, "Signature"),
     VALIDATE_SIGNATURES(false, "Validate signatures"),
+    FILL_FORMS(false, "Fill forms"),
     REPAIR(false, "Repair"),
     WATERMARK(false, "Watermark"),
 

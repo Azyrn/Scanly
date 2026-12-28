@@ -10,6 +10,7 @@ import android.content.Context
 import android.graphics.Paint
 import android.graphics.Typeface
 import com.skeler.scanely.core.pdfeditor.model.OfficialFont
+import com.skeler.scanely.core.pdfeditor.model.TextFit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,13 +56,14 @@ class FontMatcher @Inject constructor(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     fun detect(text: String, measuredWidthPt: Float, reportedSizePt: Float): DetectedFont =
-        select(text, measuredWidthPt, reportedSizePt) { font, string, size ->
-            synchronized(paint) {
-                paint.typeface = typefaceFor(font)
-                paint.textSize = size
-                paint.measureText(string)
-            }
-        }
+        select(text, measuredWidthPt, reportedSizePt, ::widthOf)
+
+    /** The width of [text] in points. */
+    fun widthOf(font: OfficialFont, text: String, sizePt: Float): Float = synchronized(paint) {
+        paint.typeface = typefaceFor(font)
+        paint.textSize = sizePt * TextFit.UNITS
+        paint.measureText(text) / TextFit.UNITS
+    }
 
     private fun typefaceFor(font: OfficialFont): Typeface = typefaces.getOrPut(font) {
         runCatching { Typeface.createFromAsset(context.assets, font.assetPath) }

@@ -9,6 +9,7 @@ package com.skeler.scanely.core.pdfeditor.engine
 import android.content.Context
 import android.graphics.Bitmap
 import com.skeler.scanely.R
+import com.skeler.scanely.core.pdfeditor.form.FormFiller
 import com.skeler.scanely.core.pdfeditor.model.EditPlan
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import com.skeler.scanely.core.pdftools.ToolWorkspace
@@ -39,6 +40,7 @@ class PdfEditorEngine @Inject constructor(
     private val qpdf: QpdfEngine,
     private val overlayComposer: OverlayComposer,
     private val pageReader: PdfPageReader,
+    private val formFiller: FormFiller,
     private val scratch: dagger.Lazy<ToolWorkspace>,
     @param:ApplicationContext private val context: Context
 ) {
@@ -78,7 +80,8 @@ class PdfEditorEngine @Inject constructor(
         run: EditRun,
         originalPageCount: Int,
         stampBitmaps: Map<String, Bitmap>
-    ): PdfEditResult? = decrypt(plan, run)
+    ): PdfEditResult? = fillForm(plan, run)
+        ?: decrypt(plan, run)
         ?: selectPages(plan, run, originalPageCount)
         ?: editPages(plan, run, stampBitmaps)
         ?: compress(plan, run)
@@ -87,6 +90,14 @@ class PdfEditorEngine @Inject constructor(
 
     // Each step below returns null when it succeeded (or had nothing to do), else the result to
     // stop with.
+
+    /** First of all, because the boxes are named by their place on the pages of the file as it was opened. */
+    private suspend fun fillForm(plan: EditPlan, run: EditRun): PdfEditResult? {
+        if (plan.fields.isEmpty() && !plan.lockForm) return null
+        return run.rewrite { input, target ->
+            formFiller.fill(input, target, plan.fields, run.workspace, run.password, lock = plan.lockForm)
+        }
+    }
 
     /** Decryption removes the password from the working copy, so later steps run unencrypted. */
     private suspend fun decrypt(plan: EditPlan, run: EditRun): PdfEditResult? {

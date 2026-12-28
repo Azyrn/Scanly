@@ -96,7 +96,7 @@ class OverlayComposer @Inject constructor(
         stampBitmaps: Map<String, Bitmap>
     ) {
         when (marking) {
-            is PdfEdit.Ink -> marking.strokes.forEach { drawStroke(canvas, it) }
+            is PdfEdit.Ink -> drawInk(canvas, marking)
             is PdfEdit.Highlight -> drawHighlight(canvas, marking)
             is PdfEdit.Underline -> drawUnderline(canvas, marking)
             is PdfEdit.TextBox -> drawText(
@@ -106,7 +106,9 @@ class OverlayComposer @Inject constructor(
                 marking.font,
                 marking.sizePt,
                 marking.color,
-                marking.baselinePt
+                marking.baselinePt,
+                tiltDegrees = marking.tiltDegrees,
+                isOneLine = marking.isOneLine
             )
             is PdfEdit.ReplaceText -> {
                 canvas.drawRect(marking.cover.toAndroid(), fill(marking.coverColor))
@@ -123,8 +125,14 @@ class OverlayComposer @Inject constructor(
             }
             is PdfEdit.Stamp -> drawStamp(canvas, marking, stampBitmaps)
             is PdfEdit.Shape -> drawShape(canvas, marking)
+            is PdfEdit.PaperAnswer -> drawAnswer(canvas, marking, stampBitmaps)
         }
     }
+
+    private fun drawAnswer(canvas: Canvas, answer: PdfEdit.PaperAnswer, stampBitmaps: Map<String, Bitmap>) =
+        answer.marks.forEach { draw(canvas, it, stampBitmaps) }
+
+    private fun drawInk(canvas: Canvas, ink: PdfEdit.Ink) = ink.strokes.forEach { drawStroke(canvas, it) }
 
     private fun drawStroke(canvas: Canvas, stroke: InkStroke) {
         if (stroke.points.isEmpty()) return
@@ -185,23 +193,6 @@ class OverlayComposer @Inject constructor(
         }
     }
 
-    private fun squiggle(left: Float, right: Float, y: Float): Path = Path().apply {
-        moveTo(left, y)
-        var x = left
-        var up = true
-        while (x < right) {
-            val next = (x + SQUIGGLE_PERIOD).coerceAtMost(right)
-            quadTo(
-                (x + next) / 2f,
-                if (up) y - SQUIGGLE_AMPLITUDE else y + SQUIGGLE_AMPLITUDE,
-                next,
-                y
-            )
-            x = next
-            up = !up
-        }
-    }
-
     /**
      * [fitWidthPt] is the width the text should *try* to occupy; [box] is the width it is allowed
      * to use. For a replacement those differ: it aims to fit the space the old run vacated, so
@@ -215,18 +206,21 @@ class OverlayComposer @Inject constructor(
         sizePt: Float,
         color: Color,
         baselinePt: Float?,
-        fitWidthPt: Float = box.width
+        fitWidthPt: Float = box.width,
+        tiltDegrees: Float = 0f,
+        isOneLine: Boolean = false
     ) {
         if (text.isEmpty()) return
 
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = typefaceFor(font)
-            textSize = sizePt
+            textSize = sizePt * TextFit.UNITS
             this.color = color.toArgb()
         }
-        paint.textSize = TextFit.fittedSize(sizePt, paint.measureText(text), fitWidthPt)
+        paint.textSize = TextFit.UNITS *
+            TextFit.fittedSize(sizePt, paint.measureText(text) / TextFit.UNITS, fitWidthPt, isOneLine)
 
-        val width = box.width.toInt().coerceAtLeast(1)
+        val width = (box.width * TextFit.UNITS).toInt().coerceAtLeast(1)
         val layout = StaticLayout.Builder
             .obtain(text, 0, text.length, paint, width)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
@@ -236,9 +230,13 @@ class OverlayComposer @Inject constructor(
         // Anchoring on the baseline rather than the box top is what keeps a replacement sitting on
         // the same line as the text around it: the gap between a line box's top and its baseline is
         // roughly a fifth of the size, which is a whole line's worth of drift on a dense page.
-        val top = baselinePt?.let { it - layout.getLineBaseline(0) } ?: box.top
+        val top = baselinePt?.let { it - layout.getLineBaseline(0) / TextFit.UNITS } ?: box.top
 
-        canvas.withTranslation(box.left, top) { layout.draw(this) }
+        canvas.withTranslation(box.left, top) {
+            if (tiltDegrees != 0f) rotate(tiltDegrees, 0f, (baselinePt ?: top) - top)
+            scale(1 / TextFit.UNITS, 1 / TextFit.UNITS)
+            layout.draw(this)
+        }
     }
 
     private fun drawStamp(
@@ -311,20 +309,38 @@ class OverlayComposer @Inject constructor(
             .getOrDefault(Typeface.DEFAULT)
     }
 
-    private fun fill(color: Color) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        this.color = color.toArgb()
-    }
-
     private fun Rect.toAndroid() = RectF(left, top, right, bottom)
 
     private companion object {
         const val HIGHLIGHTER_ALPHA = 90
         const val UNDERLINE_WEIGHT = 1.2f
         const val UNDERLINE_DROP = 1.5f
-        const val SQUIGGLE_PERIOD = 4f
-        const val SQUIGGLE_AMPLITUDE = 1.5f
         const val ARROW_HEAD_LENGTH = 9f
         const val ARROW_SPREAD_DEGREES = 26.0
     }
 }
+
+private fun squiggle(left: Float, right: Float, y: Float): Path = Path().apply {
+    moveTo(left, y)
+    var x = left
+    var up = true
+    while (x < right) {
+        val next = (x + SQUIGGLE_PERIOD).coerceAtMost(right)
+        quadTo(
+            (x + next) / 2f,
+            if (up) y - SQUIGGLE_AMPLITUDE else y + SQUIGGLE_AMPLITUDE,
+            next,
+            y
+        )
+        x = next
+        up = !up
+    }
+}
+
+private fun fill(color: Color) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    style = Paint.Style.FILL
+    this.color = color.toArgb()
+}
+
+private const val SQUIGGLE_PERIOD = 4f
+private const val SQUIGGLE_AMPLITUDE = 1.5f

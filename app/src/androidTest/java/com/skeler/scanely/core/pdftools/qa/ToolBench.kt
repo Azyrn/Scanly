@@ -87,6 +87,8 @@ import com.skeler.scanely.core.pdftools.text.ExtractTextJob
 import com.skeler.scanely.core.pdftools.text.TextFormat
 import com.skeler.scanely.core.reports.FailureReporter
 import com.skeler.scanely.ui.pdftools.ToolRunGuard
+import com.skeler.scanely.core.pdfeditor.form.FormAppearance
+import com.skeler.scanely.core.pdfeditor.form.FormFiller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -339,7 +341,7 @@ class ToolBench {
         val signer = PdfSigner(context)
         val session = PdfEditorSession(
             context, reader, qpdf,
-            PdfEditorEngine(qpdf, OverlayComposer(context), reader, dagger.Lazy { workspace }, context), signer
+            PdfEditorEngine(qpdf, OverlayComposer(context), reader, FormFiller(FormAppearance(context)), dagger.Lazy { workspace }, context), signer, FormFiller(FormAppearance(context))
         )
         var opened = session.open(Uri.fromFile(File(base, "in/$name")))
         val password = job.optJSONArray("pw")?.strings()?.firstOrNull()

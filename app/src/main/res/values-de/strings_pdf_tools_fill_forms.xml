@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Fill forms. -->
+<resources>
+    <string name="pdf_form_next">Weiter</string>
+    <string name="pdf_form_pick_date">Datum</string>
+    <string name="pdf_form_tap_box">Ein Feld antippen</string>
+    <string name="pdf_form_filled_count">%1$d von %2$d fertig</string>
+    <string name="pdf_form_tap_line">Linie oder Kästchen antippen</string>
+    <string name="pdf_form_adobe_only">Dieses Formular geht nur in Adobe Acrobat.</string>
+    <string name="pdf_form_sign_hint">Unterschrift wählen, dann Feld antippen</string>
+    <string name="pdf_form_missing">Pflichtfelder noch leer: %1$d</string>
+    <string name="pdf_form_save_title">Speichern</string>
+    <string name="pdf_form_save_editable">Weiter änderbar</string>
+    <string name="pdf_form_save_editable_detail">Felder bleiben, Antworten sind änderbar.</string>
+    <string name="pdf_form_save_locked">Nicht änderbar</string>
+    <string name="pdf_form_save_locked_detail">Antworten werden fester Teil der Seite.</string>
+</resources>

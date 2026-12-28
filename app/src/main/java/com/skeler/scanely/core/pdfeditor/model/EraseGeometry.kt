@@ -45,6 +45,8 @@ fun PdfEdit.Marking.eraseWith(centre: Offset, radius: Float): List<PdfEdit.Marki
     // The rest erase whole or not at all.
     is PdfEdit.TextBox, is PdfEdit.ReplaceText, is PdfEdit.Stamp, is PdfEdit.Shape ->
         if (wholeTouches(centre, radius)) emptyList() else null
+
+    is PdfEdit.PaperAnswer -> if (marks.any { it.eraseWith(centre, radius) != null }) emptyList() else null
 }
 
 /** Null when nothing was erased, empty when nothing survived, else the marking rebuilt from [kept]. */

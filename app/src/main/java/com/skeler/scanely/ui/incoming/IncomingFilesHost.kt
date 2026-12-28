@@ -171,7 +171,7 @@ private fun NavHostController.start(
 ) {
     when {
         choice is IncomingChoice.Tool && choice.tool.opensEditor -> {
-            studio.open(request.uris.first(), if (choice.tool == PdfTool.SIGN) EditorTool.SIGNATURE else null)
+            studio.open(request.uris.first(), EditorTool.startFor(choice.tool))
             navigate(Destination.PdfStudio) { popUpTo(Destination.PdfStudio::class) { inclusive = true } }
         }
         choice == IncomingChoice.Tool(PdfTool.MARKDOWN_READER) ->

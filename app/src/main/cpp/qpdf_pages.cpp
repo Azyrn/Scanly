@@ -12,6 +12,7 @@
 // (qpdf's TODO-pages.md lists these as open). This does the document half on qpdf's object API.
 
 #include "jni_support.h"
+#include "qpdf_document.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -447,6 +448,8 @@ void setPageLabels(QPDF& out, const std::vector<std::pair<Source*, std::vector<i
     out.getRoot().replaceKey("/PageLabels", tree);
 }
 
+} // namespace
+
 void write(QPDF& out, const std::string& path, QPDF* lockedLike, const JobControl& control, const std::function<void(int)>& onPercent)
 {
     completeTrailer(out);
@@ -465,6 +468,8 @@ void write(QPDF& out, const std::string& path, QPDF* lockedLike, const JobContro
     }));
     writer.write();
 }
+
+namespace {
 
 /** Writes pages [numbers] as a document of their own, in the source's name, language and password. */
 void writePart(Source& source, const std::vector<int>& numbers, const std::string& path, const JobControl& control)
@@ -815,13 +820,6 @@ std::vector<int> splitBySize(Source& source, const std::string& directory, long 
     return counts;
 }
 
-std::vector<int> toInts(JNIEnv* env, jintArray values)
-{
-    std::vector<int> out(static_cast<size_t>(env->GetArrayLength(values)));
-    if (!out.empty()) env->GetIntArrayRegion(values, 0, static_cast<jsize>(out.size()), out.data());
-    return out;
-}
-
 } // namespace
 
 /** Joins whole documents, in order, into one. It is unlocked, or with [keepLock] locked just as the first one is. */
@@ -943,14 +941,6 @@ Java_com_skeler_scanely_core_pdfeditor_engine_Qpdf_nativeSelectPages(
     }
 }
 
-namespace {
-
-/** The part of a page a viewer shows, and its turn: every "displayed" coordinate is measured in it. */
-struct View {
-    double left, bottom, right, top;
-    int turn;
-};
-
 View viewOf(QPDFPageObjectHelper page)
 {
     auto box = page.getCropBox().getArrayAsRectangle();
@@ -966,8 +956,6 @@ View viewOf(QPDFPageObjectHelper page)
     const long long degrees = rotate.isInteger() ? rotate.getIntValue() : 0;
     return {box.llx, box.lly, box.urx, box.ury, static_cast<int>(((degrees / 90) % 4 + 4) % 4)};
 }
-
-} // namespace
 
 /**
  * Lays page [stampPages][i] of the stamp document over (or [under]) page [pages][i] of the input,

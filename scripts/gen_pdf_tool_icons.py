@@ -22,7 +22,7 @@ GLYPHS = [
     "object-union", "scissors", "apps-sort", "rotate-right", "compress", "wrench-alt",
     "file-word", "file-powerpoint", "file-excel", "file-image", "text", "images", "file-code",
     "book-open-cover",
-    "edit", "signature", "stamp", "square-1", "lock", "unlock",
+    "edit", "form", "signature", "stamp", "square-1", "lock", "unlock",
     "compress-alt", "jpg", "png-file", "resize",
 ]
 

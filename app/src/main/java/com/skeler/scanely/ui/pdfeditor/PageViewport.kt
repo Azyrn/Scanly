@@ -13,12 +13,14 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import com.skeler.scanely.ui.theme.GestureDefaults
 import com.skeler.scanely.ui.theme.RubberBand
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -100,6 +102,23 @@ class PageViewport(
                     initialVelocity = start
                 )
             }
+        }
+    }
+
+    private var isFocused = false
+
+    /** Zooms to [box], in page points, so it can be read while it is typed; null goes back to the whole page. */
+    suspend fun focus(base: PageProjection, box: Rect?, reducedMotion: Boolean) {
+        if (box == null && !isFocused) return
+        isFocused = box != null
+        val targetZoom = box?.let { base.zoomTo(it) } ?: 1f
+        val target = base.copy(zoom = targetZoom)
+        val limit = target.panLimit()
+        val centred = box?.let { target.panTo(it.center) } ?: Offset.Zero
+        val targetPan = Offset(centred.x.coerceIn(-limit.x, limit.x), centred.y.coerceIn(-limit.y, limit.y))
+        coroutineScope {
+            launch { zoomState.animateTo(targetZoom, GestureDefaults.snapBack(reducedMotion)) }
+            launch { panState.animateTo(targetPan, GestureDefaults.release(reducedMotion, Offset.VisibilityThreshold)) }
         }
     }
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Fill forms. -->
+<resources>
+    <string name="pdf_form_next">التالي</string>
+    <string name="pdf_form_pick_date">اختر تاريخًا</string>
+    <string name="pdf_form_tap_box">اضغط على خانة لملئها</string>
+    <string name="pdf_form_filled_count">تم ملء %1$d من %2$d</string>
+    <string name="pdf_form_tap_line">اضغط على سطر أو مربع في الصفحة</string>
+    <string name="pdf_form_adobe_only">هذا النموذج يعمل فقط في Adobe Acrobat.</string>
+    <string name="pdf_form_sign_hint">اختر توقيعًا أو أضفه ثم اضغط على الخانة</string>
+    <string name="pdf_form_missing">خانات مطلوبة ما زالت فارغة: %1$d</string>
+    <string name="pdf_form_save_title">حفظ النموذج</string>
+    <string name="pdf_form_save_editable">يمكن تعديله لاحقًا</string>
+    <string name="pdf_form_save_editable_detail">تبقى الخانات ويمكن تعديل الإجابات لاحقًا.</string>
+    <string name="pdf_form_save_locked">لا يمكن تعديله</string>
+    <string name="pdf_form_save_locked_detail">تصبح الإجابات جزءًا من الصفحة ولا تُعدّل.</string>
+</resources>

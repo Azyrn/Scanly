@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -35,8 +36,13 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import javax.inject.Inject
 
-/** A rendered page tile, tagged with the width it was rasterised at so the grid can ask for more. */
-data class PageThumbnail(val bitmap: Bitmap, val widthPx: Int)
+/**
+ * A rendered page tile, tagged with the width it was rasterised at so the grid can ask for more, and
+ * with the form values it shows in [fields], so it is drawn again when they change.
+ */
+data class PageThumbnail(val bitmap: Bitmap, val widthPx: Int, val fields: Map<String, String> = emptyMap()) {
+    fun covers(width: Int, fields: Map<String, String>): Boolean = widthPx >= width && this.fields == fields
+}
 
 data class PdfStudioUiState(
     val displayName: String = "",
@@ -116,6 +122,9 @@ class PdfStudioViewModel @Inject constructor(
                         )
                     }
                 }
+                _thumbnails.value.forEach { (page, thumbnail) ->
+                    if (thumbnail.fields != session.typedOn(page)) requestThumbnail(page, thumbnail.widthPx)
+                }
             }
         }
     }
@@ -160,7 +169,9 @@ class PdfStudioViewModel @Inject constructor(
     fun requestThumbnail(originalIndex: Int, tileWidthPx: Int) {
         if (tileWidthPx <= 0) return
         val width = thumbnailWidthFor(tileWidthPx)
-        if ((_thumbnails.value[originalIndex]?.widthPx ?: 0) >= width) return
+        val fields = session.typedOn(originalIndex)
+        val current = _thumbnails.value[originalIndex]
+        if (current?.covers(width, fields) == true) return
         if ((pending[originalIndex] ?: 0) >= width) return
 
         pending[originalIndex] = width
@@ -169,8 +180,9 @@ class PdfStudioViewModel @Inject constructor(
             if (pending[originalIndex] == width) pending.remove(originalIndex)
             if (bitmap != null) {
                 _thumbnails.update { current ->
-                    (current + (originalIndex to PageThumbnail(bitmap, width))).within(thumbnailBudgetBytes)
+                    (current + (originalIndex to PageThumbnail(bitmap, width, fields))).within(thumbnailBudgetBytes)
                 }
+                if (session.typedOn(originalIndex) != fields) requestThumbnail(originalIndex, width)
             }
         }
     }
@@ -268,6 +280,18 @@ class PdfStudioViewModel @Inject constructor(
     fun undo() = session.edits.undo()
 
     fun redo() = session.edits.redo()
+
+    /** Saves from the form itself: as a form that can still be changed, or with its answers [lock]ed into the pages. */
+    fun saveForm(lock: Boolean) {
+        session.edits.replaceAll { edits ->
+            edits.filterNot { it == PdfEdit.LockForm } + listOfNotNull(PdfEdit.LockForm.takeIf { lock })
+        }
+        if (!session.edits.stack.value.isDirty) return
+        viewModelScope.launch {
+            uiState.first { it.isDirty && it.canSave }
+            save()
+        }
+    }
 
     /**
      * Checks for signatures before saving, because applying edits rewrites the file through qpdf

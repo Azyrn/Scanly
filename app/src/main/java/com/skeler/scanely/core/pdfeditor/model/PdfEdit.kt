@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import com.skeler.scanely.core.pdfeditor.engine.CompressionSettings
 import com.skeler.scanely.core.pdfeditor.engine.PdfPermissions
+import com.skeler.scanely.core.pdfeditor.form.PaperField
 
 /**
  * One staged change. Nothing here touches a file — an [EditSession] collects these and a single
@@ -29,6 +30,15 @@ sealed interface PdfEdit {
     sealed interface Marking : PdfEdit {
         val pageIndex: Int
     }
+
+    /** Edits to the document's own form. They change its fields, not the page behind them. */
+    sealed interface Form : PdfEdit
+
+    /** Gives the field [name] a value; the last one for a field counts. */
+    data class FillField(val name: String, val value: String) : Form
+
+    /** On saving, turns every field into plain page content that can't be changed as a form. */
+    data object LockForm : Form
 
     data class DeletePages(val pageIndices: Set<Int>) : Structural
 
@@ -82,7 +92,19 @@ sealed interface PdfEdit {
         val font: OfficialFont,
         val sizePt: Float,
         val color: Color,
-        val baselinePt: Float? = null
+        val baselinePt: Float? = null,
+        /** Clockwise around the start of the baseline, for a line of a crooked scan. */
+        val tiltDegrees: Float = 0f,
+        /** Has no line below it to wrap onto, as in a cell of a form, so it shrinks to fit [box] instead. */
+        val isOneLine: Boolean = false
+    ) : Marking
+
+    /** What stands in one [field] of a form that is only paper, drawn as [marks]. A field has one answer at most. */
+    data class PaperAnswer(
+        override val pageIndex: Int,
+        val field: PaperField,
+        val value: String,
+        val marks: List<Marking>
     ) : Marking
 
     /**

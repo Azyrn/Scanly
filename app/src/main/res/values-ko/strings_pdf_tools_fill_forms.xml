@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Fill forms. -->
+<resources>
+    <string name="pdf_form_next">다음</string>
+    <string name="pdf_form_pick_date">날짜 선택</string>
+    <string name="pdf_form_tap_box">칸을 탭해 입력하세요</string>
+    <string name="pdf_form_filled_count">%1$d/%2$d 입력됨</string>
+    <string name="pdf_form_tap_line">페이지의 줄이나 네모를 탭하세요</string>
+    <string name="pdf_form_adobe_only">이 양식은 Adobe Acrobat에서만 열립니다.</string>
+    <string name="pdf_form_sign_hint">서명을 고르고 칸을 탭하세요</string>
+    <string name="pdf_form_missing">비어 있는 필수 칸: %1$d</string>
+    <string name="pdf_form_save_title">양식 저장</string>
+    <string name="pdf_form_save_editable">나중에 변경 가능</string>
+    <string name="pdf_form_save_editable_detail">칸이 남아 나중에 답을 고칠 수 있습니다.</string>
+    <string name="pdf_form_save_locked">변경 불가</string>
+    <string name="pdf_form_save_locked_detail">답이 페이지에 합쳐져 고칠 수 없습니다.</string>
+</resources>

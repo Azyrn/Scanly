@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Canvas
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoFixNormal
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FormatColorReset
 import androidx.compose.material.icons.rounded.FormatUnderlined
 import androidx.compose.material.icons.rounded.Gesture
@@ -102,6 +104,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -117,6 +120,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.skeler.scanely.R
+import com.skeler.scanely.core.pdfeditor.form.FormMark
 import com.skeler.scanely.core.pdfeditor.model.InkStroke
 import com.skeler.scanely.core.pdfeditor.model.LineStyle
 import com.skeler.scanely.core.pdfeditor.model.OfficialFont
@@ -126,6 +130,7 @@ import com.skeler.scanely.core.pdfeditor.signature.SignatureExtractor
 import com.skeler.scanely.navigation.Destination
 import com.skeler.scanely.navigation.LocalNavigator
 import com.skeler.scanely.ui.components.PaywallSheet
+import com.skeler.scanely.ui.components.rememberStorageAccess
 import com.skeler.scanely.ui.scan.Handoff
 import com.skeler.scanely.ui.scan.ScanHandBackViewModel
 import com.skeler.scanely.ui.theme.GestureDefaults
@@ -153,14 +158,20 @@ fun PageEditorScreen(startIndex: Int) {
     val navigator = LocalNavigator.current
     val vm: PageEditorViewModel = hiltViewModel(activity)
     androidx.compose.runtime.DisposableEffect(vm) {
-        onDispose { vm.clearRenderedPages() }
+        onDispose {
+            vm.closeEntry()
+            vm.clearRenderedPages()
+        }
     }
+    val studioVm: PdfStudioViewModel = hiltViewModel(activity)
+    val withStorageAccess = rememberStorageAccess()
     val state by vm.uiState.collectAsState()
     val bitmaps by vm.pages.collectAsState()
     val scope = rememberCoroutineScope()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingText by remember { mutableStateOf<Offset?>(null) }
+    var askHowToSave by remember { mutableStateOf(false) }
     var showPaywall by remember { mutableStateOf(false) }
     var showTypedSignature by remember { mutableStateOf(false) }
     var pendingTextEdit by remember { mutableStateOf<TextEditTarget?>(null) }
@@ -192,6 +203,14 @@ fun PageEditorScreen(startIndex: Int) {
         }
     }
 
+    // Next can lead to a field on another page.
+    val entry = state.entry
+    LaunchedEffect(entry?.widget) {
+        val page = state.pages.indexOfFirst { it.originalIndex == entry?.widget?.page }
+        if (page >= 0 && page != pagerState.currentPage) pagerState.animateScrollToPage(page)
+    }
+    BackHandler(enabled = entry != null) { vm.closeEntry() }
+
     // The signature comes back from Scanly's own scanner as one cropped page.
     val handBack: ScanHandBackViewModel = hiltViewModel(activity)
     LaunchedEffect(handBack) {
@@ -203,6 +222,11 @@ fun PageEditorScreen(startIndex: Int) {
 
     fun captureSignature() {
         navigator.go(Destination.ScanCamera(handoff = Handoff.SIGNATURE, maxPages = 1))
+    }
+
+    fun saveForm(lock: Boolean) = withStorageAccess {
+        navigator.back()
+        studioVm.saveForm(lock)
     }
 
     Scaffold(
@@ -241,6 +265,16 @@ fun PageEditorScreen(startIndex: Int) {
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                if (entry != null) {
+                    FormEntryPanel(
+                        entry = entry,
+                        hasNext = vm.hasNextField,
+                        onDraft = vm::setDraft,
+                        onNext = vm::openNextField,
+                        onDone = vm::closeEntry
+                    )
+                    return@Surface
+                }
                 Column {
                     ToolOptionStrip(
                         state = state,
@@ -258,6 +292,9 @@ fun PageEditorScreen(startIndex: Int) {
                         onCaptureSignature = ::captureSignature,
                         onTypeSignature = { showTypedSignature = true },
                         onDeleteSignature = vm::deleteSignature,
+                        onMark = vm::setMark,
+                        // Paper has no fields that could stay editable, so there is nothing to ask.
+                        onSaveForm = { if (state.isPaper) saveForm(lock = false) else askHowToSave = true },
                         canGoBack = pagerState.currentPage > 0,
                         canGoForward = pagerState.currentPage < pageCount - 1,
                         onPrevious = {
@@ -298,16 +335,20 @@ fun PageEditorScreen(startIndex: Int) {
         ) { position ->
             val page = state.pages.getOrNull(position) ?: return@HorizontalPager
             LaunchedEffect(page.originalIndex, bitmaps[page.originalIndex]) { vm.requestPage(page.originalIndex) }
+            LaunchedEffect(page.originalIndex, bitmaps[page.originalIndex], state.tool) {
+                vm.findPaperFields(page.originalIndex)
+            }
 
             PageSurface(
                 page = page,
                 bitmap = bitmaps[page.originalIndex],
-                markings = state.markings[page.originalIndex].orEmpty(),
+                markings = state.shownMarkings(page.originalIndex),
                 selectionQuads = if (state.selectionPage == page.originalIndex) {
                     state.selectionQuads
                 } else {
                     emptyList()
                 },
+                fields = state.fieldBoxes(page.originalIndex),
                 tool = state.tool,
                 color = state.color,
                 strokeWidthPt = state.strokeWidthPt,
@@ -334,6 +375,7 @@ fun PageEditorScreen(startIndex: Int) {
                 onTap = { point ->
                     when (state.tool) {
                         EditorTool.TEXT -> pendingText = point
+                        EditorTool.FORM -> vm.tapField(page.originalIndex, point)
                         EditorTool.ERASER -> vm.eraseAt(page.originalIndex, point)
                         EditorTool.WHITEOUT -> vm.addWhiteout(page.originalIndex, listOf(point))
                         EditorTool.SIGNATURE -> vm.placeSignature(page.originalIndex, point)
@@ -345,11 +387,24 @@ fun PageEditorScreen(startIndex: Int) {
                             val target = vm.prepareInsert(page.originalIndex, point)
                             if (target == null) noTextHere() else pendingTextEdit = target
                         }
+                        null -> vm.tapField(page.originalIndex, point)
                         else -> Unit
                     }
                 }
             )
         }
+    }
+
+    if (askHowToSave) {
+        SaveFormDialog(
+            missing = state.missingFields.size,
+            canStayEditable = state.canUndo,
+            onSave = { lock ->
+                askHowToSave = false
+                saveForm(lock)
+            },
+            onDismiss = { askHowToSave = false }
+        )
     }
 
     pendingText?.let { at ->
@@ -519,6 +574,7 @@ private fun PageSurface(
     bitmap: Bitmap?,
     markings: List<PdfEdit.Marking>,
     selectionQuads: List<Rect>,
+    fields: List<FieldBox>,
     tool: EditorTool?,
     color: Color,
     strokeWidthPt: Float,
@@ -576,6 +632,10 @@ private fun PageSurface(
         }
 
         val image = remember(bitmap) { bitmap.asImageBitmap() }
+        val active = fields.firstOrNull { it.isActive }?.box
+        LaunchedEffect(active, base) { viewport.focus(base, active, GestureDefaults.reducedMotion(context)) }
+        val fieldTint = MaterialTheme.colorScheme.primary
+        val missingTint = MaterialTheme.colorScheme.error
 
         Canvas(
             modifier = Modifier
@@ -637,6 +697,7 @@ private fun PageSurface(
                         page.heightPt.roundToInt().coerceAtLeast(1)
                     )
                 )
+                fields.forEach { drawFieldBox(it, fieldTint, missingTint) }
                 markings.forEach { drawMarking(it, measurer, fonts, fontSizeOf, stampFor) }
                 selectionQuads.forEach {
                     drawRect(SELECTION_TINT, it.topLeft, it.size)
@@ -654,6 +715,16 @@ private fun PageSurface(
                     )
                 }
             }
+        }
+    }
+}
+
+private fun DrawScope.drawFieldBox(field: FieldBox, tint: Color, missingTint: Color) {
+    val frame = if (field.isActive) tint else missingTint.takeIf { field.isMissing }
+    field.cells.forEach { cell ->
+        rotate(field.tiltDegrees, pivot = cell.bottomLeft) {
+            drawRect(tint.copy(alpha = FIELD_TINT_ALPHA), cell.topLeft, cell.size)
+            if (frame != null) drawRect(frame, cell.topLeft, cell.size, style = Stroke(FIELD_FRAME_PT))
         }
     }
 }
@@ -899,7 +970,8 @@ private fun ToolButton(
         Text(
             text = tool.title,
             style = MaterialTheme.typography.labelSmall,
-            color = tint
+            // The tint is for the icon on its filled circle; the name stands on the bar itself.
+            color = if (isArmed) MaterialTheme.colorScheme.primary else tint
         )
     }
 }
@@ -910,6 +982,7 @@ private val EditorTool.icon: ImageVector
         EditorTool.HIGHLIGHT -> Icons.Rounded.Highlight
         EditorTool.UNDERLINE -> Icons.Rounded.FormatUnderlined
         EditorTool.TEXT -> Icons.Rounded.TextFields
+        EditorTool.FORM -> Icons.Rounded.EditNote
         EditorTool.SIGNATURE -> Icons.Rounded.Gesture
         EditorTool.SHAPE -> Icons.Rounded.Rectangle
         EditorTool.RETYPE -> Icons.Rounded.Title
@@ -935,6 +1008,8 @@ private fun ToolOptionStrip(
     onCaptureSignature: () -> Unit,
     onTypeSignature: () -> Unit,
     onDeleteSignature: (String) -> Unit,
+    onMark: (FormMark?) -> Unit,
+    onSaveForm: () -> Unit,
     canGoBack: Boolean,
     canGoForward: Boolean,
     onPrevious: () -> Unit,
@@ -947,6 +1022,11 @@ private fun ToolOptionStrip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(modifier = Modifier.weight(1f)) {
+            if (state.tool == EditorTool.FORM && state.form?.isXfaOnly == true) {
+                // Outside the scrolling row, where a sentence would run off the screen instead of wrapping.
+                Hint(stringResource(R.string.pdf_form_adobe_only))
+                return@Box
+            }
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
@@ -968,6 +1048,7 @@ private fun ToolOptionStrip(
                         FontRow(state.font, onFont)
                         SizeStepper(state.textSizePt, onTextSize)
                     }
+                    EditorTool.FORM -> FormStrip(state, onMark, onTextSize, onSaveForm)
                     // No font or size row: both are read off the page and offered in the dialog,
                     // where they can be seen next to the words they will apply to.
                     EditorTool.RETYPE -> {
@@ -1015,7 +1096,7 @@ private fun ToolOptionStrip(
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
@@ -1131,7 +1212,7 @@ private fun FontRow(selected: OfficialFont, onSelect: (OfficialFont) -> Unit) {
 }
 
 @Composable
-private fun SizeStepper(size: Float, onSize: (Float) -> Unit) {
+internal fun SizeStepper(size: Float, onSize: (Float) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onSize((size - 1f).coerceAtLeast(6f)) }) {
             Text("-", style = MaterialTheme.typography.titleMedium)
@@ -1246,6 +1327,8 @@ private const val TAP_SLOP_PX = 14f
 private const val TEXT_BOX_WIDTH_PT = 220f
 private const val TEXT_BOX_LINES = 3f
 private const val LIVE_BAND_PT = 5f
+private const val FIELD_TINT_ALPHA = 0.22f
+private const val FIELD_FRAME_PT = 1f
 private const val ERASER_RING_WIDTH_PT = 1.2f
 private val ERASER_RING = Color(0xFF9E9E9E)
 private val SELECTION_TINT = Color(0x552196F3)

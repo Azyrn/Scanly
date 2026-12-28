@@ -13,6 +13,8 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.compose.ui.geometry.Rect
 import androidx.core.graphics.createBitmap
+import com.skeler.scanely.core.pdfeditor.form.printedFont
+import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.legere.pdfiumandroid.PdfiumCore
 import kotlinx.coroutines.Dispatchers
@@ -231,6 +233,14 @@ class PdfPageReader @Inject constructor(
         withTextLayer(file, pageIndex, password) { layer ->
             val count = layer.charCount
             if (count <= 0) null else layer.textIn(0..count - 1)
+        }
+
+    /** The font the page is printed in; null for a scan. */
+    suspend fun printedFont(file: File, pageIndex: Int, password: String = ""): OfficialFont? =
+        withContext(Dispatchers.IO) {
+            runCatching { PdfiumLayer.open(context, file, password)?.use { it.readPage(pageIndex) } }
+                .onFailure { Log.w(TAG, "Unreadable print", it) }
+                .getOrNull()?.let { printedFont(it.chars) }
         }
 
     internal companion object {

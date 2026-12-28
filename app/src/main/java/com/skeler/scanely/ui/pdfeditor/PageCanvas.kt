@@ -73,11 +73,12 @@ fun DrawScope.drawMarking(
 
         is PdfEdit.Highlight -> drawHighlight(marking)
 
-        is PdfEdit.Underline -> marking.quads.forEach { drawUnderline(it, marking) }
+        is PdfEdit.Underline -> drawUnderlines(marking)
 
         is PdfEdit.TextBox -> drawPageText(
             marking.box, marking.text, marking.font, marking.sizePt, marking.color,
-            marking.baselinePt, measurer, fonts, fontSizeOf
+            marking.baselinePt, measurer, fonts, fontSizeOf,
+            tiltDegrees = marking.tiltDegrees, isOneLine = marking.isOneLine
         )
 
         is PdfEdit.ReplaceText -> {
@@ -92,8 +93,21 @@ fun DrawScope.drawMarking(
         is PdfEdit.Stamp -> drawStamp(marking, stampFor)
 
         is PdfEdit.Shape -> drawPageShape(marking)
+
+        is PdfEdit.PaperAnswer -> drawAnswer(marking, measurer, fonts, fontSizeOf, stampFor)
     }
 }
+
+private fun DrawScope.drawUnderlines(marking: PdfEdit.Underline) =
+    marking.quads.forEach { drawUnderline(it, marking) }
+
+private fun DrawScope.drawAnswer(
+    answer: PdfEdit.PaperAnswer,
+    measurer: TextMeasurer,
+    fonts: Map<OfficialFont, FontFamily>,
+    fontSizeOf: (Float) -> TextUnit,
+    stampFor: (String) -> Bitmap?
+) = answer.marks.forEach { drawMarking(it, measurer, fonts, fontSizeOf, stampFor) }
 
 private fun DrawScope.drawInk(marking: PdfEdit.Ink) = marking.strokes.forEach { drawInkStroke(it) }
 
@@ -248,26 +262,32 @@ private fun DrawScope.drawPageText(
     measurer: TextMeasurer,
     fonts: Map<OfficialFont, FontFamily>,
     fontSizeOf: (Float) -> TextUnit,
-    fitWidthPt: Float = box.width
+    fitWidthPt: Float = box.width,
+    tiltDegrees: Float = 0f,
+    isOneLine: Boolean = false
 ) {
     if (text.isEmpty()) return
     val family = fonts[font] ?: FontFamily.Default
     fun styleAt(size: Float) = TextStyle(
         color = color,
-        fontSize = fontSizeOf(size),
+        fontSize = fontSizeOf(size * TextFit.UNITS),
         fontFamily = family
     )
 
     val unconstrained = measurer.measure(text = text, style = styleAt(sizePt), softWrap = false)
-    val fitted = TextFit.fittedSize(sizePt, unconstrained.size.width.toFloat(), fitWidthPt)
+    val fitted = TextFit.fittedSize(sizePt, unconstrained.size.width / TextFit.UNITS, fitWidthPt, isOneLine)
 
     val layout = measurer.measure(
         text = text,
         style = styleAt(fitted),
-        constraints = Constraints(maxWidth = max(1, box.width.roundToInt()))
+        constraints = Constraints(maxWidth = max(1, (box.width * TextFit.UNITS).toInt()))
     )
-    val top = baselinePt?.let { it - layout.firstBaseline } ?: box.top
-    drawText(layout, topLeft = Offset(box.left, top))
+    val top = baselinePt?.let { it - layout.firstBaseline / TextFit.UNITS } ?: box.top
+    withTransform({
+        translate(box.left, top)
+        if (tiltDegrees != 0f) rotate(tiltDegrees, Offset(0f, (baselinePt ?: top) - top))
+        scale(1 / TextFit.UNITS, 1 / TextFit.UNITS, Offset.Zero)
+    }) { drawText(layout) }
 }
 
 private const val HIGHLIGHT_ALPHA = 0.35f

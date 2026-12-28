@@ -19,6 +19,7 @@ class IncomingPlanTest {
         PdfTool.COMPRESS to ToolInput.PDF,
         PdfTool.PDF_TO_WORD to ToolInput.PDF,
         PdfTool.EDIT to ToolInput.PDF,
+        PdfTool.FILL_FORMS to ToolInput.PDF,
         PdfTool.SIGN to ToolInput.PDF,
         PdfTool.WORD_TO_PDF to ToolInput.WORD,
         PdfTool.EXCEL_TO_PDF to ToolInput.EXCEL,
@@ -41,7 +42,7 @@ class IncomingPlanTest {
             plan.first.map { (it as IncomingChoice.Tool).tool }
         )
         assertEquals(
-            setOf(PdfTool.MERGE, PdfTool.SPLIT, PdfTool.ORGANIZE),
+            setOf(PdfTool.MERGE, PdfTool.SPLIT, PdfTool.ORGANIZE, PdfTool.FILL_FORMS),
             plan.more.map { (it as IncomingChoice.Tool).tool }.toSet()
         )
     }

@@ -94,7 +94,9 @@ class EditSession {
         val applied = _stack.value.applied
         return EditPlan(
             structural = applied.filterIsInstance<PdfEdit.Structural>(),
-            markings = applied.filterIsInstance<PdfEdit.Marking>().groupBy { it.pageIndex }
+            markings = applied.filterIsInstance<PdfEdit.Marking>().groupBy { it.pageIndex },
+            fields = applied.fieldValues(),
+            lockForm = PdfEdit.LockForm in applied
         )
     }
 
@@ -126,7 +128,15 @@ class EditSession {
 
 data class EditPlan(
     val structural: List<PdfEdit.Structural>,
-    val markings: Map<Int, List<PdfEdit.Marking>>
+    val markings: Map<Int, List<PdfEdit.Marking>>,
+    /** Form fields by name, with the value each is to hold. */
+    val fields: Map<String, String> = emptyMap(),
+    val lockForm: Boolean = false
 ) {
-    val isEmpty: Boolean get() = structural.isEmpty() && markings.isEmpty()
+    val isEmpty: Boolean
+        get() = structural.isEmpty() && markings.isEmpty() && fields.isEmpty() && !lockForm
 }
+
+/** What the staged edits put in the form's fields; a later value for a field replaces the earlier one. */
+fun List<PdfEdit>.fieldValues(): Map<String, String> =
+    filterIsInstance<PdfEdit.FillField>().associate { it.name to it.value }

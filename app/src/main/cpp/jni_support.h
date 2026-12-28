@@ -31,6 +31,8 @@ jstring utf8ToJstring(JNIEnv* env, const std::string& value);
 
 std::vector<std::string> toStrings(JNIEnv* env, jobjectArray values);
 
+std::vector<int> toInts(JNIEnv* env, jintArray values);
+
 /** The code for the exception being handled, with its message kept for nativeLastError. */
 jint failureCode();
 

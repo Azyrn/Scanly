@@ -22,8 +22,13 @@ import com.skeler.scanely.core.pdfeditor.engine.PdfMetadata
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
+import com.skeler.scanely.core.pdfeditor.form.FormFiller
+import com.skeler.scanely.core.pdfeditor.form.PdfForm
+import com.skeler.scanely.core.pdfeditor.form.withTotals
 import com.skeler.scanely.core.pdfeditor.model.EditSession
+import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
+import com.skeler.scanely.core.pdfeditor.model.fieldValues
 import com.skeler.scanely.core.pdfeditor.signature.PdfSigner
 import com.skeler.scanely.core.pdfeditor.signature.SignRequest
 import com.skeler.scanely.core.pdfeditor.signature.SignResult
@@ -123,7 +128,8 @@ class PdfEditorSession @Inject constructor(
     private val pageReader: PdfPageReader,
     private val qpdf: QpdfEngine,
     private val engine: PdfEditorEngine,
-    private val signer: PdfSigner
+    private val signer: PdfSigner,
+    private val formFiller: FormFiller
 ) {
     /** A saved or signed file still to reach Downloads; see [ExportRetry]. */
     internal val exportRetry = ExportRetry()
@@ -132,6 +138,10 @@ class PdfEditorSession @Inject constructor(
 
     private val _document = MutableStateFlow<OpenPdf?>(null)
     val document: StateFlow<OpenPdf?> = _document.asStateFlow()
+
+    /** The open document's form; null without one. Set before [document], so both arrive together. */
+    var form: PdfForm? = null
+        private set
 
     /** Bumped whenever the working file is replaced, so cached renders can be dropped. */
     private val _revision = MutableStateFlow(0)
@@ -206,6 +216,7 @@ class PdfEditorSession @Inject constructor(
         snapshots.clear()
         stamps.clear()
         pending = null
+        form = null
         _document.value = null
         _revision.update { it + 1 }
         runCatching { workspace.deleteRecursively() }
@@ -213,7 +224,44 @@ class PdfEditorSession @Inject constructor(
 
     suspend fun renderPage(pageIndex: Int, targetWidthPx: Int): Bitmap? {
         val current = _document.value ?: return null
-        return pageReader.renderPage(current.file, pageIndex, targetWidthPx, current.password)
+        return renderFilled(current, pageIndex, targetWidthPx)
+            ?: pageReader.renderPage(current.file, pageIndex, targetWidthPx, current.password)
+    }
+
+    /** What is typed into the fields of page [pageIndex] but not saved yet. */
+    fun typedOn(pageIndex: Int, edits: List<PdfEdit> = this.edits.stack.value.applied): Map<String, String> {
+        val current = form ?: return emptyMap()
+        return current.withTotals(edits.fieldValues()).filterKeys { name ->
+            current.field(name)?.widgets.orEmpty().any { it.page == pageIndex }
+        }
+    }
+
+    /** The page with its typed fields, drawn by saving that one page for real; null when the file already shows it. */
+    private suspend fun renderFilled(current: OpenPdf, pageIndex: Int, targetWidthPx: Int): Bitmap? {
+        val form = form ?: return null
+        val isLeftToViewer = form.needsDrawing && form.fields.flatMap { it.widgets }.any { it.page == pageIndex }
+        if (typedOn(pageIndex).isEmpty() && !isLeftToViewer) return null
+        return withContext(Dispatchers.IO) { drawFilled(current, form, pageIndex, targetWidthPx) }
+    }
+
+    private suspend fun drawFilled(current: OpenPdf, form: PdfForm, pageIndex: Int, targetWidthPx: Int): Bitmap? {
+        val run = File(workspace, "fill-${System.nanoTime()}").apply { mkdirs() }
+        return try {
+            val page = File(run, "page.pdf")
+            val filled = formFiller.fill(
+                input = current.file,
+                output = page,
+                values = edits.stack.value.applied.fieldValues(),
+                workspace = run,
+                password = current.password,
+                lock = true,
+                onlyPage = pageIndex,
+                form = form
+            )
+            if (filled is QpdfResult.Ok) pageReader.renderPage(page, 0, targetWidthPx, current.password) else null
+        } finally {
+            run.deleteRecursively()
+        }
     }
 
     suspend fun textSnapshot(pageIndex: Int): PageTextSnapshot? {
@@ -225,6 +273,10 @@ class PdfEditorSession @Inject constructor(
         snapshotLock.withLock { snapshots[pageIndex] = snapshot }
         return snapshot
     }
+
+    /** The font page [pageIndex] is printed in; null for a scan. */
+    suspend fun printedFont(pageIndex: Int): OfficialFont? =
+        _document.value?.let { pageReader.printedFont(it.file, pageIndex, it.password) }
 
     suspend fun metadata(): PdfMetadata? {
         val current = _document.value ?: return null
@@ -415,8 +467,11 @@ class PdfEditorSession @Inject constructor(
         val geometries = pageReader.pageGeometries(file, password)
             ?: return PdfOpenResult.Failed(context.getString(R.string.pe_err_read_pages))
 
+        val foundForm = formFiller.read(file, password)
+
         // Closed, or another file opened, while this one was being read.
         coroutineContext.ensureActive()
+        form = foundForm
         _document.value = OpenPdf(
             file = file,
             displayName = displayName,

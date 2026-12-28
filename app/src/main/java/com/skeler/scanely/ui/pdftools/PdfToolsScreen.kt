@@ -104,7 +104,7 @@ fun PdfToolsScreen() {
     val onTool: (PdfTool) -> Unit = { tool ->
         when {
             tool.requiresPro && !isPro -> showPaywall = true
-            tool.opensEditor -> startEditor(if (tool == PdfTool.SIGN) EditorTool.SIGNATURE else null)
+            tool.opensEditor -> startEditor(EditorTool.startFor(tool))
             tool == PdfTool.MARKDOWN_READER -> startReader()
             else -> navigator.go(Destination.PdfTool(tool.name))
         }

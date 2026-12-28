@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Fill forms. -->
+<resources>
+    <string name="pdf_form_next">Next</string>
+    <string name="pdf_form_pick_date">Pick a date</string>
+    <string name="pdf_form_tap_box">Tap a box to fill it in</string>
+    <string name="pdf_form_filled_count">%1$d of %2$d filled</string>
+    <string name="pdf_form_tap_line">Tap a line or a square on the page</string>
+    <string name="pdf_form_adobe_only">This form only works in Adobe Acrobat, not in other apps.</string>
+    <string name="pdf_form_sign_hint">Pick or add a signature, then tap the box</string>
+    <string name="pdf_form_missing">Required boxes still empty: %1$d</string>
+    <string name="pdf_form_save_title">Save the form</string>
+    <string name="pdf_form_save_editable">Can still be changed</string>
+    <string name="pdf_form_save_editable_detail">The boxes stay, so answers can be edited later.</string>
+    <string name="pdf_form_save_locked">Can\'t be changed</string>
+    <string name="pdf_form_save_locked_detail">Answers become part of the page and can\'t be edited.</string>
+</resources>

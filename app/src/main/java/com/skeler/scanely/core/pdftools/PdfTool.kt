@@ -46,6 +46,7 @@ enum class PdfTool(
     EXTRACT_TEXT(ToolSection.CONVERT, null),
 
     EDIT(ToolSection.EDIT, null, opensEditor = true),
+    FILL_FORMS(ToolSection.EDIT, PdfFeature.FILL_FORMS, opensEditor = true),
     SIGN(ToolSection.EDIT, PdfFeature.SIGNATURE, opensEditor = true),
     WATERMARK(ToolSection.EDIT, PdfFeature.WATERMARK),
     PAGE_NUMBERS(ToolSection.EDIT, null),

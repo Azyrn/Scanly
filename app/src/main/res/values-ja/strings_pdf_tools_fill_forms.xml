@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Fill forms. -->
+<resources>
+    <string name="pdf_form_next">次へ</string>
+    <string name="pdf_form_pick_date">日付を選ぶ</string>
+    <string name="pdf_form_tap_box">欄をタップして入力</string>
+    <string name="pdf_form_filled_count">%1$d/%2$d 入力済み</string>
+    <string name="pdf_form_tap_line">線か四角をタップ</string>
+    <string name="pdf_form_adobe_only">このフォームは Adobe Acrobat 専用です。</string>
+    <string name="pdf_form_sign_hint">署名を選び、欄をタップ</string>
+    <string name="pdf_form_missing">未入力の必須欄: %1$d</string>
+    <string name="pdf_form_save_title">フォームを保存</string>
+    <string name="pdf_form_save_editable">あとで変更できる</string>
+    <string name="pdf_form_save_editable_detail">欄が残り、あとで回答を編集できます。</string>
+    <string name="pdf_form_save_locked">変更できない</string>
+    <string name="pdf_form_save_locked_detail">回答はページの一部になり編集できません。</string>
+</resources>

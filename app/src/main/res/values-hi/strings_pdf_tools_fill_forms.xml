@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Fill forms. -->
+<resources>
+    <string name="pdf_form_next">आगे</string>
+    <string name="pdf_form_pick_date">तारीख चुनें</string>
+    <string name="pdf_form_tap_box">बॉक्स पर टैप करके भरें</string>
+    <string name="pdf_form_filled_count">%2$d में से %1$d भरे</string>
+    <string name="pdf_form_tap_line">पेज की लाइन या बॉक्स पर टैप करें</string>
+    <string name="pdf_form_adobe_only">यह फ़ॉर्म केवल Adobe Acrobat में चलता है।</string>
+    <string name="pdf_form_sign_hint">हस्ताक्षर चुनें, फिर बॉक्स पर टैप करें</string>
+    <string name="pdf_form_missing">ज़रूरी बॉक्स अब भी खाली: %1$d</string>
+    <string name="pdf_form_save_title">फ़ॉर्म सेव करें</string>
+    <string name="pdf_form_save_editable">बाद में बदल सकते हैं</string>
+    <string name="pdf_form_save_editable_detail">बॉक्स रहेंगे, जवाब बाद में बदल सकते हैं।</string>
+    <string name="pdf_form_save_locked">बदल नहीं सकते</string>
+    <string name="pdf_form_save_locked_detail">जवाब पेज का हिस्सा बनेंगे, बदले नहीं जाएँगे।</string>
+</resources>

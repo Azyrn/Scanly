@@ -89,6 +89,32 @@ internal object Qpdf {
         boxes: FloatArray
     ): Int
 
+    /** The document's form as JSON for `PdfForm.parse`: empty when it has none, null when it can't be read. */
+    @JvmStatic external fun nativeFormFields(path: String, password: String): String?
+
+    /**
+     * Writes [values] into the fields [names]. Page i of [looksPath] (empty for none) becomes the look of the
+     * box at page `widgets[2i]`, annotation `widgets[2i + 1]`, for a button under its state `states[i]`.
+     * The fields [shown] come out of hiding and those of [hidden] go into it.
+     * [lock] turns the fields into page content; [onlyPage] at 0 or more writes just that page.
+     */
+    @Suppress("LongParameterList")
+    @JvmStatic
+    external fun nativeFillForm(
+        inPath: String,
+        looksPath: String,
+        outPath: String,
+        password: String,
+        names: Array<String>,
+        values: Array<String>,
+        widgets: IntArray,
+        states: Array<String>,
+        shown: Array<String>,
+        hidden: Array<String>,
+        lock: Boolean,
+        onlyPage: Int
+    ): Int
+
     /** Writes [outPath] and returns 1 when an emoji got its text back, 0 when there was nothing to do. */
     @JvmStatic external fun nativeNameEmoji(inPath: String, outPath: String): Int
 

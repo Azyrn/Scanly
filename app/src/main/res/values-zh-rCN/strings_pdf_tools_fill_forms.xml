@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Fill forms. -->
+<resources>
+    <string name="pdf_form_next">下一项</string>
+    <string name="pdf_form_pick_date">选择日期</string>
+    <string name="pdf_form_tap_box">点按方框即可填写</string>
+    <string name="pdf_form_filled_count">已填 %1$d/%2$d</string>
+    <string name="pdf_form_tap_line">点按页面上的横线或方格</string>
+    <string name="pdf_form_adobe_only">此表单只能在 Adobe Acrobat 中使用。</string>
+    <string name="pdf_form_sign_hint">选择签名，然后点按方框</string>
+    <string name="pdf_form_missing">未填的必填项：%1$d</string>
+    <string name="pdf_form_save_title">保存表单</string>
+    <string name="pdf_form_save_editable">以后可修改</string>
+    <string name="pdf_form_save_editable_detail">保留方框，以后仍可修改答案。</string>
+    <string name="pdf_form_save_locked">不能修改</string>
+    <string name="pdf_form_save_locked_detail">答案成为页面的一部分，不能修改。</string>
+</resources>

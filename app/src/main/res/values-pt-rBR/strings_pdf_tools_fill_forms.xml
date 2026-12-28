@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF tools: Fill forms. -->
+<resources>
+    <string name="pdf_form_next">Seguir</string>
+    <string name="pdf_form_pick_date">Data</string>
+    <string name="pdf_form_tap_box">Toque numa caixa</string>
+    <string name="pdf_form_filled_count">%1$d de %2$d feitos</string>
+    <string name="pdf_form_tap_line">Toque numa linha ou quadrado</string>
+    <string name="pdf_form_adobe_only">Este formulário só funciona no Adobe Acrobat.</string>
+    <string name="pdf_form_sign_hint">Escolha a assinatura e toque na caixa</string>
+    <string name="pdf_form_missing">Caixas obrigatórias vazias: %1$d</string>
+    <string name="pdf_form_save_title">Salvar</string>
+    <string name="pdf_form_save_editable">Pode ser alterado</string>
+    <string name="pdf_form_save_editable_detail">As caixas ficam e podem ser editadas.</string>
+    <string name="pdf_form_save_locked">Não editável</string>
+    <string name="pdf_form_save_locked_detail">As respostas viram parte da página, fixas.</string>
+</resources>

@@ -116,3 +116,10 @@ void completeTrailer(QPDF& pdf)
     // Any number will do: the writer puts the real one in.
     if (!trailer.hasKey("/Size")) trailer.replaceKey("/Size", QPDFObjectHandle::newInteger(0));
 }
+
+std::vector<int> toInts(JNIEnv* env, jintArray values)
+{
+    std::vector<int> out(static_cast<size_t>(env->GetArrayLength(values)));
+    if (!out.empty()) env->GetIntArrayRegion(values, 0, static_cast<jsize>(out.size()), out.data());
+    return out;
+}

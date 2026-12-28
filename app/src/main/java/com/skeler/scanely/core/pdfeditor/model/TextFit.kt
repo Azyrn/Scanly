@@ -21,17 +21,33 @@ import androidx.compose.ui.geometry.Rect
  */
 object TextFit {
 
+    /**
+     * How many times larger than points text is laid out before it is scaled back. Android rounds letter
+     * widths to whole units, and a whole point is wide enough to space small print visibly wrong.
+     */
+    const val UNITS = 16f
+
     /** Past this the replacement no longer passes as the same font at the same size. */
     const val MIN_FIT_RATIO = 0.72f
 
+    private const val ONE_LINE_SLACK = 0.99f
+
     /**
      * The size [sizePt] should become so text measuring [singleLineWidthPt] fits
-     * [availableWidthPt]. Returns [sizePt] unchanged when it already fits.
+     * [availableWidthPt]. Returns [sizePt] unchanged when it already fits. With [isOneLine] it shrinks as far
+     * as it takes, for a place with no second line.
      */
-    fun fittedSize(sizePt: Float, singleLineWidthPt: Float, availableWidthPt: Float): Float {
+    fun fittedSize(
+        sizePt: Float,
+        singleLineWidthPt: Float,
+        availableWidthPt: Float,
+        isOneLine: Boolean = false
+    ): Float {
         if (sizePt <= 0f || availableWidthPt <= 0f || singleLineWidthPt <= availableWidthPt) {
             return sizePt
         }
+        // One hair narrower than the room, or the layout may still break the line at a rounding error.
+        if (isOneLine) return sizePt * availableWidthPt / singleLineWidthPt * ONE_LINE_SLACK
         val ratio = (availableWidthPt / singleLineWidthPt).coerceAtLeast(MIN_FIT_RATIO)
         return sizePt * ratio
     }

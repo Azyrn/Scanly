@@ -143,7 +143,7 @@ set_target_properties(qpdf_static PROPERTIES IMPORTED_LOCATION ${QPDF_LIB})
 add_library(jpeg_static STATIC IMPORTED)
 set_target_properties(jpeg_static PROPERTIES IMPORTED_LOCATION ${JPEG_LIB})
 
-add_library(scanlypdf SHARED jni_support.cpp qpdf_jni.cpp qpdf_pages.cpp qpdf_images.cpp pdfium_layer.cpp)
+add_library(scanlypdf SHARED jni_support.cpp qpdf_jni.cpp qpdf_pages.cpp qpdf_forms.cpp qpdf_images.cpp pdfium_layer.cpp)
 if(BUILD_DEPS)
     add_dependencies(qpdf_static qpdf_ext)
     add_dependencies(jpeg_static jpeg_ext)

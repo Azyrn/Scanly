@@ -66,6 +66,7 @@ import com.skeler.scanely.core.common.LocalReadingTextScale
 import com.skeler.scanely.core.common.ReadingTextScale
 import com.skeler.scanely.core.pdf.PdfPreview
 import com.skeler.scanely.core.pdf.TextExporter
+import com.skeler.scanely.core.text.MdPictures
 
 private const val MAX_PREVIEW_PAGES = 3
 private const val MAX_PREVIEW_LINES = 1500
@@ -266,15 +267,18 @@ private fun PreviewPage(
         TextExportFormat.PDF -> PdfPages(
             text = content.text,
             asMarkdown = asMarkdown,
+            pictures = content.pictures,
             width = width,
             height = height
         )
 
         TextExportFormat.WORD -> Sheet(height = height, color = Paper) {
-            DocumentBody(
-                text = content.text,
-                asMarkdown = asMarkdown
-            )
+            WithPictures(content.pictures) {
+                DocumentBody(
+                    text = content.text,
+                    asMarkdown = asMarkdown
+                )
+            }
         }
 
         TextExportFormat.CSV -> {
@@ -330,6 +334,7 @@ private fun Sheet(
 private fun PdfPages(
     text: String,
     asMarkdown: Boolean,
+    pictures: MdPictures,
     width: Dp,
     height: Dp
 ) {
@@ -337,7 +342,7 @@ private fun PdfPages(
     val density = LocalDensity.current
     val widthPx = with(density) { width.toPx() }.toInt().coerceIn(320, MAX_RENDER_WIDTH_PX)
 
-    val rendered by produceState<Result<PdfPreview>?>(null, text, asMarkdown, widthPx) {
+    val rendered by produceState<Result<PdfPreview>?>(null, text, asMarkdown, pictures, widthPx) {
         value = null
         value = runCatching {
             TextExporter.renderTextPdfPages(
@@ -345,7 +350,8 @@ private fun PdfPages(
                 text = text,
                 asMarkdown = asMarkdown,
                 pageWidthPx = widthPx,
-                maxPages = MAX_PREVIEW_PAGES
+                maxPages = MAX_PREVIEW_PAGES,
+                pictures = pictures
             )
         }
     }

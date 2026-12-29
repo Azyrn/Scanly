@@ -1,5 +1,6 @@
 package com.skeler.scanely.ui.components
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -10,23 +11,31 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.skeler.scanely.core.common.LocalReadingTextScale
 import com.skeler.scanely.core.common.ReadingTextScale
 import com.skeler.scanely.core.text.MarkdownParser
+import com.skeler.scanely.core.text.MdPicture
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import android.graphics.Color as AndroidColor
 
 /** Every kind of block, and one inside the other, is drawn with its whole text. */
 @RunWith(AndroidJUnit4::class)
@@ -56,6 +65,33 @@ class MarkdownContentDeviceTest {
             assertTrue(text, compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty())
         }
         compose.onNodeWithText("deep quote").assertExists()
+    }
+
+    @Test
+    fun picturesAreDrawnWhereTheyStand() {
+        val file = File.createTempFile("picture", ".png", compose.activity.cacheDir)
+        try {
+            val red = createBitmap(60, 30).apply { eraseColor(AndroidColor.RED) }
+            file.outputStream().use { red.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val source = "![a](a.png)\n\ntext ![a](a.png) text\n\n| h |\n| --- |\n| ![a](a.png) |"
+            compose.setContent {
+                WithPictures(mapOf("a.png" to MdPicture(file, MdPicture.Format.PNG, 60, 30))) {
+                    ExtractedTextSection(ExtractedTextState(""), source, markdown = true)
+                }
+            }
+            val one = with(compose.density) { 60.dp.toPx() * 30.dp.toPx() }
+            var share = 0f
+            compose.waitUntil(TIMEOUT_MS) {
+                val image = compose.onRoot().captureToImage().asAndroidBitmap()
+                val pixels = IntArray(image.width * image.height)
+                image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+                share = pixels.count { it == AndroidColor.RED } / one
+                share > 2.8f
+            }
+            assertEquals(3f, share, 0.2f)
+        } finally {
+            file.delete()
+        }
     }
 
     @Test

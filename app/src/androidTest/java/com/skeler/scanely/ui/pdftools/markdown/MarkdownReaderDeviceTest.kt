@@ -5,9 +5,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skeler.scanely.R
+import com.skeler.scanely.core.pictures.DocumentPictures
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -19,15 +21,31 @@ import java.io.File
 class MarkdownReaderDeviceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val file = File(context.cacheDir, "markdown-reader-test.md")
+    private val pictures = DocumentPictures(context) { OkHttpClient() }
 
     @After
     fun delete() {
         file.delete()
     }
 
+    @Test
+    fun onlyPicturesInTheFileAreShownUnasked() {
+        val dot = "data:image/png;base64," +
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        file.writeText("![a]($dot)\n\n![b](https://pictures.invalid/b.png)\n\n![c](images/c.png)")
+        val vm = MarkdownReaderViewModel(context, SavedStateHandle(mapOf("uri" to file.toUri().toString())), pictures)
+        runBlocking {
+            val shown = withTimeout(TIMEOUT_MS) { vm.pictures.first { it.shown.isNotEmpty() } }
+            assertEquals(setOf(dot), shown.shown.keys)
+            assertEquals(PictureOffer.OFFERED to PictureOffer.OFFERED, shown.web to shown.folder)
+            vm.showWebPictures()
+            withTimeout(TIMEOUT_MS) { vm.pictures.first { it.web == PictureOffer.SOME_MISSING } }
+        }
+    }
+
     private fun read(bytes: ByteArray?): ReaderState {
         if (bytes == null) file.delete() else file.writeBytes(bytes)
-        val vm = MarkdownReaderViewModel(context, SavedStateHandle(mapOf("uri" to file.toUri().toString())))
+        val vm = MarkdownReaderViewModel(context, SavedStateHandle(mapOf("uri" to file.toUri().toString())), pictures)
         return runBlocking { withTimeout(TIMEOUT_MS) { vm.state.first { it != ReaderState.Loading } } }
     }
 

@@ -70,7 +70,8 @@ internal class MarkdownHtmlBlocks(private val html: String) {
         when (name) {
             "br" -> text.append('\n')
             "hr" -> put(MdBlock.Divider)
-            "img" -> picture(tag)
+            // In its line, as in a row of badges; one by itself becomes a block when the line ends.
+            "img" -> text.append(tag)
             "blockquote", "ul", "ol", "li", in HEADINGS -> {
                 flush()
                 container(name, tag, opens)
@@ -78,11 +79,6 @@ internal class MarkdownHtmlBlocks(private val html: String) {
             else -> return false
         }
         return true
-    }
-
-    private fun picture(tag: String) {
-        val image = MdBlock.Image(tagAttribute(tag, "alt").orEmpty(), tagAttribute(tag, "src").orEmpty())
-        if (table == null) put(image) else text.append(Markdown.escape(image.label))
     }
 
     private fun container(name: String, tag: String, opens: Boolean) {
@@ -132,14 +128,15 @@ internal class MarkdownHtmlBlocks(private val html: String) {
         if (content.isEmpty()) return
         val mark = item
         item = null
-        put(
-            when {
-                heading > 0 -> MdBlock.Heading(heading, content)
-                mark is MdBlock.Bullet -> mark.copy(text = content)
-                mark is MdBlock.Numbered -> mark.copy(text = content)
-                else -> MdBlock.Paragraph(content.lines())
-            }
-        )
+        put(blockOf(mark, content))
+    }
+
+    private fun blockOf(mark: MdBlock?, content: String): MdBlock = when {
+        heading > 0 -> MdBlock.Heading(heading, content)
+        mark is MdBlock.Bullet -> mark.copy(text = content)
+        mark is MdBlock.Numbered -> mark.copy(text = content)
+        isPicture(content) -> pictureOf(content)
+        else -> MdBlock.Paragraph(content.lines())
     }
 
     private fun put(block: MdBlock) {
@@ -198,6 +195,9 @@ internal class MarkdownHtmlBlocks(private val html: String) {
         val LANGUAGE = Regex("^<code[^>]*\\blang(?:uage)?-([\\w+#-]+)")
     }
 }
+
+private fun isPicture(content: String): Boolean =
+    content.startsWith("<img", ignoreCase = true) && htmlTagEnd(content, 0) == content.length
 
 private val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 

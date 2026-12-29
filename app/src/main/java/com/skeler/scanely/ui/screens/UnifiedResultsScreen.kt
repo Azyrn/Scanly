@@ -288,7 +288,7 @@ fun UnifiedResultsScreen() {
                 export = export,
                 actions = ResultMenuActions(
                     onFind = { find.open() },
-                    onPrint = { printText(it.text, it.isMarkdown) },
+                    onPrint = printText,
                     quick = quickActions,
                     onQuick = { ActionExecutor.execute(context, it) }
                 )

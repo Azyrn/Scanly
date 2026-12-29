@@ -121,12 +121,14 @@ internal fun layout(
         .setIncludePad(false)
         .build()
 
-internal fun spans(text: String, math: MathPainter): CharSequence = SpannableStringBuilder().apply {
+/** [width] is the most a picture in the line may take. */
+internal fun spans(text: String, pager: Pager, width: Float): CharSequence = SpannableStringBuilder().apply {
     MarkdownParser.parseInline(text).forEach { span ->
         if (span.math != null) {
-            appendEquation(span.math, math)
+            appendEquation(span.math, pager.math)
             return@forEach
         }
+        if (span.image != null && appendPicture(span.image, pager, width)) return@forEach
         val start = length
         append(span.text)
         markStyles(span, start)
@@ -217,7 +219,7 @@ internal class PdfArea(val left: Float, val right: Float) {
     }
 }
 
-internal class Pager(private val document: PdfDocument, val math: MathPainter) {
+internal class Pager(private val document: PdfDocument, val math: MathPainter, val pictures: PdfPictures) {
 
     private var page: PdfDocument.Page? = null
     private var number = 0

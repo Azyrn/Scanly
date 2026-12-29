@@ -10,7 +10,6 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.graphics.withTranslation
-import com.skeler.scanely.core.pdf.MathPainter
 import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MdAlign
 import com.skeler.scanely.core.text.MdBlock
@@ -19,7 +18,7 @@ import com.skeler.scanely.core.text.MdBlock
 internal fun drawTable(pager: Pager, table: MdBlock.Table, area: PdfArea) {
     val columns = table.header.size
     if (columns == 0) return
-    val grid = PdfGrid(area.left, columnWidths(table, area.width), table, pager.math)
+    val grid = PdfGrid(area.left, columnWidths(table, area.width), table, pager)
 
     val header = cells(table.header, grid, bold = true)
     row(pager, header, grid, FILL_COLOR)
@@ -40,7 +39,7 @@ private class PdfGrid(
     val left: Float,
     val widths: List<Float>,
     private val table: MdBlock.Table,
-    val math: MathPainter
+    val pager: Pager
 ) {
     fun align(column: Int): Layout.Alignment = when (table.align(column)) {
         MdAlign.CENTER -> Layout.Alignment.ALIGN_CENTER
@@ -124,10 +123,11 @@ private fun distribute(desired: List<Float>, floor: List<Float>, available: Floa
 private fun cells(cells: List<String>, grid: PdfGrid, bold: Boolean): List<StaticLayout> {
     val paint = body(bold = bold)
     return grid.widths.mapIndexed { column, width ->
+        val inside = (width - 2 * CELL_PADDING).coerceAtLeast(1f)
         layout(
-            spans(cells.getOrElse(column) { "" }, grid.math),
+            spans(cells.getOrElse(column) { "" }, grid.pager, inside),
             paint,
-            (width - 2 * CELL_PADDING).toInt().coerceAtLeast(1),
+            inside.toInt(),
             grid.align(column)
         )
     }

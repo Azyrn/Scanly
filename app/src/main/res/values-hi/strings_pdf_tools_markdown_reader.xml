@@ -4,4 +4,10 @@
     <string name="pdf_tool_markdown_reader_not_text">यह टेक्स्ट फ़ाइल नहीं है। .md या .txt फ़ाइल चुनें।</string>
     <string name="pdf_tool_markdown_reader_too_long">फ़ाइल 2 MB से बड़ी है, यहाँ नहीं दिखेगी।</string>
     <string name="pdf_tool_markdown_reader_empty">यह फ़ाइल खाली है।</string>
+    <string name="pdf_tool_markdown_pictures_web">इस फ़ाइल में वेब की तस्वीरें हैं।</string>
+    <string name="pdf_tool_markdown_pictures_show">तस्वीरें दिखाएँ</string>
+    <string name="pdf_tool_markdown_pictures_web_missing">कुछ तस्वीरें नहीं खुलीं।</string>
+    <string name="pdf_tool_markdown_pictures_folder">तस्वीरें एक फ़ोल्डर में हैं।</string>
+    <string name="pdf_tool_markdown_pictures_choose_folder">फ़ोल्डर चुनें</string>
+    <string name="pdf_tool_markdown_pictures_folder_missing">कुछ तस्वीरें उसमें नहीं हैं।</string>
 </resources>

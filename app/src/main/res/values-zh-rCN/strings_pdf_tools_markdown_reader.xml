@@ -4,4 +4,10 @@
     <string name="pdf_tool_markdown_reader_not_text">这不是文本文件。请选择 .md 或 .txt 文件。</string>
     <string name="pdf_tool_markdown_reader_too_long">文件超过 2 MB，无法在此显示。</string>
     <string name="pdf_tool_markdown_reader_empty">此文件为空。</string>
+    <string name="pdf_tool_markdown_pictures_web">此文件含有网络图片。</string>
+    <string name="pdf_tool_markdown_pictures_show">显示图片</string>
+    <string name="pdf_tool_markdown_pictures_web_missing">部分图片未能加载。</string>
+    <string name="pdf_tool_markdown_pictures_folder">图片存放在文件夹中。</string>
+    <string name="pdf_tool_markdown_pictures_choose_folder">选择文件夹</string>
+    <string name="pdf_tool_markdown_pictures_folder_missing">该文件夹中缺少部分图片。</string>
 </resources>

@@ -4,4 +4,10 @@
     <string name="pdf_tool_markdown_reader_not_text">No es un archivo de texto. Elige un .md o .txt.</string>
     <string name="pdf_tool_markdown_reader_too_long">El archivo supera 2 MB: es muy largo.</string>
     <string name="pdf_tool_markdown_reader_empty">Archivo vacío.</string>
+    <string name="pdf_tool_markdown_pictures_web">El archivo usa imágenes de la web.</string>
+    <string name="pdf_tool_markdown_pictures_show">Ver imágenes</string>
+    <string name="pdf_tool_markdown_pictures_web_missing">Faltan algunas imágenes.</string>
+    <string name="pdf_tool_markdown_pictures_folder">Las imágenes están en una carpeta.</string>
+    <string name="pdf_tool_markdown_pictures_choose_folder">Elegir carpeta</string>
+    <string name="pdf_tool_markdown_pictures_folder_missing">Hay imágenes que no están ahí.</string>
 </resources>

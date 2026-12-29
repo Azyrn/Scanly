@@ -527,7 +527,7 @@ fun ResultsScreen() {
                 actions = ResultMenuActions(
                     onFind = { find.open() },
                     onFixText = onFixText.takeIf { isAiResult && AiFeature.FIX_TEXT in offeredFeatures },
-                    onPrint = { printText(it.text, it.isMarkdown) },
+                    onPrint = printText,
                     onRescan = onRescan.takeIf { showRescan }
                 )
             )

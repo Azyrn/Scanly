@@ -47,7 +47,7 @@ class EquationTextDeviceTest {
         }
     }
 
-    private fun styled(source: String) = styledMarkdown(source, colors, EquationWriter(compose.activity, widest = 20f))
+    private fun styled(source: String) = styledMarkdown(source, colors, DrawingWriter(compose.activity, widest = 20f))
 
     private fun heights(source: String): List<Float> {
         val layout = mutableStateOf<TextLayoutResult?>(null)
@@ -57,7 +57,7 @@ class EquationTextDeviceTest {
                 Text(
                     fitted.text,
                     style = fitted.style,
-                    inlineContent = fitted.equations?.content.orEmpty(),
+                    inlineContent = fitted.drawings?.content.orEmpty(),
                     onTextLayout = { layout.value = it }
                 )
             }
@@ -92,8 +92,8 @@ class EquationTextDeviceTest {
     fun aMatchInAnEquationMarksAllOfIt() {
         val text = styled("The mean \$\\bar{x} = \\frac{1}{n}\$ of it")
         val place = text.places.single()
-        var layer: EquationLayer? = null
-        compose.setContent { layer = fitted(text, style, Color.Black).equations }
+        var layer: DrawingLayer? = null
+        compose.setContent { layer = fitted(text, style, Color.Black).drawings }
         compose.waitForIdle()
         assertEquals(place, layer!!.whole(place.first + 1..place.first + 1))
         assertEquals(0..2, layer!!.whole(0..2))

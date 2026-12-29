@@ -39,17 +39,18 @@ import androidx.compose.ui.unit.em
 import com.skeler.scanely.core.pdf.MathPainter
 import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MdBlock
+import com.skeler.scanely.core.text.MdPictures
 import com.skeler.scanely.core.text.math.MathEquation
 import com.skeler.scanely.core.text.math.MathPicture
 import com.skeler.scanely.core.text.unwrapped
 import kotlin.math.max
 
-/** Text with equations in it. What they spell is in [text], so it can be searched, selected and read aloud. */
+/** Text with equations and pictures in it. What they spell is in [text], so it can be searched, selected and read aloud. */
 @Immutable
 internal class StyledText(
     val text: AnnotatedString,
-    val equations: Map<String, DrawnEquation> = emptyMap(),
-    /** The letters of [text] that the equations stand for. */
+    val drawings: Map<String, InlineDrawing> = emptyMap(),
+    /** The letters of [text] that the drawings stand for. */
     val places: List<IntRange> = emptyList(),
     /** How many letters any line of it has at least, about. */
     val lineLetters: Int = SHORTEST_LINE
@@ -57,9 +58,21 @@ internal class StyledText(
 
 private const val SHORTEST_LINE = 8
 
+/** What is drawn in a line of text in place of the letters that name it. Its measures are in ems. */
+internal interface InlineDrawing {
+    val width: Float
+
+    /** How far over and under the [middle] of the line it reaches at most. */
+    fun half(middle: Float): Float
+}
+
 /** An equation laid out for its place, [scale] times as large as the letters around it. */
 @Immutable
-internal class DrawnEquation(val picture: MathPicture, val scale: Float)
+internal class DrawnEquation(val picture: MathPicture, val scale: Float) : InlineDrawing {
+    override val width: Float get() = picture.width * scale
+    override fun half(middle: Float): Float =
+        max(picture.ascent * scale - middle, picture.descent * scale + middle)
+}
 
 /** Equation letters are this much larger than the text's, whose small letters are taller for their size. */
 private const val INLINE_SCALE = 1.08f
@@ -67,9 +80,17 @@ private const val INLINE_SCALE = 1.08f
 /** An equation in a line longer than this, in ems, may go on in the next line. */
 private const val WHOLE_EMS = 9f
 
-/** Puts the equations of a text into it. [widest] is the room there is for one, in ems. */
-internal class EquationWriter(private val context: Context, private val widest: Float) {
-    private val drawn = LinkedHashMap<String, DrawnEquation>()
+/** The pictures there are for a text whose letters are [em] high, in page pixels. */
+@Immutable
+internal data class InlinePictures(val pictures: MdPictures, val em: Float)
+
+/** Puts the equations and pictures of a text into it. [widest] is the room there is for one, in ems. */
+internal class DrawingWriter(
+    private val context: Context,
+    private val widest: Float,
+    private val pictures: InlinePictures? = null
+) {
+    private val drawn = LinkedHashMap<String, InlineDrawing>()
     private val places = mutableListOf<IntRange>()
 
     fun styled(text: AnnotatedString) = StyledText(text, drawn, places, max(SHORTEST_LINE, widest.toInt()))
@@ -78,16 +99,27 @@ internal class EquationWriter(private val context: Context, private val widest: 
         laidOut(equation, context).forEachIndexed { index, (text, picture) ->
             if (index > 0) builder.append(' ')
             if (text.isEmpty() || picture.width <= 0f) return@forEachIndexed
-            val id = "$PREFIX${drawn.size}"
             // One fraction can be wider than the screen, and a line of text does not scroll.
-            drawn[id] = DrawnEquation(picture, minOf(INLINE_SCALE, widest / picture.width))
-            places += builder.length until builder.length + text.length
-            builder.appendInlineContent(id, text)
+            put(builder, text, DrawnEquation(picture, minOf(INLINE_SCALE, widest / picture.width)))
         }
     }
 
+    /** False when [image] is not at hand. */
+    fun append(builder: AnnotatedString.Builder, image: MdBlock.Image): Boolean {
+        val picture = pictures?.pictures?.get(image.url) ?: return false
+        put(builder, image.label, DrawnPicture(picture, picture.sizeIn(image).scaled(1 / pictures.em).within(widest)))
+        return true
+    }
+
+    private fun put(builder: AnnotatedString.Builder, text: String, drawing: InlineDrawing) {
+        val id = "$PREFIX${drawn.size}"
+        drawn[id] = drawing
+        places += builder.length until builder.length + text.length
+        builder.appendInlineContent(id, text)
+    }
+
     private companion object {
-        const val PREFIX = "equation"
+        const val PREFIX = "drawing"
     }
 }
 
@@ -136,45 +168,47 @@ private const val PREPARED_BLOCKS = 32
 
 private const val DISPLAYED = "equation"
 
-/** A text with equations as it is handed to Compose: with room for them, and what is drawn there. */
+/** A text with drawings as it is handed to Compose: with room for them, and what is drawn there. */
 @Immutable
-internal class FittedText(val text: AnnotatedString, val style: TextStyle, val equations: EquationLayer? = null)
+internal class FittedText(val text: AnnotatedString, val style: TextStyle, val drawings: DrawingLayer? = null)
 
 @Composable
 internal fun fitted(text: StyledText, style: TextStyle, color: Color): FittedText {
-    if (text.equations.isEmpty()) return FittedText(text.text, style)
+    if (text.drawings.isEmpty()) return FittedText(text.text, style)
     val context = LocalContext.current
     val line = lineOf(style)
     return remember(text, style, color, line, context) {
-        val layer = EquationLayer(text.equations, text.places, line, color, context)
-        val isTall = text.equations.values.any { 2 * it.half(line.middle) > line.height }
+        val layer = DrawingLayer(text.drawings, text.places, line, color, context)
+        val isTall = text.drawings.values.any { 2 * it.half(line.middle) > line.height }
         if (isTall) growing(text, style, line, layer) else FittedText(text.text, style, layer)
     }
 }
 
-/** The equations of one text. Compose only keeps their places free: a view for each would take longer than the text. */
+/**
+ * The equations and pictures of one text. Compose only keeps the places of equations free: a view for each would
+ * take longer than the text.
+ */
 @Immutable
-internal class EquationLayer(
-    equations: Map<String, DrawnEquation>,
+internal class DrawingLayer(
+    drawings: Map<String, InlineDrawing>,
     private val places: List<IntRange>,
     private val line: LineMetrics,
     private val color: Color,
     private val context: Context
 ) {
-    private val drawn = equations.values.toList()
+    private val drawn = drawings.values.toList()
 
     /**
      * A placeholder can stand around the middle of a line but not on the baseline, so an equation gets room both
      * ways from that middle and is drawn where its baseline belongs.
      */
-    val content: Map<String, InlineTextContent> = equations.mapValues { (_, equation) ->
-        val width = (equation.picture.width * equation.scale).em
+    val content: Map<String, InlineTextContent> = drawings.mapValues { (_, drawing) ->
         InlineTextContent(
-            Placeholder(width, (2 * equation.half(line.middle)).em, PlaceholderVerticalAlign.TextCenter)
-        ) {}
+            Placeholder(drawing.width.em, (2 * drawing.half(line.middle)).em, PlaceholderVerticalAlign.TextCenter)
+        ) { if (drawing is DrawnPicture) PictureImage(drawing.picture) }
     }
 
-    /** [range] with the whole of every equation it touches: a part of one has no place of its own. */
+    /** [range] with the whole of every drawing it touches: a part of one has no place of its own. */
     fun whole(range: IntRange): IntRange {
         val touched = places.filter { it.first <= range.last && it.last >= range.first }
         if (touched.isEmpty()) return range
@@ -186,7 +220,7 @@ internal class EquationLayer(
         val painter = MathPainter.of(context)
         drawIntoCanvas { canvas ->
             layout.placeholderRects.forEachIndexed { index, place ->
-                val equation = drawn.getOrNull(index)
+                val equation = drawn.getOrNull(index) as? DrawnEquation
                 if (place != null && equation != null) {
                     painter.draw(
                         canvas.nativeCanvas,
@@ -202,12 +236,12 @@ internal class EquationLayer(
     }
 }
 
-/** Draws [equations] behind the text whose [layout] this is. */
-internal fun Modifier.equations(equations: EquationLayer?, layout: State<TextLayoutResult?>): Modifier =
-    if (equations == null) {
+/** Draws the equations of [drawings] behind the text whose [layout] this is. */
+internal fun Modifier.equations(drawings: DrawingLayer?, layout: State<TextLayoutResult?>): Modifier =
+    if (drawings == null) {
         this
     } else {
-        drawBehind { layout.value?.let { with(equations) { draw(it) } } }
+        drawBehind { layout.value?.let { with(drawings) { draw(it) } } }
     }
 
 /**
@@ -220,7 +254,7 @@ private fun growing(
     text: StyledText,
     style: TextStyle,
     line: LineMetrics,
-    layer: EquationLayer
+    layer: DrawingLayer
 ): FittedText {
     val larger = SpanStyle(fontSize = (line.height / line.natural).em)
     val spaced = buildAnnotatedString {
@@ -275,10 +309,6 @@ private fun measureLine(
     }
 }
 
-/** How far over and under the [middle] of the line it reaches at most. */
-private fun DrawnEquation.half(middle: Float): Float =
-    max(picture.ascent * scale - middle, picture.descent * scale + middle)
-
 /** Text with its equations, where nothing is searched for in it. */
 @Composable
 internal fun EquationText(text: StyledText, style: TextStyle, modifier: Modifier = Modifier) {
@@ -287,9 +317,9 @@ internal fun EquationText(text: StyledText, style: TextStyle, modifier: Modifier
     Text(
         text = fitted.text,
         style = fitted.style,
-        inlineContent = fitted.equations?.content.orEmpty(),
+        inlineContent = fitted.drawings?.content.orEmpty(),
         onTextLayout = { layout.value = it },
-        modifier = modifier.equations(fitted.equations, layout)
+        modifier = modifier.equations(fitted.drawings, layout)
     )
 }
 

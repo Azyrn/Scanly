@@ -40,8 +40,8 @@ import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MdBlock
 import com.skeler.scanely.docchat.data.AiTextBody
 import com.skeler.scanely.docchat.data.ChatMessage
+import com.skeler.scanely.ui.components.DrawingWriter
 import com.skeler.scanely.ui.components.EquationText
-import com.skeler.scanely.ui.components.EquationWriter
 import com.skeler.scanely.ui.components.StyledText
 import com.skeler.scanely.ui.components.codeText
 import com.skeler.scanely.ui.components.displayEquation
@@ -249,7 +249,7 @@ private fun inline(source: String, width: Dp = NARROWEST_TEXT): StyledText {
     val colors = rememberMarkdownColors()
     val context = LocalContext.current
     val widest = emsIn(width, MaterialTheme.typography.bodyLarge)
-    return remember(source, colors, widest) { styledMarkdown(source, colors, EquationWriter(context, widest)) }
+    return remember(source, colors, widest) { styledMarkdown(source, colors, DrawingWriter(context, widest)) }
 }
 
 private const val INDENT_SPACES = 2

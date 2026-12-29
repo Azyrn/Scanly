@@ -29,6 +29,7 @@ internal class MarkdownSpans(private val tokens: List<MdToken>) {
 
     /** The text of the picture being read, whose own styles do not matter. */
     private var alt: StringBuilder? = null
+    private var address = ""
     private var pictures = 0
 
     fun build(): List<MdSpan> {
@@ -53,17 +54,22 @@ internal class MarkdownSpans(private val tokens: List<MdToken>) {
             is MdToken.Open -> on[token.style.span().ordinal]++
             is MdToken.Close -> on[token.style.span().ordinal]--
             is MdToken.LinkOpen -> links.addLast(token.url)
-            is MdToken.ImageOpen -> if (pictures++ == 0) alt = StringBuilder()
+            is MdToken.ImageOpen -> if (pictures++ == 0) {
+                alt = StringBuilder()
+                address = token.url
+            }
             MdToken.ImageClose -> if (--pictures == 0) {
-                val label = MdBlock.Image(alt.toString().trim(), "").label
+                val image = MdBlock.Image(alt.toString().trim(), address)
                 alt = null
-                put(label)
+                put(image)
             }
             else -> links.removeLastOrNull()
         }
     }
 
-    private fun put(text: String, extra: SpanStyle? = null) {
+    private fun put(image: MdBlock.Image) = put(image.label, image = image)
+
+    private fun put(text: String, extra: SpanStyle? = null, image: MdBlock.Image? = null) {
         alt?.let {
             it.append(text)
             return
@@ -79,14 +85,14 @@ internal class MarkdownSpans(private val tokens: List<MdToken>) {
             link = links.lastOrNull { it != null },
             highlight = has(SpanStyle.HIGHLIGHT),
             superscript = has(SpanStyle.SUPERSCRIPT),
-            subscript = has(SpanStyle.SUBSCRIPT)
+            subscript = has(SpanStyle.SUBSCRIPT),
+            image = image
         )
         val last = spans.lastOrNull()
+        val isOneText = last?.copy(text = text) == span && last.math == null && image == null
         when {
             text.isEmpty() -> Unit
-            last?.copy(
-                text = text
-            ) == span && last.math == null -> spans[spans.lastIndex] = span.copy(text = last.text + text)
+            isOneText -> spans[spans.lastIndex] = span.copy(text = last.text + text)
             else -> spans += span
         }
     }
@@ -123,7 +129,7 @@ internal class MarkdownSpans(private val tokens: List<MdToken>) {
         val style = STYLE_TAGS[name]
         when {
             name == "br" -> put("\n")
-            name == "img" -> put(MdBlock.Image(tagAttribute(tag, "alt").orEmpty(), "").label)
+            name == "img" -> put(pictureOf(tag))
             paired -> pairedTag(tag, style)
             // A tag that opens nothing was written as text: "a <u> b", "<name>".
             style != null || (name.isNotEmpty() && !isHtmlName(name)) -> put(tag)

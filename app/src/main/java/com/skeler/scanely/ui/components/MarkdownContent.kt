@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,10 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.TextSelectionColors
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -207,7 +204,14 @@ private fun MarkdownBlock(
             )
         }
 
-        is MdBlock.Image -> MarkdownImage(block, images[block.url] ?: images[block.alt])
+        is MdBlock.Image -> {
+            val picture = LocalPictures.current[block.url]
+            if (picture != null) {
+                BlockPicture(block, picture)
+            } else {
+                MarkdownImage(block, images[block.url] ?: images[block.alt])
+            }
+        }
 
         MdBlock.Divider -> HorizontalDivider(
             color = MaterialTheme.colorScheme.outlineVariant,
@@ -295,28 +299,7 @@ private fun MarkdownImage(block: MdBlock.Image, base64: String?) {
             }
         }
     } else {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                .padding(12.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Image,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.size(10.dp))
-            Text(
-                text = block.alt.ifBlank { stringResource(R.string.cmp_embedded_image) },
-                style = bodyStyle(),
-                fontStyle = FontStyle.Italic,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        MissingPicture(block.alt, bodyStyle())
     }
 }
 
@@ -325,10 +308,14 @@ private fun MarkdownTable(table: MdBlock.Table) {
     val outline = MaterialTheme.colorScheme.outlineVariant
     // Columns are measured in letters, so they grow with the text size like the letters do.
     val letters = with(LocalDensity.current) { bodyStyle().fontSize.toDp() } / BODY_SIZE
-    val widths = remember(table, letters) {
+    val pictures = LocalPictures.current
+    val widths = remember(table, letters, pictures) {
         table.header.indices.map { column ->
             val longest = longestCell(table, column)
-            ((longest * 9 + 24).coerceIn(64, 220) * letters).dp
+            val text = ((longest * 9 + 24).coerceIn(64, WIDEST_CELL) * letters).dp
+            if (pictures.isEmpty()) return@map text
+            val drawn = widestPicture((listOf(table.header) + table.rows).mapNotNull { it.getOrNull(column) }, pictures)
+            maxOf(text, minOf(drawn + CELL_MARGINS, WIDEST_CELL.dp))
         }
     }
 
@@ -383,6 +370,9 @@ private val CELL_MARGINS = 20.dp
 
 /** The size of the letters the column widths are counted in. */
 private val BODY_SIZE = 14.dp
+
+/** The most a column takes, in dp. */
+private const val WIDEST_CELL = 220
 
 /** Letters after which a column grows no wider and wraps its text. */
 private const val WIDEST_COLUMN = 22
@@ -452,12 +442,14 @@ private fun inline(text: String, width: Dp = textWidth()): StyledText {
     val colors = rememberMarkdownColors()
     val context = LocalContext.current
     val widest = emsIn(width, bodyStyle())
-    val style = { styledMarkdown(text, colors, EquationWriter(context, widest)) }
+    val em = with(LocalDensity.current) { bodyStyle().fontSize.toDp().value }
+    val pictures = picturesOf(text, em)
+    val style = { styledMarkdown(text, colors, DrawingWriter(context, widest, pictures)) }
     // An ordinary paragraph takes microseconds; parsed later it would first be laid out empty, then jump.
     if (text.length <= INLINE_AT_ONCE_CHARS) {
-        return remember(text, colors, widest) { style() }
+        return remember(text, colors, widest, pictures) { style() }
     }
-    return rememberBackgroundValue(Triple(text, colors, widest), StyledText(AnnotatedString("")), style)
+    return rememberBackgroundValue(listOf(text, colors, widest, pictures), StyledText(AnnotatedString("")), style)
 }
 
 /** The room a line of text surely has, whatever it is quoted or listed in. */

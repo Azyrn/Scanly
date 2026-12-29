@@ -57,28 +57,28 @@ internal fun rememberMarkdownColors(): MarkdownColors {
  * Inline Markdown as Compose text. Only web and mail addresses open, and sections of the document itself: a scan
  * must not launch anything else.
  */
-internal fun styledMarkdown(source: String, colors: MarkdownColors, equations: EquationWriter): StyledText {
-    return equations.styled(buildAnnotatedString { appendMarkdown(source, colors, equations) })
+internal fun styledMarkdown(source: String, colors: MarkdownColors, drawings: DrawingWriter): StyledText {
+    return drawings.styled(buildAnnotatedString { appendMarkdown(source, colors, drawings) })
 }
 
 private fun AnnotatedString.Builder.appendMarkdown(
     source: String,
     colors: MarkdownColors,
-    equations: EquationWriter
+    drawings: DrawingWriter
 ) {
     val linked = TextLinkStyles(SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline))
     MarkdownParser.parseInline(source).forEach { span ->
         if (span.math != null) {
-            equations.append(this, span.math)
+            drawings.append(this, span.math)
             return@forEach
         }
         val target = span.link?.let { linkTo(it, linked, colors.sections) }
         val style = spanStyle(span, colors)
-        if (target == null) {
-            withStyle(style) { append(span.text) }
-        } else {
-            withLink(target) { withStyle(style) { append(span.text) } }
+        val add = {
+            val isDrawn = span.image != null && drawings.append(this, span.image)
+            if (!isDrawn) withStyle(style) { append(span.text) }
         }
+        if (target == null) add() else withLink(target) { add() }
     }
 }
 

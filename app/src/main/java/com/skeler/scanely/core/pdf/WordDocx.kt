@@ -7,6 +7,7 @@
 package com.skeler.scanely.core.pdf
 
 import com.skeler.scanely.core.text.MarkdownParser
+import com.skeler.scanely.core.text.MdBlock
 import com.skeler.scanely.core.text.MdSpan
 import com.skeler.scanely.core.text.readsRightToLeft
 import java.util.zip.ZipEntry
@@ -28,6 +29,8 @@ internal const val WORD_CONTENT_TYPES = """<?xml version="1.0" encoding="UTF-8"?
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Default Extension="jpg" ContentType="image/jpeg"/>
+  <Default Extension="png" ContentType="image/png"/>
+  <Default Extension="gif" ContentType="image/gif"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
 </Types>"""
 
@@ -36,14 +39,15 @@ internal const val PACKAGE_RELATIONSHIPS = """<?xml version="1.0" encoding="UTF-
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>"""
 
-internal fun wordRelationships(pageCount: Int): String = buildString {
+/** [pictures] are their places in the file's `word` folder. */
+internal fun wordRelationships(pictures: List<String>): String = buildString {
     append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
     append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
-    repeat(pageCount) { index ->
+    pictures.forEachIndexed { index, target ->
         append(
             "<Relationship Id=\"rId${index + 1}\"" +
                 " Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\"" +
-                " Target=\"media/image${index + 1}.jpg\"/>"
+                " Target=\"$target\"/>"
         )
     }
     append("</Relationships>")
@@ -53,25 +57,13 @@ internal fun wordRelationships(pageCount: Int): String = buildString {
 internal fun wordDocument(sizes: List<Pair<Int, Int>>): String = buildString {
     append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
     append(
-        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"" +
-            " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"" +
-            " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"" +
-            " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"" +
-            " xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><w:body>"
+        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" " +
+            "$WORD_PICTURE_NAMESPACES><w:body>"
     )
     sizes.forEachIndexed { index, (width, height) ->
         val (cx, cy) = wordImageExtent(width, height)
         val id = index + 1
-        append(
-            "<w:p><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">" +
-                "<wp:extent cx=\"$cx\" cy=\"$cy\"/><wp:docPr id=\"$id\" name=\"Scan $id\"/><a:graphic>" +
-                "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic>" +
-                "<pic:nvPicPr><pic:cNvPr id=\"0\" name=\"Scan $id\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>" +
-                "<a:blip r:embed=\"rId$id\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>" +
-                "<a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"$cx\" cy=\"$cy\"/></a:xfrm>" +
-                "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData>" +
-                "</a:graphic></wp:inline></w:drawing></w:r></w:p>"
-        )
+        append("<w:p>${wordPicture(relation = id, id = id, name = "Scan $id", cx = cx, cy = cy)}</w:p>")
         if (index != sizes.lastIndex) append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>")
     }
     append(
@@ -112,9 +104,11 @@ internal fun wordRuns(
     text: String,
     bold: Boolean = false,
     italic: Boolean = false,
-    size: Int = 0
+    size: Int = 0,
+    pictures: (MdBlock.Image) -> String? = { null }
 ): String = MarkdownParser.parseInline(text).joinToString("") { span: MdSpan ->
-    if (span.math != null) return@joinToString wordMath(span.math)
+    val drawn = span.math?.let(::wordMath) ?: span.image?.let(pictures)
+    if (drawn != null) return@joinToString drawn
     span.text.split('\n').joinToString(WORD_LINE_BREAK) { line ->
         wordRun(
             text = line,
@@ -176,7 +170,7 @@ internal fun wordRun(
 internal const val WORD_TEXT_HEADER =
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
         "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" " +
-        "xmlns:m=\"$WORD_MATH_NAMESPACE\"><w:body>"
+        "xmlns:m=\"$WORD_MATH_NAMESPACE\" $WORD_PICTURE_NAMESPACES><w:body>"
 
 /**
  * `w:br` is a *run* element. Emitted as a direct child of `w:p` it is invalid, and readers drop

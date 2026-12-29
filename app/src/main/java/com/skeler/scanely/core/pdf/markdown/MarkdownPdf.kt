@@ -16,6 +16,7 @@ import android.text.style.ForegroundColorSpan
 import com.skeler.scanely.core.pdf.MathPainter
 import com.skeler.scanely.core.text.MarkdownParser
 import com.skeler.scanely.core.text.MdBlock
+import com.skeler.scanely.core.text.MdPictures
 import com.skeler.scanely.core.text.code.CodeColors
 import com.skeler.scanely.core.text.code.CodeHighlighter
 import com.skeler.scanely.core.text.isRightToLeft
@@ -28,12 +29,12 @@ import com.skeler.scanely.core.text.readsRightToLeft
 internal object MarkdownPdf {
 
     /** Caller owns and must close the returned document. */
-    fun render(context: Context, source: String): PdfDocument {
+    fun render(context: Context, source: String, pictures: MdPictures = emptyMap()): PdfDocument {
         val document = PdfDocument()
         // Closed on any failure, which still propagates; the caller owns it only once built.
         var built = false
         try {
-            val pager = Pager(document, MathPainter.of(context))
+            val pager = Pager(document, MathPainter.of(context), PdfPictures(pictures))
             MarkdownParser.parse(source).forEach { block -> draw(pager, block, PdfArea.PAGE) }
             pager.finish()
             if (document.pages.isEmpty()) pager.blankPage()
@@ -48,7 +49,8 @@ internal object MarkdownPdf {
     private fun draw(pager: Pager, block: MdBlock, area: PdfArea) {
         pager.settleGap()
         when (block) {
-            is MdBlock.Heading, is MdBlock.Paragraph, is MdBlock.Image -> text(pager, block, area)
+            is MdBlock.Heading, is MdBlock.Paragraph -> text(pager, block, area)
+            is MdBlock.Image -> if (!picture(pager, block, area)) text(pager, block, area)
             is MdBlock.Equation -> equation(pager, block, area)
             is MdBlock.Bullet -> listItem(pager, bulletMarker(block), block.text, area.inItem(block, block.indent))
             is MdBlock.Numbered -> listItem(pager, block.marker, block.text, area.inItem(block, block.indent))
@@ -69,8 +71,8 @@ internal object MarkdownPdf {
         val width = area.width.toInt()
         if (block is MdBlock.Heading) pager.advance(HEADING_GAP)
         val content = when (block) {
-            is MdBlock.Heading -> layout(spans(block.text, pager.math), heading(block.level), width)
-            is MdBlock.Paragraph -> layout(spans(block.text, pager.math), body(), width)
+            is MdBlock.Heading -> layout(spans(block.text, pager, area.width), heading(block.level), width)
+            is MdBlock.Paragraph -> layout(spans(block.text, pager, area.width), body(), width)
             is MdBlock.Image -> layout(block.label, body(italic = true, color = MUTED_COLOR), width)
             else -> return
         }
@@ -83,7 +85,7 @@ internal object MarkdownPdf {
         val rtl = readsRightToLeft(MarkdownParser.plain(text))
         val markerWidth = paint.measureText(marker)
         val inside = area.inset(maxOf(BULLET_WIDTH, markerWidth + MARKER_GAP), rtl)
-        val content = layout(spans(text, pager.math), paint, inside.width.toInt())
+        val content = layout(spans(text, pager, inside.width), paint, inside.width.toInt())
 
         pager.reserve(lineHeight(content, 0))
         val x = if (rtl) area.right - markerWidth else area.left
@@ -100,7 +102,7 @@ internal object MarkdownPdf {
             if (block is MdBlock.Quoted) draw(pager, block.block, inside)
             if (block is MdBlock.Quote) {
                 val paint = body(italic = true, color = MUTED_COLOR)
-                flow(pager, layout(spans(block.text, pager.math), paint, inside.width.toInt()), inside.left)
+                flow(pager, layout(spans(block.text, pager, inside.width), paint, inside.width.toInt()), inside.left)
                 pager.gap(BLOCK_GAP)
             }
             if (goesOn(block)) pager.settleGap()

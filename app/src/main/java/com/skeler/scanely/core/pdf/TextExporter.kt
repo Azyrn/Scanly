@@ -22,6 +22,7 @@ import com.skeler.scanely.core.ocr.TextBlockData
 import com.skeler.scanely.core.pdf.markdown.MarkdownPdf
 import com.skeler.scanely.core.text.DocumentJson
 import com.skeler.scanely.core.text.MarkdownParser
+import com.skeler.scanely.core.text.MdPictures
 import com.skeler.scanely.core.text.TextTables
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,11 +50,12 @@ object TextExporter {
         context: Context,
         text: String,
         asMarkdown: Boolean,
-        baseName: String
+        baseName: String,
+        pictures: MdPictures = emptyMap()
     ): Uri = withContext(Dispatchers.IO) {
         exportToDownloads(context, "$baseName.pdf", ScanExporter.PDF_MIME_TYPE) { out ->
             val document =
-                if (asMarkdown) MarkdownPdf.render(context, text) else buildTextPdfDocument(text)
+                if (asMarkdown) MarkdownPdf.render(context, text, pictures) else buildTextPdfDocument(text)
             try {
                 document.writeTo(out)
             } finally {
@@ -72,12 +74,13 @@ object TextExporter {
         text: String,
         asMarkdown: Boolean,
         pageWidthPx: Int,
-        maxPages: Int
+        maxPages: Int,
+        pictures: MdPictures = emptyMap()
     ): PdfPreview = withContext(Dispatchers.IO) {
         val file = java.io.File.createTempFile("preview", ".pdf", context.cacheDir)
         try {
             val document =
-                if (asMarkdown) MarkdownPdf.render(context, text) else buildTextPdfDocument(text)
+                if (asMarkdown) MarkdownPdf.render(context, text, pictures) else buildTextPdfDocument(text)
             try {
                 file.outputStream().use(document::writeTo)
             } finally {
@@ -123,10 +126,12 @@ object TextExporter {
         context: Context,
         text: String,
         asMarkdown: Boolean,
-        baseName: String
+        baseName: String,
+        pictures: MdPictures = emptyMap()
     ): Uri = withContext(Dispatchers.IO) {
+        val shown = WordPictures(pictures)
         val document = if (asMarkdown) {
-            wordMarkdownDocument(MarkdownParser.parse(text))
+            wordMarkdownDocument(MarkdownParser.parse(text), shown)
         } else {
             wordTextDocument(text)
         }
@@ -135,7 +140,8 @@ object TextExporter {
                 zip.writeText("[Content_Types].xml", WORD_CONTENT_TYPES)
                 zip.writeText("_rels/.rels", PACKAGE_RELATIONSHIPS)
                 zip.writeText("word/document.xml", document)
-                zip.writeText("word/_rels/document.xml.rels", wordRelationships(0))
+                zip.writeText("word/_rels/document.xml.rels", wordRelationships(shown.targets))
+                shown.writeTo(zip)
             }
         }
     }

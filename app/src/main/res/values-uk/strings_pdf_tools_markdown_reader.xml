@@ -4,4 +4,10 @@
     <string name="pdf_tool_markdown_reader_not_text">Це не текстовий файл. Виберіть .md або .txt.</string>
     <string name="pdf_tool_markdown_reader_too_long">Файл понад 2 MB, його не показати.</string>
     <string name="pdf_tool_markdown_reader_empty">Файл порожній.</string>
+    <string name="pdf_tool_markdown_pictures_web">У файлі є зображення з мережі.</string>
+    <string name="pdf_tool_markdown_pictures_show">Показати</string>
+    <string name="pdf_tool_markdown_pictures_web_missing">Частина не завантажилась.</string>
+    <string name="pdf_tool_markdown_pictures_folder">Зображення лежать у папці.</string>
+    <string name="pdf_tool_markdown_pictures_choose_folder">Вибрати папку</string>
+    <string name="pdf_tool_markdown_pictures_folder_missing">Частини зображень там немає.</string>
 </resources>

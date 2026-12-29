@@ -7,8 +7,10 @@
 package com.skeler.scanely.ui.pdftools.markdown
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +46,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skeler.scanely.R
 import com.skeler.scanely.core.pdftools.ToolInput
+import com.skeler.scanely.core.text.MdPictures
 import com.skeler.scanely.navigation.LocalNavigator
 import com.skeler.scanely.ui.components.ExportContent
 import com.skeler.scanely.ui.components.ExportPanel
@@ -62,6 +65,7 @@ import com.skeler.scanely.ui.components.ScanResultSkeleton
 import com.skeler.scanely.ui.components.TEXT_EXPORT_FORMATS
 import com.skeler.scanely.ui.components.TextExportFormat
 import com.skeler.scanely.ui.components.TextFindState
+import com.skeler.scanely.ui.components.WithPictures
 import com.skeler.scanely.ui.components.copyText
 import com.skeler.scanely.ui.components.rememberBackgroundValue
 import com.skeler.scanely.ui.components.rememberExtractedTextState
@@ -83,11 +87,34 @@ fun rememberMarkdownFilePicker(onPicked: (Uri) -> Unit): () -> Unit {
 fun MarkdownReaderScreen() {
     val vm: MarkdownReaderViewModel = hiltViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
-    MarkdownReader(state, onAnother = rememberMarkdownFilePicker(vm::open))
+    val pictures by vm.pictures.collectAsStateWithLifecycle()
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
+        folder?.let(vm::showPicturesFrom)
+    }
+    val context = LocalContext.current
+    WithPictures(pictures.shown) {
+        MarkdownReader(
+            state = state,
+            pictures = pictures,
+            onAnother = rememberMarkdownFilePicker(vm::open),
+            onShowWeb = vm::showWebPictures,
+            onChooseFolder = {
+                // The picker opens where the file is, if the file says so.
+                val file = (state as? ReaderState.Reading)?.source
+                folderPicker.launch(file?.takeIf { DocumentsContract.isDocumentUri(context, it) })
+            }
+        )
+    }
 }
 
 @Composable
-internal fun MarkdownReader(state: ReaderState, onAnother: () -> Unit) {
+internal fun MarkdownReader(
+    state: ReaderState,
+    pictures: ReaderPictures,
+    onAnother: () -> Unit,
+    onShowWeb: () -> Unit,
+    onChooseFolder: () -> Unit
+) {
     val navigator = LocalNavigator.current
     val file = state as? ReaderState.Reading
     val find = rememberTextFindState()
@@ -117,6 +144,7 @@ internal fun MarkdownReader(state: ReaderState, onAnother: () -> Unit) {
                     .padding(horizontal = 20.dp)
             ) {
                 if (!finding) ResultsTitle(file?.name ?: stringResource(R.string.pdf_tool_markdown_reader))
+                if (file != null && !finding) PictureOffers(pictures, onShowWeb, onChooseFolder)
                 ReaderBody(state, find, onAnother)
                 Spacer(modifier = Modifier.navigationBarsPadding().height(24.dp))
             }
@@ -134,19 +162,19 @@ internal fun MarkdownReader(state: ReaderState, onAnother: () -> Unit) {
 
         FloatingBackButton({ if (finding) find.close() else navigator.back() })
         if (file != null && !finding) {
-            val export = rememberExport(file)
+            val export = rememberExport(file, pictures.shown)
             val print = rememberMarkdownPrinter()
             ExportPanel(exportPanel, export)
-            ResultMenu(export, ResultMenuActions(onFind = { find.open() }, onPrint = { print(it.text, it.isMarkdown) }))
+            ResultMenu(export, ResultMenuActions(onFind = { find.open() }, onPrint = print))
         }
     }
 }
 
 /** Saved copies take the file's own name. */
 @Composable
-private fun rememberExport(file: ReaderState.Reading): ResultExport {
-    val content = remember(file) { ExportContent(file.text, isMarkdown = true) }
-    val disabled = rememberBackgroundValue(content, setOf(TextExportFormat.CSV)) { unavailableFormats(content) }
+private fun rememberExport(file: ReaderState.Reading, pictures: MdPictures): ResultExport {
+    val content = remember(file, pictures) { ExportContent(file.text, isMarkdown = true, pictures = pictures) }
+    val disabled = rememberBackgroundValue(file, setOf(TextExportFormat.CSV)) { unavailableFormats(content) }
     return ResultExport(content, TEXT_EXPORT_FORMATS, disabled, rememberTextExporter(file.source))
 }
 

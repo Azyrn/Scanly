@@ -29,7 +29,9 @@ sealed interface MdBlock {
         fun align(column: Int): MdAlign = aligns.getOrElse(column) { MdAlign.NONE }
     }
     data class Equation(val latex: String) : MdBlock
-    data class Image(val alt: String, val url: String) : MdBlock {
+
+    /** [width] and [height] are what the document sets, in pixels, or 0. */
+    data class Image(val alt: String, val url: String, val width: Int = 0, val height: Int = 0) : MdBlock {
         /** What a text-only surface (plain view, print, Word) shows in the image's place. */
         val label: String get() = if (alt.isBlank()) "[Image]" else "[Image: $alt]"
     }
@@ -68,5 +70,7 @@ data class MdSpan(
     val superscript: Boolean = false,
     val subscript: Boolean = false,
     /** An equation that [text] only spells out, for whoever can draw it. */
-    val math: MathEquation? = null
+    val math: MathEquation? = null,
+    /** A picture that [text] only names. */
+    val image: MdBlock.Image? = null
 )

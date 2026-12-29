@@ -7,6 +7,8 @@ import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skeler.scanely.core.pdf.markdown.MarkdownPdf
+import com.skeler.scanely.core.text.MdPicture
+import com.skeler.scanely.core.text.MdPictures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,6 +48,29 @@ class MarkdownPdfTest {
         // A rendered page is neither blank nor a wall of text: it has the table's rules on it.
         assertTrue(inked(pixels.first()) > 0.01f)
         assertTrue(horizontalRules(pixels.first()) >= 3)
+    }
+
+    @Test
+    fun picturesAreDrawnOnTheirLineInTheTextAndInATable() {
+        val file = File.createTempFile("picture", ".png", context.cacheDir)
+        try {
+            val red = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+            file.outputStream().use { red.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val pictures = mapOf("a.png" to MdPicture(file, MdPicture.Format.PNG, 80, 40))
+            fun reds(source: String, with: MdPictures = pictures): Int {
+                val page = render(MarkdownPdf.render(context, source, with)).first()
+                val pixels = IntArray(page.width * page.height)
+                page.getPixels(pixels, 0, page.width, 0, 0, page.width, page.height)
+                return pixels.count { it == Color.RED }
+            }
+            val alone = reds("![a](a.png)")
+            assertTrue(alone > 0)
+            val shares = listOf("text ![a](a.png) text", "| h |\n| --- |\n| ![a](a.png) |", "- ![a](a.png)")
+            shares.forEach { assertEquals(it, 1f, reds(it).toFloat() / alone, 0.1f) }
+            assertEquals(0, reds("![a](a.png)", emptyMap()))
+        } finally {
+            file.delete()
+        }
     }
 
     @Test

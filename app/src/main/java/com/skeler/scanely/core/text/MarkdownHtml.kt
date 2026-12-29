@@ -7,17 +7,24 @@ import com.skeler.scanely.core.text.math.MathMl
 
 /** Markdown -> printable HTML: what the print dialog (and its Save-as-PDF) lays out. */
 @Suppress("TooManyFunctions")
-object MarkdownHtml {
+class MarkdownHtml private constructor(private val pictures: MdPictures) {
 
-    /** Prints the text exactly as shown in the plain view; no Markdown interpretation. */
-    fun renderPlain(source: String): String =
-        page("<div class=\"plain\">${escape(source)}</div>")
+    companion object {
+        /** Whoever loads the page answers for the pictures here, each by its file's name. */
+        const val PICTURES = "https://pictures.invalid/"
 
-    /** [mathFont] gives the address of the font for equations, asked for only when there are any. */
-    fun render(source: String, mathFont: () -> String = { "" }): String {
-        val body = MarkdownParser.parse(source).joinToString("\n") { block -> html(block) }
-        val address = if ("<math" in body) mathFont() else ""
-        return page(body, if (address.isEmpty()) "" else "@font-face { font-family: Equations; src: url($address); }")
+        /** Prints the text exactly as shown in the plain view; no Markdown interpretation. */
+        fun renderPlain(source: String): String =
+            page("<div class=\"plain\">${escape(source)}</div>")
+
+        /** [mathFont] gives the address of the font for equations, asked for only when there are any. */
+        fun render(source: String, pictures: MdPictures = emptyMap(), mathFont: () -> String = { "" }): String {
+            val writer = MarkdownHtml(pictures)
+            val body = MarkdownParser.parse(source).joinToString("\n") { block -> writer.html(block) }
+            val address = if ("<math" in body) mathFont() else ""
+            val font = if (address.isEmpty()) "" else "@font-face { font-family: Equations; src: url($address); }"
+            return page(body, font)
+        }
     }
 
     private fun html(block: MdBlock): String = when (block) {
@@ -49,7 +56,8 @@ object MarkdownHtml {
         is MdBlock.Table -> table(block)
         is MdBlock.Equation ->
             equation(block)
-        is MdBlock.Image -> "<div class=\"figure\">${escape(block.label)}</div>"
+        is MdBlock.Image ->
+            picture(block)?.let { "<p>$it</p>" } ?: "<div class=\"figure\">${escape(block.label)}</div>"
         else -> ""
     }
 
@@ -76,7 +84,38 @@ object MarkdownHtml {
         return "<div class=\"equation\"$size>${MathMl.write(equation, isDisplay = true)}</div>"
     }
 
-    private fun page(body: String, fonts: String = ""): String = """<!DOCTYPE html>
+    private fun table(table: MdBlock.Table): String = buildString {
+        append("<table><thead><tr>")
+        table.header.forEachIndexed { column, cell ->
+            append("<th dir=\"auto\"${align(table, column)}>${inline(cell)}</th>")
+        }
+        append("</tr></thead><tbody>")
+        table.rows.forEach { row ->
+            append("<tr>")
+            table.header.indices.forEach { column ->
+                append("<td dir=\"auto\"${align(table, column)}>${inline(row.getOrElse(column) { "" })}</td>")
+            }
+            append("</tr>")
+        }
+        append("</tbody></table>")
+    }
+
+    /** Null when it is not at hand, and its name is printed instead. */
+    private fun picture(image: MdBlock.Image): String? = pictures[image.url]?.let { picture ->
+        val width = picture.sizeIn(image).width.toInt()
+        "<img src=\"$PICTURES${picture.file.name}\" alt=\"${escape(image.alt)}\" style=\"width:${width}px\"/>"
+    }
+
+    private fun inline(text: String): String =
+        MarkdownParser.parseInline(text).joinToString("") { span ->
+            if (span.math != null) return@joinToString MathMl.write(span.math, isDisplay = false)
+            val shown = span.image?.let(::picture) ?: escape(span.text).replace("\n", "<br/>")
+            val html = tags(span).fold(shown) { inner, tag -> "<$tag>$inner</$tag>" }
+            if (span.link == null) html else "<a href=\"${escape(span.link)}\">$html</a>"
+        }
+}
+
+private fun page(body: String, fonts: String = ""): String = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <style>
@@ -99,35 +138,12 @@ object MarkdownHtml {
   hr { border: none; border-top: 1px solid #999; margin: 12px 0; }
   math { font-family: Equations, math; font-size: 1.08em; font-style: normal; }
   .equation { text-align: center; margin: 10px 0; }
+  img { max-width: 100%; max-height: 250mm; object-fit: contain; object-position: left; vertical-align: middle; }
   .figure { border: 1px dashed #999; border-radius: 6px; padding: 10px; margin: 10px 0; text-align: center; color: #666; font-style: italic; }
 </style></head>
 <body>
 $body
 </body></html>"""
-
-    private fun table(table: MdBlock.Table): String = buildString {
-        append("<table><thead><tr>")
-        table.header.forEachIndexed { column, cell ->
-            append("<th dir=\"auto\"${align(table, column)}>${inline(cell)}</th>")
-        }
-        append("</tr></thead><tbody>")
-        table.rows.forEach { row ->
-            append("<tr>")
-            table.header.indices.forEach { column ->
-                append("<td dir=\"auto\"${align(table, column)}>${inline(row.getOrElse(column) { "" })}</td>")
-            }
-            append("</tr>")
-        }
-        append("</tbody></table>")
-    }
-
-    private fun inline(text: String): String =
-        MarkdownParser.parseInline(text).joinToString("") { span ->
-            if (span.math != null) return@joinToString MathMl.write(span.math, isDisplay = false)
-            val html = tags(span).fold(escape(span.text).replace("\n", "<br/>")) { inner, tag -> "<$tag>$inner</$tag>" }
-            if (span.link == null) html else "<a href=\"${escape(span.link)}\">$html</a>"
-        }
-}
 
 private fun direction(block: MdBlock): String = if (block.isRightToLeft()) " dir=\"rtl\"" else ""
 

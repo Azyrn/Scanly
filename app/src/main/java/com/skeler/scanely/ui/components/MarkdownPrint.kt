@@ -12,6 +12,8 @@ import android.print.PrintDocumentAdapter
 import android.print.PrintManager
 import android.util.Base64
 import android.util.Log
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -21,11 +23,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.skeler.scanely.R
 import com.skeler.scanely.core.text.MarkdownHtml
+import com.skeler.scanely.core.text.MdPictures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.FileNotFoundException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -33,31 +37,35 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * Prints through the system print dialog (which also offers Save as PDF).
- * [asMarkdown] renders the text's Markdown structure; otherwise it prints verbatim.
+ * Markdown is printed with its structure and pictures; other text verbatim.
  */
 @Composable
-fun rememberMarkdownPrinter(): (text: String, asMarkdown: Boolean) -> Unit {
+fun rememberMarkdownPrinter(): (ExportContent) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return remember(context, scope) {
-        {
-                text, asMarkdown ->
-            scope.launch { print(context, text, asMarkdown) }
+        { content ->
+            scope.launch { print(context, content) }
         }
     }
 }
 
-private suspend fun print(context: Context, text: String, asMarkdown: Boolean) {
+private suspend fun print(context: Context, content: ExportContent) {
+    val text = content.text
     if (text.isBlank()) return
     val html = withContext(Dispatchers.Default) {
-        if (asMarkdown) MarkdownHtml.render(text) { mathFont(context) } else MarkdownHtml.renderPlain(text)
+        if (content.isMarkdown) {
+            MarkdownHtml.render(text, content.pictures) { mathFont(context) }
+        } else {
+            MarkdownHtml.renderPlain(text)
+        }
     }
     val jobName = "Scanly_" +
         SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
 
     val printManager = context.getSystemService(PrintManager::class.java)
     try {
-        printHtml(WebView(context), html, jobName) { adapter ->
+        printHtml(WebView(context), html, jobName, content.pictures) { adapter ->
             printManager.print(
                 jobName,
                 adapter,
@@ -91,12 +99,16 @@ internal suspend fun printHtml(
     webView: WebView,
     html: String,
     jobName: String,
+    pictures: MdPictures = emptyMap(),
     submit: (PrintDocumentAdapter) -> Unit
 ) {
     var handedOff = false
     try {
         suspendCancellableCoroutine { done ->
             webView.webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                    pictures.answer(request.url.toString())
+
                 override fun onPageFinished(view: WebView, url: String) {
                     if (!done.isActive) return
                     try {
@@ -118,6 +130,19 @@ internal suspend fun printHtml(
                 webView.destroy()
             }
         }
+    }
+}
+
+/** The picture that a page from [MarkdownHtml] asks for at [address]. */
+private fun MdPictures.answer(address: String): WebResourceResponse? {
+    if (!address.startsWith(MarkdownHtml.PICTURES)) return null
+    val name = address.removePrefix(MarkdownHtml.PICTURES)
+    val picture = values.firstOrNull { it.file.name == name } ?: return null
+    return try {
+        WebResourceResponse(picture.format.mimeType, null, picture.file.inputStream())
+    } catch (ignored: FileNotFoundException) {
+        // The reader was closed meanwhile, which clears its pictures away.
+        null
     }
 }
 

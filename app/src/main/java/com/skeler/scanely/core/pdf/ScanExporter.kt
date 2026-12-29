@@ -135,9 +135,10 @@ object ScanExporter {
                 zip.writeText("[Content_Types].xml", WORD_CONTENT_TYPES)
                 zip.writeText("_rels/.rels", PACKAGE_RELATIONSHIPS)
                 zip.writeText("word/document.xml", wordDocument(encoded.map { it.width to it.height }))
-                zip.writeText("word/_rels/document.xml.rels", wordRelationships(encoded.size))
+                val pictures = encoded.indices.map { "media/image${it + 1}.jpg" }
+                zip.writeText("word/_rels/document.xml.rels", wordRelationships(pictures))
                 encoded.forEachIndexed { index, page ->
-                    zip.putNextEntry(ZipEntry("word/media/image${index + 1}.jpg"))
+                    zip.putNextEntry(ZipEntry("word/" + pictures[index]))
                     zip.write(page.jpeg)
                     zip.closeEntry()
                 }

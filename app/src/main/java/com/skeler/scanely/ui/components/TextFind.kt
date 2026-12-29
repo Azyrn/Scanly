@@ -160,7 +160,7 @@ internal fun FindableText(
     fontStyle: FontStyle? = null
 ) {
     val fitted = fitted(text, style, color)
-    FindableText(fitted.text, fitted.style, color, modifier, leaf, fontWeight, fontStyle, fitted.equations)
+    FindableText(fitted.text, fitted.style, color, modifier, leaf, fontWeight, fontStyle, fitted.drawings)
 }
 
 @Composable
@@ -172,7 +172,7 @@ internal fun FindableText(
     leaf: Int = 0,
     fontWeight: FontWeight? = null,
     fontStyle: FontStyle? = null,
-    equations: EquationLayer? = null
+    drawings: DrawingLayer? = null
 ) {
     val find = LocalBlockFind.current
     val found by remember(find, leaf) { derivedStateOf { find?.matches(leaf).orEmpty() } }
@@ -183,14 +183,14 @@ internal fun FindableText(
         color = color,
         fontWeight = fontWeight,
         fontStyle = fontStyle,
-        inlineContent = equations?.content.orEmpty(),
+        inlineContent = drawings?.content.orEmpty(),
         onTextLayout = { layout.value = it },
         // Only a text with a match pays for marking it: a long scan is composed whole to reach its last match.
         modifier = if (found.isEmpty()) {
             modifier
         } else {
-            modifier.marked(found, layout, equations) { find?.current?.takeIf { it.leaf == leaf }?.range }
-        }.equations(equations, layout)
+            modifier.marked(found, layout, drawings) { find?.current?.takeIf { it.leaf == leaf }?.range }
+        }.equations(drawings, layout)
     )
 }
 
@@ -199,7 +199,7 @@ internal fun FindableText(
 private fun Modifier.marked(
     found: List<IntRange>,
     layout: State<TextLayoutResult?>,
-    equations: EquationLayer?,
+    drawings: DrawingLayer?,
     shown: () -> IntRange?
 ): Modifier {
     val requester = remember { BringIntoViewRequester() }
@@ -208,7 +208,7 @@ private fun Modifier.marked(
     LaunchedEffect(shownRange) {
         val range = shownRange ?: return@LaunchedEffect
         val lines = snapshotFlow { layout.value }.filterNotNull().first { range.last < it.layoutInput.text.length }
-        requester.bringIntoView(lines.boxAround(equations?.whole(range) ?: range, margin))
+        requester.bringIntoView(lines.boxAround(drawings?.whole(range) ?: range, margin))
     }
 
     val surface = MaterialTheme.colorScheme.surface
@@ -219,7 +219,7 @@ private fun Modifier.marked(
         val marks = found
             .filter { lines != null && it.last < lines.layoutInput.text.length }
             .associateWith { range ->
-                val whole = equations?.whole(range) ?: range
+                val whole = drawings?.whole(range) ?: range
                 lines!!.getPathForRange(whole.first, whole.last + 1)
             }
         onDrawBehind {

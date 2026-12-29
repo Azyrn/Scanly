@@ -26,18 +26,32 @@ private fun quoteBorder(isRightToLeft: Boolean): String {
 }
 
 /** Where a block stands: how many levels in, and whether a quote's bar runs beside it. */
-private class WordPlace(val indent: Int = 0, val border: String = "")
+private class WordPlace(val pictures: WordPictures, val indent: Int = 0, val border: String = "") {
+    fun inside(levels: Int, border: String = this.border) = WordPlace(pictures, indent + levels, border)
 
-internal fun wordMarkdownDocument(blocks: List<MdBlock>): String = buildString {
+    fun runs(text: String, bold: Boolean = false, italic: Boolean = false, size: Int = 0) =
+        wordRuns(text, bold, italic, size) { pictures.run(it) }
+}
+
+internal fun wordMarkdownDocument(
+    blocks: List<MdBlock>,
+    pictures: WordPictures = WordPictures()
+): String = buildString {
     append(WORD_TEXT_HEADER)
-    blocks.forEach { block -> append(wordBlock(block, WordPlace())) }
+    blocks.forEach { block -> append(wordBlock(block, WordPlace(pictures))) }
     append(WORD_TEXT_FOOTER)
 }
 
 private fun wordBlock(block: MdBlock, place: WordPlace): String = when (block) {
-    is MdBlock.Quoted -> wordBlock(block.block, WordPlace(place.indent + 1, quoteBorder(block.isRightToLeft())))
-    is MdBlock.InItem -> wordBlock(block.block, WordPlace(place.indent + block.indent + LIST_STEP, place.border))
+    is MdBlock.Quoted -> wordBlock(block.block, place.inside(1, quoteBorder(block.isRightToLeft())))
+    is MdBlock.InItem -> wordBlock(block.block, place.inside(block.indent + LIST_STEP))
     is MdBlock.Bullet, is MdBlock.Numbered, is MdBlock.Table -> wordListOrTable(block, place)
+    is MdBlock.Image -> wordParagraph(
+        place.pictures.run(block) ?: wordRun(block.label, italic = true),
+        wordIndent(place.indent),
+        place.border
+    )
+
     else -> wordProse(block, place)
 }
 
@@ -46,18 +60,18 @@ private fun wordProse(block: MdBlock, place: WordPlace): String {
     val rtl = block.isRightToLeft()
     return when (block) {
         is MdBlock.Heading -> wordParagraph(
-            wordRuns(block.text, bold = true, size = headingHalfPoints(block.level)),
+            place.runs(block.text, bold = true, size = headingHalfPoints(block.level)),
             indent,
             place.border,
             isRightToLeft = rtl
         )
 
         is MdBlock.Paragraph -> byDirection(block).joinToString("") { part ->
-            wordParagraph(wordRuns(part.text), indent, place.border, isRightToLeft = part.isRightToLeft())
+            wordParagraph(place.runs(part.text), indent, place.border, isRightToLeft = part.isRightToLeft())
         }
 
         is MdBlock.Quote -> wordParagraph(
-            wordRuns(block.text, italic = true),
+            place.runs(block.text, italic = true),
             wordIndent(place.indent + 1),
             quoteBorder(rtl),
             isRightToLeft = rtl
@@ -74,8 +88,6 @@ private fun wordProse(block: MdBlock, place: WordPlace): String {
             indent,
             align = "<w:jc w:val=\"center\"/>"
         )
-
-        is MdBlock.Image -> wordParagraph(wordRun(block.label, italic = true), indent, place.border)
 
         MdBlock.Divider -> wordParagraph(
             "",
@@ -121,13 +133,13 @@ private fun wordListOrTable(block: MdBlock, place: WordPlace): String = when (bl
             false -> "☐ "
             null -> "• "
         }
-        wordListItem(wordRun(marker) + wordRuns(block.text), block, block.indent, place)
+        wordListItem(wordRun(marker) + place.runs(block.text), block, block.indent, place)
     }
 
     is MdBlock.Numbered ->
-        wordListItem(wordRun(block.marker + " ", bold = true) + wordRuns(block.text), block, block.indent, place)
+        wordListItem(wordRun(block.marker + " ", bold = true) + place.runs(block.text), block, block.indent, place)
 
-    is MdBlock.Table -> wordTable(block)
+    is MdBlock.Table -> wordTable(block, place.pictures)
 
     else -> ""
 }
@@ -135,8 +147,10 @@ private fun wordListOrTable(block: MdBlock, place: WordPlace): String = when (bl
 private fun wordListItem(runs: String, block: MdBlock, indent: Int, place: WordPlace): String =
     wordParagraph(runs, wordIndent(place.indent + indent), place.border, isRightToLeft = block.isRightToLeft())
 
-private fun wordTable(table: MdBlock.Table): String = buildString {
+private fun wordTable(table: MdBlock.Table, pictures: WordPictures): String = buildString {
     val fill = PLAIN_FILL_HEX
+    val columnWidth = WORD_CONTENT_PIXELS / table.header.size.coerceAtLeast(1)
+    fun runs(cell: String, bold: Boolean = false) = wordRuns(cell, bold) { pictures.run(it, columnWidth) }
     append("<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>")
     listOf("top", "left", "bottom", "right", "insideH", "insideV").forEach { edge ->
         append("<w:$edge w:val=\"single\" w:sz=\"6\" w:color=\"555555\"/>")
@@ -147,7 +161,7 @@ private fun wordTable(table: MdBlock.Table): String = buildString {
     append("<w:tr>")
     table.header.forEachIndexed { column, cell ->
         append("<w:tc><w:tcPr><w:shd w:val=\"clear\" w:fill=\"$fill\"/></w:tcPr>")
-        append(wordCell(wordRuns(cell, bold = true), cell, table.align(column)))
+        append(wordCell(runs(cell, bold = true), cell, table.align(column)))
         append("</w:tc>")
     }
     append("</w:tr>")
@@ -157,7 +171,7 @@ private fun wordTable(table: MdBlock.Table): String = buildString {
         table.header.indices.forEach { column ->
             append("<w:tc>")
             val cell = row.getOrElse(column) { "" }
-            append(wordCell(wordRuns(cell), cell, table.align(column)))
+            append(wordCell(runs(cell), cell, table.align(column)))
             append("</w:tc>")
         }
         append("</w:tr>")

@@ -4,4 +4,10 @@
     <string name="pdf_tool_markdown_reader_not_text">テキストではありません。.md か .txt を選択。</string>
     <string name="pdf_tool_markdown_reader_too_long">2 MB を超えるため表示できません。</string>
     <string name="pdf_tool_markdown_reader_empty">空のファイルです。</string>
+    <string name="pdf_tool_markdown_pictures_web">ウェブ上の画像があります。</string>
+    <string name="pdf_tool_markdown_pictures_show">画像を表示</string>
+    <string name="pdf_tool_markdown_pictures_web_missing">一部の画像を読めません。</string>
+    <string name="pdf_tool_markdown_pictures_folder">画像は別フォルダにあります。</string>
+    <string name="pdf_tool_markdown_pictures_choose_folder">フォルダを選択</string>
+    <string name="pdf_tool_markdown_pictures_folder_missing">一部の画像が見つかりません。</string>
 </resources>

@@ -4,4 +4,10 @@
     <string name="pdf_tool_markdown_reader_not_text">텍스트 파일이 아니에요. .md나 .txt를 선택하세요.</string>
     <string name="pdf_tool_markdown_reader_too_long">2 MB가 넘어 여기에 표시할 수 없어요.</string>
     <string name="pdf_tool_markdown_reader_empty">빈 파일이에요.</string>
+    <string name="pdf_tool_markdown_pictures_web">웹에 있는 이미지가 있어요.</string>
+    <string name="pdf_tool_markdown_pictures_show">이미지 보기</string>
+    <string name="pdf_tool_markdown_pictures_web_missing">일부 이미지를 못 불러왔어요.</string>
+    <string name="pdf_tool_markdown_pictures_folder">이미지가 폴더에 있어요.</string>
+    <string name="pdf_tool_markdown_pictures_choose_folder">폴더 선택</string>
+    <string name="pdf_tool_markdown_pictures_folder_missing">일부 이미지가 폴더에 없어요.</string>
 </resources>

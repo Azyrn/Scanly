@@ -19,6 +19,7 @@ import com.skeler.scanely.core.pdf.DocumentIntents
 import com.skeler.scanely.core.pdf.ScanExporter
 import com.skeler.scanely.core.pdf.TextExporter
 import com.skeler.scanely.core.text.FilenameSuggester
+import com.skeler.scanely.core.text.MdPictures
 import com.skeler.scanely.core.text.TextTables
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,7 +39,9 @@ data class ExportContent(
     val isMarkdown: Boolean = false,
     val blocks: List<TextBlockData> = emptyList(),
     /** Markdown source used by CSV to preserve table structure. */
-    val tableSource: String? = null
+    val tableSource: String? = null,
+    /** The pictures the Markdown shows, as far as they are at hand. */
+    val pictures: MdPictures = emptyMap()
 )
 
 val TEXT_EXPORT_FORMATS = listOf(
@@ -161,9 +164,9 @@ private suspend fun write(context: Context, export: PendingExport, name: String)
     runCatching {
         when (format) {
             TextExportFormat.PDF ->
-                TextExporter.exportTextPdf(context, text, asMarkdown, name)
+                TextExporter.exportTextPdf(context, text, asMarkdown, name, content.pictures)
             TextExportFormat.WORD ->
-                TextExporter.exportTextWord(context, text, asMarkdown, name)
+                TextExporter.exportTextWord(context, text, asMarkdown, name, content.pictures)
             TextExportFormat.MARKDOWN ->
                 TextExporter.exportTextMarkdown(context, text, name)
             TextExportFormat.CSV ->

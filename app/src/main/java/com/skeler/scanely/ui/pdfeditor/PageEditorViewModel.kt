@@ -10,6 +10,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -80,18 +81,18 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-enum class EditorTool(val title: String, val feature: PdfFeature) {
-    INK("Draw", PdfFeature.ANNOTATE),
-    HIGHLIGHT("Highlight", PdfFeature.HIGHLIGHT),
-    UNDERLINE("Underline", PdfFeature.UNDERLINE),
-    TEXT("Text", PdfFeature.ANNOTATE),
-    FORM("Fill", PdfFeature.FILL_FORMS),
-    SIGNATURE("Sign", PdfFeature.SIGNATURE),
-    SHAPE("Shapes", PdfFeature.ANNOTATE),
-    RETYPE("Retype", PdfFeature.EDIT_TEXT),
-    INSERT("Insert", PdfFeature.EDIT_TEXT),
-    ERASER("Erase", PdfFeature.ANNOTATE),
-    WHITEOUT("White-out", PdfFeature.ANNOTATE);
+enum class EditorTool(@param:StringRes val title: Int, val feature: PdfFeature) {
+    INK(R.string.pe_tool_draw, PdfFeature.ANNOTATE),
+    HIGHLIGHT(R.string.pe_tool_highlight, PdfFeature.HIGHLIGHT),
+    UNDERLINE(R.string.pe_tool_underline, PdfFeature.UNDERLINE),
+    TEXT(R.string.pe_tool_text, PdfFeature.ANNOTATE),
+    FORM(R.string.pe_tool_fill, PdfFeature.FILL_FORMS),
+    SIGNATURE(R.string.pe_tool_sign, PdfFeature.SIGNATURE),
+    SHAPE(R.string.pe_tool_shapes, PdfFeature.ANNOTATE),
+    RETYPE(R.string.pe_tool_retype, PdfFeature.EDIT_TEXT),
+    INSERT(R.string.pe_tool_insert, PdfFeature.EDIT_TEXT),
+    ERASER(R.string.pe_tool_erase, PdfFeature.ANNOTATE),
+    WHITEOUT(R.string.pe_tool_whiteout, PdfFeature.ANNOTATE);
 
     companion object {
         /** The tool in hand when [tool] on the tools grid opens the editor. */

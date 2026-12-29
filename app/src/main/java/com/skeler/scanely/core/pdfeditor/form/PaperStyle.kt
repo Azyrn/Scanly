@@ -32,7 +32,9 @@ fun PaperField.written(pageIndex: Int, text: String, style: PaperStyle): PdfEdit
     val marks = if (isComb) {
         // One size for the whole number, though a scan gives every cell a slightly different height.
         val size = cells.minOf { it.asCell().lineOf(style.sizePt).sizePt }
-        cells.zip(text.toList()).filterNot { (_, char) -> char.isWhitespace() }.map { (cell, char) ->
+        // The first letter of an Arabic word goes in the cell on the right; a number is always written from the left.
+        val order = if (readsRightToLeft(text)) cells.reversed() else cells
+        order.zip(text.toList()).filterNot { (_, char) -> char.isWhitespace() }.map { (cell, char) ->
             cell.asCell().character(pageIndex, char.toString(), size, style)
         }
     } else {

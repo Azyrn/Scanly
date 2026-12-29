@@ -234,4 +234,17 @@
     <string name="pe_discard_title">Änderungen verwerfen?</string>
     <string name="pe_discard_body">Nicht gespeicherte Änderungen an dieser PDF gehen verloren.</string>
     <string name="pe_unit_kb">kB</string>
+    <string name="pe_tool_draw">Stift</string>
+    <string name="pe_tool_highlight">Markieren</string>
+    <string name="pe_tool_underline">Unterstreichen</string>
+    <string name="pe_tool_text">Text</string>
+    <string name="pe_tool_fill">Ausfüllen</string>
+    <string name="pe_tool_sign">Signieren</string>
+    <string name="pe_tool_shapes">Formen</string>
+    <string name="pe_tool_retype">Ändern</string>
+    <string name="pe_tool_insert">Einfügen</string>
+    <string name="pe_tool_erase">Löschen</string>
+    <string name="pe_tool_whiteout">Abdecken</string>
+    <string name="pe_quality_percent">%1$d %% Bildqualität</string>
+    <string name="pe_quality_same">kein Qualitätsverlust</string>
 </resources>

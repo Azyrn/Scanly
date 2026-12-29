@@ -1,6 +1,7 @@
 package com.skeler.scanely.core.pdfeditor.form
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
@@ -135,6 +136,15 @@ class PaperFieldsTest {
         val fields = fields()
         assertEquals(fields.single(), fields.nearest(Offset(60f, 43f)))
         assertNull(fields.nearest(Offset(60f, 30f)))
+    }
+
+    @Test
+    fun `an Arabic word goes into the cells from the right, a number from the left`() {
+        val cells = List(3) { PaperSpot(Rect(it * 20f, 0f, it * 20f + 20f, 20f), isSquare = false, isCell = true) }
+        fun written(text: String) = PaperField(cells).written(0, text, style)!!.marks
+            .map { it as PdfEdit.TextBox }.sortedBy { it.box.left }.joinToString("") { it.text }
+        assertEquals("مرع", written("عرم"))
+        assertEquals("123", written("123"))
     }
 
     @Test

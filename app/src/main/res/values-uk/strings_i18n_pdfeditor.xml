@@ -248,4 +248,17 @@
     <string name="pe_discard_title">Скасувати зміни?</string>
     <string name="pe_discard_body">У цьому PDF є незбережені зміни. Їх буде втрачено.</string>
     <string name="pe_unit_kb">КБ</string>
+    <string name="pe_tool_draw">Малювати</string>
+    <string name="pe_tool_highlight">Виділити</string>
+    <string name="pe_tool_underline">Підкреслити</string>
+    <string name="pe_tool_text">Текст</string>
+    <string name="pe_tool_fill">Заповнити</string>
+    <string name="pe_tool_sign">Підпис</string>
+    <string name="pe_tool_shapes">Фігури</string>
+    <string name="pe_tool_retype">Змінити</string>
+    <string name="pe_tool_insert">Вставити</string>
+    <string name="pe_tool_erase">Стерти</string>
+    <string name="pe_tool_whiteout">Замазати</string>
+    <string name="pe_quality_percent">якість %1$d %%</string>
+    <string name="pe_quality_same">без втрати якості</string>
 </resources>

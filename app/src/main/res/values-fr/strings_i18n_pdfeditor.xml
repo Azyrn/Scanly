@@ -240,4 +240,17 @@
     <string name="pe_discard_title">Tout abandonner ?</string>
     <string name="pe_discard_body">Les modifications non enregistrées seront perdues.</string>
     <string name="pe_unit_kb">ko</string>
+    <string name="pe_tool_draw">Dessiner</string>
+    <string name="pe_tool_highlight">Surligner</string>
+    <string name="pe_tool_underline">Souligner</string>
+    <string name="pe_tool_text">Texte</string>
+    <string name="pe_tool_fill">Remplir</string>
+    <string name="pe_tool_sign">Signer</string>
+    <string name="pe_tool_shapes">Formes</string>
+    <string name="pe_tool_retype">Modifier</string>
+    <string name="pe_tool_insert">Insérer</string>
+    <string name="pe_tool_erase">Effacer</string>
+    <string name="pe_tool_whiteout">Masquer</string>
+    <string name="pe_quality_percent">qualité d\'image %1$d %%</string>
+    <string name="pe_quality_same">sans perte de qualité</string>
 </resources>

@@ -223,4 +223,17 @@
     <string name="pe_discard_title">변경사항을 삭제할까요?</string>
     <string name="pe_discard_body">이 PDF의 저장하지 않은 변경사항이 사라집니다.</string>
     <string name="pe_unit_kb">KB</string>
+    <string name="pe_tool_draw">그리기</string>
+    <string name="pe_tool_highlight">형광펜</string>
+    <string name="pe_tool_underline">밑줄</string>
+    <string name="pe_tool_text">텍스트</string>
+    <string name="pe_tool_fill">작성</string>
+    <string name="pe_tool_sign">서명</string>
+    <string name="pe_tool_shapes">도형</string>
+    <string name="pe_tool_retype">수정</string>
+    <string name="pe_tool_insert">삽입</string>
+    <string name="pe_tool_erase">지우기</string>
+    <string name="pe_tool_whiteout">가리기</string>
+    <string name="pe_quality_percent">이미지 품질 %1$d%%</string>
+    <string name="pe_quality_same">품질 손실 없음</string>
 </resources>

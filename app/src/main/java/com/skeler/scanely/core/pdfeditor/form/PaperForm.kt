@@ -72,9 +72,25 @@ class PaperForm private constructor(private val page: PaperPage) {
         val side = PaperSide(page)
         val isRightToLeft = knownSide ?: side.isRightToLeft(fields)
         val bare = fields.filter { !it.isSquare && side.isBare(it, isRightToLeft == true) }.toSet()
-        val dividers = PaperDividers(page, fields, bare, isRightToLeft == true).find()
+        val dividers = PaperDividers(page, fields, bare, isRightToLeft == true).find() +
+            PaperHeadings(page, fields, isRightToLeft == true).find()
         val sheet = PaperSheet(fields, dividers, isRightToLeft, bare)
         return sheet.copy(fields = sheet.inReadingOrder(fields))
+    }
+
+    /** Whether the paper right above and below [cell] is empty, where the cells of a table have more of the table. */
+    fun standsAlone(cell: PaperSpot): Boolean {
+        val box = cell.box
+        val slope = tan(Math.toRadians(cell.tiltDegrees.toDouble())).toFloat()
+        page.lookAt((box.center.x * scale).toInt(), (box.center.y * scale).toInt())
+        // With its walls, which go on through the rows of a table.
+        return ((box.left * scale).toInt() - px(WALL_PT)..(box.right * scale).toInt() + px(WALL_PT)).none { x ->
+            val climb = (x / scale - box.left) * slope
+            (px(BESIDE_LINE_PT)..px(ALONE_PT)).any {
+                isInk(x, ((box.top + climb) * scale).toInt() - it) ||
+                    isInk(x, ((box.bottom + climb) * scale).toInt() + it)
+            }
+        }
     }
 
     private fun plainSpot(x: Int, inkRow: Int, y: Int): PaperSpot? {
@@ -170,6 +186,9 @@ class PaperForm private constructor(private val page: PaperPage) {
         const val MIN_WIDTH_PT = 10f
         const val MIN_ROOM_PT = 6f
         const val MAX_ROOM_PT = 40f
+        const val WALL_PT = 3f
+        const val BESIDE_LINE_PT = 4f
+        const val ALONE_PT = 9f
     }
 }
 

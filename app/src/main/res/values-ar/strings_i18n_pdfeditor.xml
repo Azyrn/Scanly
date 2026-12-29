@@ -264,4 +264,17 @@
     <string name="pe_discard_title">تجاهل التغييرات؟</string>
     <string name="pe_discard_body">في ملف PDF هذا تعديلات لم تحفظها بعد، وستفقدها.</string>
     <string name="pe_unit_kb">KB</string>
+    <string name="pe_tool_draw">رسم</string>
+    <string name="pe_tool_highlight">تمييز</string>
+    <string name="pe_tool_underline">تسطير</string>
+    <string name="pe_tool_text">نص</string>
+    <string name="pe_tool_fill">تعبئة</string>
+    <string name="pe_tool_sign">توقيع</string>
+    <string name="pe_tool_shapes">أشكال</string>
+    <string name="pe_tool_retype">تعديل</string>
+    <string name="pe_tool_insert">إدراج</string>
+    <string name="pe_tool_erase">مسح</string>
+    <string name="pe_tool_whiteout">تغطية</string>
+    <string name="pe_quality_percent">جودة الصور %1$d%%</string>
+    <string name="pe_quality_same">دون فقدان الجودة</string>
 </resources>

@@ -224,4 +224,17 @@
     <string name="pe_discard_title">変更を破棄しますか？</string>
     <string name="pe_discard_body">このPDFの未保存の変更は失われます。</string>
     <string name="pe_unit_kb">KB</string>
+    <string name="pe_tool_draw">描画</string>
+    <string name="pe_tool_highlight">蛍光ペン</string>
+    <string name="pe_tool_underline">下線</string>
+    <string name="pe_tool_text">文字</string>
+    <string name="pe_tool_fill">記入</string>
+    <string name="pe_tool_sign">署名</string>
+    <string name="pe_tool_shapes">図形</string>
+    <string name="pe_tool_retype">修正</string>
+    <string name="pe_tool_insert">挿入</string>
+    <string name="pe_tool_erase">消去</string>
+    <string name="pe_tool_whiteout">白塗り</string>
+    <string name="pe_quality_percent">画質 %1$d%%</string>
+    <string name="pe_quality_same">画質の劣化なし</string>
 </resources>

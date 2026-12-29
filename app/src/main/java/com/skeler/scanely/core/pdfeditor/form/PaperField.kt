@@ -87,16 +87,24 @@ private fun PaperForm.cellsAround(spot: PaperSpot, found: List<PaperSpot>): List
     }
     val before = generateSequence(beside(spot, -1)) { beside(it, -1) }.take(MAX_CELLS).toList()
     val after = generateSequence(beside(spot, 1)) { beside(it, 1) }.take(MAX_CELLS).toList()
-    return before.reversed() + spot + after
+    val cells = before.reversed() + spot + after
+    // On a crooked scan some cells look a little wider than others.
+    val isNumber = cells.count { it.isNarrow } * 2 > cells.size ||
+        cells.size >= LEAST_WIDE_CELLS && cells.count(::standsAlone) * 2 > cells.size
+    if (isNumber || !spot.isNarrow) return if (isNumber) cells else listOf(spot)
+    return before.takeWhile { it.isNarrow }.reversed() + spot + after.takeWhile { it.isNarrow }
 }
+
+/** As narrow as the cell for one character usually is; a wider one can as well be the cell of a table. */
+private val PaperSpot.isNarrow get() = box.width <= min(MAX_CELL_PT, box.height * WIDEST_CELL)
 
 /** Whether [next] is the cell for the character after this one's: beside it, and the same size. */
 private fun PaperSpot.isFollowedBy(next: PaperSpot): Boolean {
     val gap = next.box.left - box.right
-    val isNarrow = max(box.width, next.box.width) <= min(MAX_CELL_PT, box.height * WIDEST_CELL)
+    val isSmall = max(box.width, next.box.width) <= min(MAX_WIDE_CELL_PT, box.height * WIDEST_STRIP_CELL)
     // Squares to tick can stand close together too, but those are small.
     val isBeside = gap in -1f..(if (box.width >= DIGIT_SQUARE_PT) box.width * CELL_GAP else WALL_PT)
-    return isNarrow && isBeside && (isSquare || isCell) &&
+    return isSmall && isBeside && (isSquare || isCell) &&
         abs(next.box.width - box.width) <= box.width * CELL_UNEVEN &&
         abs(next.box.height - box.height) <= box.height * CELL_UNEVEN &&
         abs(next.box.bottom - box.bottom) <= box.height * CELL_UNEVEN
@@ -109,6 +117,9 @@ private const val NEAR_PT = 10f
 private const val LINE_ROOM_PT = 18f
 private const val MAX_CELL_PT = 30f
 private const val WIDEST_CELL = 1.4f
+private const val MAX_WIDE_CELL_PT = 45f
+private const val WIDEST_STRIP_CELL = 2.4f
+private const val LEAST_WIDE_CELLS = 5
 private const val DIGIT_SQUARE_PT = 11f
 private const val NEXT_CELL = 1.2f
 private const val MAX_CELLS = 40

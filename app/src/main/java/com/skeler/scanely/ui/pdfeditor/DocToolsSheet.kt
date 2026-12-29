@@ -258,7 +258,7 @@ private fun ToolMenu(isPro: Boolean, onOpen: (ToolPane) -> Unit) {
                 if (locked) {
                     Icon(
                         imageVector = Icons.Rounded.Lock,
-                        contentDescription = "Pro",
+                        contentDescription = stringResource(R.string.pdf_tools_pro_badge),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
@@ -645,11 +645,12 @@ private fun TargetSizePane(vm: DocToolsViewModel, state: DocToolsUiState) {
     }
 }
 
+@Composable
 private fun qualityLabel(result: CompressionResult): String =
     if (result.settings.touchesImages) {
-        "${result.settings.jpegQuality}% image quality"
+        stringResource(R.string.pe_quality_percent, result.settings.jpegQuality)
     } else {
-        "no quality loss"
+        stringResource(R.string.pe_quality_same)
     }
 
 private const val BYTES_PER_MB = 1_000_000.0

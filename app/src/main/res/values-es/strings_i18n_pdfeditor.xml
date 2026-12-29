@@ -240,4 +240,17 @@
     <string name="pe_discard_title">¿Descartar los cambios?</string>
     <string name="pe_discard_body">Este PDF tiene cambios sin guardar. Se perderán.</string>
     <string name="pe_unit_kb">kB</string>
+    <string name="pe_tool_draw">Dibujar</string>
+    <string name="pe_tool_highlight">Resaltar</string>
+    <string name="pe_tool_underline">Subrayar</string>
+    <string name="pe_tool_text">Texto</string>
+    <string name="pe_tool_fill">Rellenar</string>
+    <string name="pe_tool_sign">Firmar</string>
+    <string name="pe_tool_shapes">Formas</string>
+    <string name="pe_tool_retype">Editar</string>
+    <string name="pe_tool_insert">Insertar</string>
+    <string name="pe_tool_erase">Borrar</string>
+    <string name="pe_tool_whiteout">Tapar</string>
+    <string name="pe_quality_percent">%1$d %% de calidad</string>
+    <string name="pe_quality_same">sin perder calidad</string>
 </resources>

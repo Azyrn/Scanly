@@ -231,4 +231,17 @@
     <string name="pe_discard_title">बदलाव छोड़ दें?</string>
     <string name="pe_discard_body">इस PDF में ऐसे बदलाव हैं जो अभी सेव नहीं हुए हैं। वे मिट जाएँगे।</string>
     <string name="pe_unit_kb">KB</string>
+    <string name="pe_tool_draw">ड्रॉ</string>
+    <string name="pe_tool_highlight">हाइलाइट</string>
+    <string name="pe_tool_underline">रेखांकन</string>
+    <string name="pe_tool_text">टेक्स्ट</string>
+    <string name="pe_tool_fill">भरें</string>
+    <string name="pe_tool_sign">साइन</string>
+    <string name="pe_tool_shapes">आकार</string>
+    <string name="pe_tool_retype">बदलें</string>
+    <string name="pe_tool_insert">जोड़ें</string>
+    <string name="pe_tool_erase">मिटाएँ</string>
+    <string name="pe_tool_whiteout">सफ़ेद करें</string>
+    <string name="pe_quality_percent">%1$d%% इमेज क्वालिटी</string>
+    <string name="pe_quality_same">क्वालिटी वही</string>
 </resources>

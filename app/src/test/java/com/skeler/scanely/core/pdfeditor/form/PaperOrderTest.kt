@@ -98,6 +98,41 @@ class PaperOrderTest {
     }
 
     @Test
+    fun `level questions under a heading each are two columns`() {
+        listOf(false, true).forEach { isRightToLeft ->
+            listOf(0f, 0.026f).forEach { slope ->
+                pixels.fill(255)
+                lean = slope
+                listOf(160, 240, 320).forEach { y ->
+                    question(60, y, isRightToLeft)
+                    question(440, y, isRightToLeft)
+                }
+                val (near, far) = if (isRightToLeft) "right" to "left" else "left" to "right"
+                val rows = listOf(80, 120, 160)
+                word(if (isRightToLeft) 670 else 60, 100)
+                assertEquals("one heading", rows.flatMap { listOf(near to it, far to it) }, order())
+                word(if (isRightToLeft) 290 else 440, 100)
+                assertEquals("leaning $slope", columns(80, 120, 160, first = near, second = far), order())
+            }
+        }
+    }
+
+    @Test
+    fun `a wide strip of cells is one number but the rows of a table are not`() {
+        fun cells(y: Int, count: Int) {
+            listOf(y, y + 40).forEach { line(60, 60 + count * 80, it) }
+            repeat(count + 1) { upright(60 + it * 80, y, y + 40) }
+        }
+        cells(100, 8)
+        assertEquals(listOf(8), sheet().fields.map { it.cells.size })
+        cells(140, 8)
+        assertEquals("a table", List(16) { 1 }, sheet().fields.map { it.cells.size })
+        pixels.fill(255)
+        cells(100, 3)
+        assertEquals("day, month, year", List(3) { 1 }, sheet().fields.map { it.cells.size })
+    }
+
+    @Test
     fun `rows that can not belong together make two columns`() {
         listOf(120, 180, 240, 300, 360).forEach { question(60, it) }
         listOf(120, 192, 264, 336, 408).forEach { question(440, it) }

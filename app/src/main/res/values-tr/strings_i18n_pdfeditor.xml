@@ -232,4 +232,17 @@
     <string name="pe_discard_title">Değişiklikler silinsin mi?</string>
     <string name="pe_discard_body">Bu PDF\'de kaydetmediğiniz değişiklikler var. Bunlar kaybolacak.</string>
     <string name="pe_unit_kb">KB</string>
+    <string name="pe_tool_draw">Çizim</string>
+    <string name="pe_tool_highlight">Vurgula</string>
+    <string name="pe_tool_underline">Altını çiz</string>
+    <string name="pe_tool_text">Metin</string>
+    <string name="pe_tool_fill">Doldur</string>
+    <string name="pe_tool_sign">İmza</string>
+    <string name="pe_tool_shapes">Şekiller</string>
+    <string name="pe_tool_retype">Düzelt</string>
+    <string name="pe_tool_insert">Ekle</string>
+    <string name="pe_tool_erase">Sil</string>
+    <string name="pe_tool_whiteout">Beyazlat</string>
+    <string name="pe_quality_percent">%%%1$d görüntü kalitesi</string>
+    <string name="pe_quality_same">kalite kaybı yok</string>
 </resources>

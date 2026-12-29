@@ -224,4 +224,17 @@
     <string name="pe_discard_title">放弃更改？</string>
     <string name="pe_discard_body">此 PDF 有尚未保存的更改，这些更改将会丢失。</string>
     <string name="pe_unit_kb">KB</string>
+    <string name="pe_tool_draw">绘制</string>
+    <string name="pe_tool_highlight">高亮</string>
+    <string name="pe_tool_underline">下划线</string>
+    <string name="pe_tool_text">文本</string>
+    <string name="pe_tool_fill">填写</string>
+    <string name="pe_tool_sign">签名</string>
+    <string name="pe_tool_shapes">形状</string>
+    <string name="pe_tool_retype">改字</string>
+    <string name="pe_tool_insert">插入</string>
+    <string name="pe_tool_erase">擦除</string>
+    <string name="pe_tool_whiteout">涂白</string>
+    <string name="pe_quality_percent">图像质量 %1$d%%</string>
+    <string name="pe_quality_same">无质量损失</string>
 </resources>

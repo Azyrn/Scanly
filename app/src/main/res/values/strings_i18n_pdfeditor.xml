@@ -233,4 +233,17 @@
     <string name="pdf_share_chooser">Share</string>
     <string name="pe_discard_title">Discard your changes?</string>
     <string name="pe_discard_body">This PDF has edits you haven\'t saved yet. They will be lost.</string>
+    <string name="pe_tool_draw">Draw</string>
+    <string name="pe_tool_highlight">Highlight</string>
+    <string name="pe_tool_underline">Underline</string>
+    <string name="pe_tool_text">Text</string>
+    <string name="pe_tool_fill">Fill</string>
+    <string name="pe_tool_sign">Sign</string>
+    <string name="pe_tool_shapes">Shapes</string>
+    <string name="pe_tool_retype">Retype</string>
+    <string name="pe_tool_insert">Insert</string>
+    <string name="pe_tool_erase">Erase</string>
+    <string name="pe_tool_whiteout">White-out</string>
+    <string name="pe_quality_percent">%1$d%% image quality</string>
+    <string name="pe_quality_same">no quality loss</string>
 </resources>

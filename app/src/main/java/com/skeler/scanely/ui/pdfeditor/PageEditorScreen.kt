@@ -1054,14 +1054,14 @@ private fun ToolButton(
         ) {
             Icon(
                 imageVector = tool.icon,
-                contentDescription = tool.title,
+                contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(20.dp)
             )
             if (isLocked) {
                 Icon(
                     imageVector = Icons.Rounded.Lock,
-                    contentDescription = "Pro",
+                    contentDescription = stringResource(R.string.pdf_tools_pro_badge),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -1071,7 +1071,7 @@ private fun ToolButton(
         }
         Spacer(Modifier.height(2.dp))
         Text(
-            text = tool.title,
+            text = stringResource(tool.title),
             style = MaterialTheme.typography.labelSmall,
             // The tint is for the icon on its filled circle; the name stands on the bar itself.
             color = if (isArmed) MaterialTheme.colorScheme.primary else tint

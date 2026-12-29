@@ -124,6 +124,18 @@ class FormFillTest {
     }
 
     @Test
+    fun aFramedRowOfCellsKeepsTheLinesBetweenThem() {
+        val framed = File(dir, "framed.pdf")
+        framed.writeText(FORM.replace("/MaxLen 8", "/MaxLen 8 /MK << /BC [0 0 0] >>"))
+
+        val filled = fill("code" to "A", input = framed)
+
+        // Between the seventh cell and the eighth, far from the letter.
+        assertTrue(ink(filled, 0, Rect(224f, 114f, 226f, 126f)) > 10)
+        assertEquals(0, ink(filled, 0, Rect(230f, 114f, 245f, 126f)))
+    }
+
+    @Test
     fun arabicIsStoredAsTypedAndDrawnFromTheRight() {
         val filled = fill("person.name" to "محمد")
 

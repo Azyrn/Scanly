@@ -45,6 +45,35 @@ class PageTextSnapshot(
 
     val isEmpty: Boolean get() = boxes.isEmpty()
 
+    /** Whether most of the page's letters belong to a right-to-left script. */
+    val isRightToLeft: Boolean by lazy {
+        var balance = 0
+        text.forEach {
+            when (Character.getDirectionality(it)) {
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> balance--
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> balance++
+            }
+        }
+        balance > 0
+    }
+
+    /**
+     * What is printed in the row of [box] on the side its line starts from, which is where a form puts a field's
+     * label: the nearest run of letters within [reachPt], or null.
+     */
+    fun labelBeside(box: Rect, isRightToLeft: Boolean, reachPt: Float): Rect? {
+        val beside = boxes
+            .filter { it.isGlyph && it.center.y in box.top..box.bottom }
+            .map { it to gapBeside(box, it, isRightToLeft) }
+            .filter { it.second >= -1f && it.second < reachPt }
+            .sortedBy { it.second }
+            .map { it.first }
+        val nearest = beside.firstOrNull() ?: return null
+        return beside.fold(nearest) { label, glyph ->
+            if (gapBeside(label, glyph, isRightToLeft) <= LABEL_GAP_PT) label.union(glyph) else label
+        }
+    }
+
     /** Null when nothing is close enough — the caller falls back to free-form marking. */
     fun charIndexAt(point: Offset, tolerancePt: Float = HIT_TOLERANCE_PT): Int? {
         var best = -1
@@ -226,6 +255,9 @@ class PageTextSnapshot(
     companion object {
         const val HIT_TOLERANCE_PT = 8f
         const val DRAG_TOLERANCE_PT = 28f
+
+        /** More room than this between two letters and they are not of one label. */
+        private const val LABEL_GAP_PT = 14f
         private const val MIN_LINE_HEIGHT_PT = 6f
         private const val DEFAULT_FONT_SIZE_PT = 11f
 
@@ -235,6 +267,9 @@ class PageTextSnapshot(
 }
 
 private val Rect.isGlyph: Boolean get() = width > 0f && height > 0f
+
+private fun gapBeside(from: Rect, to: Rect, isRightToLeft: Boolean): Float =
+    if (isRightToLeft) to.left - from.right else from.left - to.right
 
 private fun sharesLine(box: Rect, centre: Float, tolerance: Float): Boolean =
     abs(box.center.y - centre) <= tolerance

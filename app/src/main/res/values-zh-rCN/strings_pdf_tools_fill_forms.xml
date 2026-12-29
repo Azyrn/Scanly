@@ -2,6 +2,7 @@
 <!-- PDF tools: Fill forms. -->
 <resources>
     <string name="pdf_form_next">下一项</string>
+    <string name="pdf_form_previous">上一项</string>
     <string name="pdf_form_pick_date">选择日期</string>
     <string name="pdf_form_tap_box">点按方框即可填写</string>
     <string name="pdf_form_filled_count">已填 %1$d/%2$d</string>

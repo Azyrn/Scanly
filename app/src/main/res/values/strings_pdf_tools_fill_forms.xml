@@ -2,6 +2,7 @@
 <!-- PDF tools: Fill forms. -->
 <resources>
     <string name="pdf_form_next">Next</string>
+    <string name="pdf_form_previous">Previous</string>
     <string name="pdf_form_pick_date">Pick a date</string>
     <string name="pdf_form_tap_box">Tap a box to fill it in</string>
     <string name="pdf_form_filled_count">%1$d of %2$d filled</string>

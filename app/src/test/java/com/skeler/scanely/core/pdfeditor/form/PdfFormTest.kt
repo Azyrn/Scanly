@@ -51,6 +51,15 @@ class PdfFormTest {
     }
 
     @Test
+    fun `next and previous go through the fields for text and stop at the ends`() {
+        val form = form(box("a", "Tx", 0), box("tick", "Btn", 20), box("b", "Tx", 40))
+        assertEquals("b", form.after("a")?.name)
+        assertEquals("a", form.before("b")?.name)
+        assertNull(form.after("b"))
+        assertNull(form.before("a"))
+    }
+
+    @Test
     fun `a radio button stays on and a check box goes off again`() {
         val radio = form(box("r", "Btn", 0, ""","state":"M"""", flags = 32768)).field("r")!!
         val check = form(box("c", "Btn", 0, ""","state":"On"""")).field("c")!!

@@ -48,8 +48,11 @@ fun PaperForm.fieldAt(point: Offset): PaperField? = spotAt(point)?.let { fieldOf
 private fun fieldOf(cells: List<PaperSpot>) =
     PaperField(cells.map { if (it.isSquare || it.isCell) it else it.lowered() })
 
-/** What the page asks for, in reading order, with the cells of one number taken together. */
-fun PaperForm.fields(): List<PaperField> {
+/**
+ * What the page asks for, in the order it is meant to be filled in, with the cells of one number taken together.
+ * [isRightToLeft] says how the page is read where that is known, which its own text tells better than its layout.
+ */
+fun PaperForm.sheet(isRightToLeft: Boolean? = null): PaperSheet {
     val found = spots()
     val leans = found.filterNot { it.isSquare }.map { it.tiltDegrees }.sorted()
     val lean = leans.getOrElse(leans.size / 2) { 0f }
@@ -59,11 +62,15 @@ fun PaperForm.fields(): List<PaperField> {
     level.sortedBy { it.box.left }.forEach { spot ->
         if (runs.none { run -> run.any { it.contains(spot.box.center) } }) runs += cellsAround(spot, found)
     }
-    return runs
-        // Alone, a strip taller than wide is the space beside something.
-        .filterNot { it.size == 1 && !it[0].isSquare && it[0].box.width < min(MIN_WIDTH_PT, it[0].box.height * STRIP) }
-        .map(::fieldOf)
-        .inReadingOrder()
+    return sheetOf(
+        runs
+            // Alone, a strip taller than wide is the space beside something.
+            .filterNot {
+                it.size == 1 && !it[0].isSquare && it[0].box.width < min(MIN_WIDTH_PT, it[0].box.height * STRIP)
+            }
+            .map(::fieldOf),
+        isRightToLeft
+    )
 }
 
 /** A line on open paper wants one line of text, however much is empty above it. */
@@ -95,16 +102,6 @@ private fun PaperSpot.isFollowedBy(next: PaperSpot): Boolean {
         abs(next.box.bottom - box.bottom) <= box.height * CELL_UNEVEN
 }
 
-/** Top to bottom, and from the left within a row; fields whose middles are level share a row. */
-fun List<PaperField>.inReadingOrder(): List<PaperField> {
-    val rows = mutableListOf<MutableList<PaperField>>()
-    sortedBy { it.box.bottom }.forEach { field ->
-        val row = rows.lastOrNull()?.takeIf { field.box.bottom - it.first().box.bottom <= ROW_PT }
-        if (row != null) row += field else rows += mutableListOf(field)
-    }
-    return rows.flatMap { row -> row.sortedBy { it.box.left } }
-}
-
 private const val LEAN_DEGREES = 1.5f
 private const val MIN_WIDTH_PT = 24f
 private const val STRIP = 1.3f
@@ -118,4 +115,3 @@ private const val MAX_CELLS = 40
 private const val CELL_GAP = 0.45f
 private const val WALL_PT = 2.5f
 private const val CELL_UNEVEN = 0.25f
-private const val ROW_PT = 5f

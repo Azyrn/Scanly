@@ -2,6 +2,7 @@
 <!-- PDF tools: Fill forms. -->
 <resources>
     <string name="pdf_form_next">Далі</string>
+    <string name="pdf_form_previous">Назад</string>
     <string name="pdf_form_pick_date">Дата</string>
     <string name="pdf_form_tap_box">Торкніться поля</string>
     <string name="pdf_form_filled_count">Готово: %1$d із %2$d</string>

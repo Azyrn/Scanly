@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import com.skeler.scanely.core.pdfeditor.model.InkStroke
 import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
+import com.skeler.scanely.core.text.readsRightToLeft
 import kotlin.math.tan
 
 /** How answers are written on a printed form; [widthOf] measures a text in [font] at a size, in points. */
@@ -20,6 +21,8 @@ data class PaperStyle(
     val font: OfficialFont,
     val sizePt: Float,
     val color: Color,
+    /** Whether the form is read from the right, so that a number too starts at that end of its line. */
+    val isRightToLeft: Boolean = false,
     val widthOf: (text: String, sizePt: Float) -> Float
 )
 
@@ -49,10 +52,15 @@ fun PaperField.marked(pageIndex: Int, mark: FormMark, color: Color): PdfEdit.Pap
     return PdfEdit.PaperAnswer(pageIndex, this, mark.name, listOf(PdfEdit.Ink(pageIndex, strokes)))
 }
 
-/** A place that is not printed as one: free text from [point] to the right edge of the page. */
-fun freePlace(point: Offset, pageWidthPt: Float, sizePt: Float): PaperField {
+/** A place that is not printed as one: free text from [point] to the edge of the page it is read towards. */
+fun freePlace(point: Offset, pageWidthPt: Float, sizePt: Float, isRightToLeft: Boolean = false): PaperField {
     val bottom = point.y + sizePt * (1 + LINE_DROP)
-    val box = Rect(point.x, bottom - sizePt * FREE_HEIGHT, maxOf(pageWidthPt, point.x + sizePt), bottom)
+    val (left, right) = if (isRightToLeft) {
+        minOf(0f, point.x - sizePt) to point.x
+    } else {
+        point.x to maxOf(pageWidthPt, point.x + sizePt)
+    }
+    val box = Rect(left, bottom - sizePt * FREE_HEIGHT, right, bottom)
     return PaperField(PaperSpot(box, isSquare = false))
 }
 
@@ -66,19 +74,28 @@ fun freeSquare(point: Offset, sizePt: Float): PaperField {
 private fun PaperSpot.asCell() = copy(isSquare = false, isCell = true)
 
 private fun PaperSpot.line(pageIndex: Int, text: String, style: PaperStyle): PdfEdit.TextBox {
-    val line = lineOf(style.sizePt)
-    return textBox(pageIndex, text, box.left + LINE_INSET_PT, line, style)
+    val sizePt = lineOf(style.sizePt).sizePt
+    val spare = box.width - 2 * LINE_INSET_PT - style.widthOf(text, sizePt)
+    // Text of a right-to-left script finds that end of the line by itself.
+    val isMoved = style.isRightToLeft && !readsRightToLeft(text) && spare > 0f
+    return textBox(pageIndex, text, LINE_INSET_PT + if (isMoved) spare else 0f, sizePt, style)
 }
 
 private fun PaperSpot.character(pageIndex: Int, text: String, sizePt: Float, style: PaperStyle): PdfEdit.TextBox {
-    val inset = (box.width - style.widthOf(text, sizePt)) / 2
-    val climb = inset * tan(Math.toRadians(tiltDegrees.toDouble())).toFloat()
-    val line = PaperLine(sizePt, lineOf(sizePt).baselinePt + climb)
-    return textBox(pageIndex, text, box.left + inset, line, style)
+    return textBox(pageIndex, text, (box.width - style.widthOf(text, sizePt)) / 2, sizePt, style)
 }
 
-private fun PaperSpot.textBox(pageIndex: Int, text: String, left: Float, line: PaperLine, style: PaperStyle) =
-    PdfEdit.TextBox(
+private fun PaperSpot.textBox(
+    pageIndex: Int,
+    text: String,
+    inset: Float,
+    sizePt: Float,
+    style: PaperStyle
+): PdfEdit.TextBox {
+    val left = box.left + inset
+    val climb = inset * tan(Math.toRadians(tiltDegrees.toDouble())).toFloat()
+    val line = PaperLine(sizePt, lineOf(sizePt).baselinePt + climb)
+    return PdfEdit.TextBox(
         pageIndex = pageIndex,
         box = Rect(
             left,
@@ -95,6 +112,7 @@ private fun PaperSpot.textBox(pageIndex: Int, text: String, left: Float, line: P
         tiltDegrees = tiltDegrees,
         isOneLine = true
     )
+}
 
 // Marks and text on paper, as shares of the square's side and of the text size.
 private const val MARK_SHARE = 0.8f

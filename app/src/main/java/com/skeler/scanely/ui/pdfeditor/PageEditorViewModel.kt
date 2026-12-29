@@ -36,18 +36,18 @@ import com.skeler.scanely.core.pdfeditor.form.FormMark
 import com.skeler.scanely.core.pdfeditor.form.FormWidget
 import com.skeler.scanely.core.pdfeditor.form.PaperField
 import com.skeler.scanely.core.pdfeditor.form.PaperForm
+import com.skeler.scanely.core.pdfeditor.form.PaperSheet
 import com.skeler.scanely.core.pdfeditor.form.PaperStyle
 import com.skeler.scanely.core.pdfeditor.form.PdfForm
 import com.skeler.scanely.core.pdfeditor.form.fieldAt
-import com.skeler.scanely.core.pdfeditor.form.fields
 import com.skeler.scanely.core.pdfeditor.form.filledCount
 import com.skeler.scanely.core.pdfeditor.form.freePlace
 import com.skeler.scanely.core.pdfeditor.form.freeSquare
-import com.skeler.scanely.core.pdfeditor.form.inReadingOrder
 import com.skeler.scanely.core.pdfeditor.form.isBlank
 import com.skeler.scanely.core.pdfeditor.form.isSwitch
 import com.skeler.scanely.core.pdfeditor.form.marked
 import com.skeler.scanely.core.pdfeditor.form.nearest
+import com.skeler.scanely.core.pdfeditor.form.sheet
 import com.skeler.scanely.core.pdfeditor.form.storedNumber
 import com.skeler.scanely.core.pdfeditor.form.withTotals
 import com.skeler.scanely.core.pdfeditor.form.written
@@ -63,6 +63,7 @@ import com.skeler.scanely.core.pdfeditor.signature.SignatureExtractor
 import com.skeler.scanely.core.pdfeditor.signature.SignatureStore
 import com.skeler.scanely.core.pdfeditor.signature.StoredSignature
 import com.skeler.scanely.core.pdftools.PdfTool
+import com.skeler.scanely.core.text.readsRightToLeft
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -131,7 +132,11 @@ data class FormEntry(
     val draft: String,
     /** The place it is typed into when the form is only paper, and the draft as it will be written there. */
     val paper: PaperField? = null,
-    val written: PdfEdit.PaperAnswer? = null
+    val written: PdfEdit.PaperAnswer? = null,
+    /** The box together with the label printed beside it: what has to be in sight while it is typed into. */
+    val view: Rect = widget.box,
+    /** Which side of [view] matters most when all of it is too wide. Set when the field opens, so typing moves nothing. */
+    val isRightToLeft: Boolean = false
 )
 
 /** A field's box on the page, tinted while a form is filled in; on a crooked scan it leans with the page. */
@@ -140,7 +145,10 @@ data class FieldBox(
     val isActive: Boolean,
     val isMissing: Boolean,
     val cells: List<Rect> = listOf(box),
-    val tiltDegrees: Float = 0f
+    val tiltDegrees: Float = 0f,
+    /** See [FormEntry.view] and [FormEntry.isRightToLeft]; only of use while the field is typed into. */
+    val view: Rect = box,
+    val isRightToLeft: Boolean = false
 )
 
 data class PageEditorUiState(
@@ -171,7 +179,7 @@ data class PageEditorUiState(
     val filledFields: Int = 0,
     val entry: FormEntry? = null,
     /** The places to fill in on each page of a form that is only paper, as far as they have been looked for. */
-    val paper: Map<Int, List<PaperField>> = emptyMap(),
+    val paper: Map<Int, PaperSheet> = emptyMap(),
     /** What a tap leaves on a form that is only paper; null for typed text. */
     val mark: FormMark? = null,
     val canUndo: Boolean = false,
@@ -196,8 +204,10 @@ data class PageEditorUiState(
     fun paperFields(page: Int): List<PaperField> {
         val active = entry?.paper?.takeIf { entry.widget.page == page }
         val used = (answers(page).map { it.field } + listOfNotNull(active)).distinct()
-        val open = paper[page].orEmpty().filterNot { found -> used.any(found::isSameAs) }
-        return (used + open).inReadingOrder()
+        val sheet = paper[page] ?: PaperSheet()
+        // Usually every place in use is one that was found, and those are in order already.
+        if (sheet.fields.containsAll(used)) return sheet.fields
+        return sheet.inReadingOrder(used + sheet.fields.filterNot { found -> used.any(found::isSameAs) })
     }
 
     /** What is drawn on [page], with the text being typed already in its place. */
@@ -205,6 +215,14 @@ data class PageEditorUiState(
         val placed = markings[page].orEmpty()
         val typed = entry?.takeIf { it.paper != null && it.widget.page == page } ?: return placed
         return placed.filterNot { it is PdfEdit.PaperAnswer && it.field == typed.paper } + listOfNotNull(typed.written)
+    }
+
+    fun boxesOn(page: Int): List<Rect> = if (isPaper) {
+        paperFields(page).map { it.box }
+    } else {
+        form?.fillable.orEmpty().flatMap { field ->
+            field.widgets.filter { it.page == page && !it.isHidden }.map { it.box }
+        }
     }
 
     private fun paperBoxes(page: Int): List<FieldBox> {
@@ -215,7 +233,9 @@ data class PageEditorUiState(
                 isActive = field == active,
                 isMissing = false,
                 cells = field.cells.map { it.box },
-                tiltDegrees = field.cells.first().tiltDegrees
+                tiltDegrees = field.cells.first().tiltDegrees,
+                view = entry?.view.takeIf { field == active } ?: field.box,
+                isRightToLeft = field == active && entry?.isRightToLeft == true
             )
         }
     }
@@ -226,7 +246,16 @@ data class PageEditorUiState(
         val missing = missingFields.toSet()
         return form?.fillable.orEmpty().flatMap { field ->
             field.widgets.filter { it.page == page && !it.isHidden }
-                .map { FieldBox(it.box, isActive = it == entry?.widget, isMissing = field in missing) }
+                .map {
+                    val isActive = it == entry?.widget
+                    FieldBox(
+                        box = it.box,
+                        isActive = isActive,
+                        isMissing = field in missing,
+                        view = entry?.view.takeIf { isActive } ?: it.box,
+                        isRightToLeft = isActive && entry?.isRightToLeft == true
+                    )
+                }
         }
     }
 }
@@ -370,6 +399,10 @@ class PageEditorViewModel @Inject constructor(
         val snapshot = session.textSnapshot(originalIndex)
         if (generation != renderGeneration) return
         _snapshots.value = _snapshots.value.filterKeys { it in _pages.value } + (originalIndex to snapshot)
+        // Next can open a field on a page that was not read yet.
+        _uiState.update { state ->
+            state.copy(entry = state.entry?.let { if (it.widget.page == originalIndex) it.withLabel(state) else it })
+        }
     }
 
     fun stamp(id: String): Bitmap? = session.stamp(id)
@@ -413,7 +446,45 @@ class PageEditorViewModel @Inject constructor(
         val value = it.form?.value(field.name, it.fieldValues).orEmpty()
         // A number is typed the way the form writes it, with its own decimal sign.
         val draft = if (field.input == FormInput.NUMBER) value.replace('.', field.decimalSign) else value
-        it.copy(tool = EditorTool.FORM, entry = FormEntry(field, widget, draft))
+        it.copy(tool = EditorTool.FORM, entry = FormEntry(field, widget, draft).withLabel(it))
+    }
+
+    /** Finds the label printed beside the field, and with it the side the page is read from. */
+    private fun FormEntry.withLabel(state: PageEditorUiState): FormEntry {
+        val box = widget.box
+        val text = _snapshots.value[widget.page]?.takeUnless { it.isEmpty }
+        val fromRight = readsFromRight(text, state.paper[widget.page])
+        val reach = state.roomBeside(widget, fromRight)
+        // Nothing can be read on a scan, so some room is kept where the label would be.
+        val room = min(reach, SCAN_LABEL_PT)
+        val label = when {
+            text != null -> text.labelBeside(box, fromRight, reach) ?: box
+            fromRight -> box.copy(right = box.right + room)
+            else -> box.copy(left = box.left - room)
+        }
+        val pageWidth = max(geometryOf(widget.page).first, box.right)
+        return copy(
+            view = box.copy(
+                left = min(box.left, label.left).coerceAtLeast(0f),
+                right = max(box.right, label.right).coerceAtMost(pageWidth)
+            ),
+            isRightToLeft = fromRight
+        )
+    }
+
+    private fun FormEntry.readsFromRight(text: PageTextSnapshot?, sheet: PaperSheet?): Boolean = when {
+        text == null -> sheet?.isRightToLeft ?: readsRightToLeft(draft.ifBlank { field.label })
+        else -> text.isRightToLeft || paper == null && readsRightToLeft(field.label)
+    }
+
+    /** How far beside [widget] its label may be: what is printed beyond another field in the row belongs to that one. */
+    private fun PageEditorUiState.roomBeside(widget: FormWidget, fromRight: Boolean): Float {
+        val box = widget.box
+        return boxesOn(widget.page)
+            .filter { it != box && box.center.y in it.top..it.bottom }
+            .map { if (fromRight) it.left - box.right else box.left - it.right }
+            .filter { it >= 0f }
+            .fold(LABEL_REACH_PT, ::minOf)
     }
 
     fun setDraft(text: String) = _uiState.update { state ->
@@ -433,35 +504,46 @@ class PageEditorViewModel @Inject constructor(
         fill(entry.field, storedNumber(entry.draft.trimEnd(), entry.field.format))
     }
 
-    val hasNextField: Boolean
-        get() = if (_uiState.value.entry?.paper != null) nextOnPaper() != null else nextField() != null
+    val hasNextField: Boolean get() = hasField(1)
 
-    /** The field after the one being typed, on a page that is still in the document. */
-    private fun nextField(): FormField? {
+    val hasPreviousField: Boolean get() = hasField(-1)
+
+    fun openNextField() = goToField(1)
+
+    fun openPreviousField() = goToField(-1)
+
+    private fun hasField(step: Int): Boolean =
+        if (_uiState.value.entry?.paper != null) placeBeside(step) != null else fieldBeside(step) != null
+
+    /** The field after the one being typed, or before it for a [step] of -1, on a page that is still in the document. */
+    private fun fieldBeside(step: Int): FormField? {
         val state = _uiState.value
         val kept = state.pages.map { it.originalIndex }.toSet()
-        return generateSequence(state.entry?.field) { state.form?.after(it.name) }
+        val next = { field: FormField ->
+            if (step > 0) state.form?.after(field.name) else state.form?.before(field.name)
+        }
+        return generateSequence(state.entry?.field) { next(it) }
             .drop(1)
             .firstOrNull { field -> field.widgets.any { !it.isHidden && it.page in kept } }
     }
 
-    /** The next place for text on paper, with its page. */
-    private fun nextOnPaper(): Pair<Int, PaperField>? {
+    /** The same for the places for text on paper, with the place's page. */
+    private fun placeBeside(step: Int): Pair<Int, PaperField>? {
         val state = _uiState.value
         val entry = state.entry ?: return null
-        val pages = state.pages.map { it.originalIndex }.dropWhile { it != entry.widget.page }
-        val places = pages.flatMap { page -> state.paperFields(page).filterNot { it.isSquare }.map { page to it } }
+        val places = state.pages.map { it.originalIndex }
+            .flatMap { page -> state.paperFields(page).filterNot { it.isSquare }.map { page to it } }
         val here = places.indexOf(entry.widget.page to entry.paper)
-        return if (here < 0) null else places.getOrNull(here + 1)
+        return if (here < 0) null else places.getOrNull(here + step)
     }
 
-    fun openNextField() {
-        nextOnPaper()?.let { (page, place) ->
+    private fun goToField(step: Int) {
+        placeBeside(step)?.let { (page, place) ->
             closeEntry()
             openPaper(page, place)
             return
         }
-        val next = nextField()
+        val next = fieldBeside(step)
         closeEntry()
         if (next != null) open(next, next.widgets.first { !it.isHidden })
     }
@@ -492,20 +574,22 @@ class PageEditorViewModel @Inject constructor(
         val generation = renderGeneration
         viewModelScope.launch {
             val width = geometryOf(pageIndex).first
-            val fields = withContext(Dispatchers.Default) { PaperForm(page, width).fields() }
+            val isRightToLeft = session.textSnapshot(pageIndex)?.takeUnless { it.isEmpty }?.isRightToLeft
+            val sheet = withContext(Dispatchers.Default) { PaperForm(page, width).sheet(isRightToLeft) }
             val font = session.printedFont(pageIndex)
             if (generation != renderGeneration) {
                 searched.remove(pageIndex)
                 return@launch
             }
             searched[pageIndex] = font
-            _uiState.update { it.copy(paper = it.paper + (pageIndex to fields)) }
+            _uiState.update { it.copy(paper = it.paper + (pageIndex to sheet)) }
         }
     }
 
     private fun paperStyle(pageIndex: Int, state: PageEditorUiState): PaperStyle {
         val font = searched[pageIndex]?.takeUnless { state.isFontChosen } ?: state.font
-        return PaperStyle(font, state.paperSizePt, state.textColor) { text, size ->
+        val isRightToLeft = state.paper[pageIndex]?.isRightToLeft == true
+        return PaperStyle(font, state.paperSizePt, state.textColor, isRightToLeft) { text, size ->
             fontMatcher.widthOf(font, text, size)
         }
     }
@@ -524,7 +608,11 @@ class PageEditorViewModel @Inject constructor(
             // A square is there to be ticked, whichever of the marks was used last.
             field?.isSquare == true -> mark(pageIndex, field, state.mark ?: FormMark.TICK)
             state.mark != null -> mark(pageIndex, freeSquare(point, state.paperSizePt), state.mark)
-            else -> openPaper(pageIndex, field ?: freePlace(point, geometryOf(pageIndex).first, state.paperSizePt))
+            else -> {
+                val isRightToLeft = state.paper[pageIndex]?.isRightToLeft == true
+                val free = freePlace(point, geometryOf(pageIndex).first, state.paperSizePt, isRightToLeft)
+                openPaper(pageIndex, field ?: free)
+            }
         }
     }
 
@@ -545,7 +633,7 @@ class PageEditorViewModel @Inject constructor(
             maxLength = if (place.isComb) place.cells.size else 0,
             isComb = place.isComb
         )
-        state.copy(entry = FormEntry(field, widget, answer?.value.orEmpty(), place, answer))
+        state.copy(entry = FormEntry(field, widget, answer?.value.orEmpty(), place, answer).withLabel(state))
     }
 
     /** Puts [answer] in place of the one [field] had; null leaves it empty. */
@@ -955,3 +1043,9 @@ val TextPalette: List<Color> = listOf(
 /** A4 in points, for a page whose geometry has not been read yet. */
 private const val A4_WIDTH_PT = 595f
 private const val A4_HEIGHT_PT = 842f
+
+/** How far beside a field its label is looked for. */
+private const val LABEL_REACH_PT = 160f
+
+/** The room kept for a label on a scan, about two words of small print. */
+private const val SCAN_LABEL_PT = 90f

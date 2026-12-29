@@ -2,6 +2,7 @@
 <!-- PDF tools: Fill forms. -->
 <resources>
     <string name="pdf_form_next">다음</string>
+    <string name="pdf_form_previous">이전</string>
     <string name="pdf_form_pick_date">날짜 선택</string>
     <string name="pdf_form_tap_box">칸을 탭해 입력하세요</string>
     <string name="pdf_form_filled_count">%1$d/%2$d 입력됨</string>

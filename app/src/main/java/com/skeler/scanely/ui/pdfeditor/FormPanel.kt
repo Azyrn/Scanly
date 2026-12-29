@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -34,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -50,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentType
@@ -62,7 +65,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.skeler.scanely.R
 import com.skeler.scanely.core.pdfeditor.form.FormDetail
@@ -78,54 +84,86 @@ import java.util.Calendar
 import java.util.TimeZone
 
 /**
- * Types one field of a form, in place of the tools at the bottom of the page editor. The page above
- * zooms to the field meanwhile, so the answer is written next to its question.
+ * Types one field of a form, over the tools at the bottom of the page editor. The page above
+ * zooms to the field meanwhile, so the answer is written next to its question. On a screen that [isLow],
+ * a phone on its side, all of it is one row, or the keyboard would leave nothing of the page.
  */
 @Composable
 fun FormEntryPanel(
     entry: FormEntry,
+    hasPrevious: Boolean,
     hasNext: Boolean,
+    isLow: Boolean,
     onDraft: (String) -> Unit,
+    onPrevious: () -> Unit,
     onNext: () -> Unit,
     onDone: () -> Unit
 ) {
     val field = entry.field
+    val isLeftToRight = LocalLayoutDirection.current == LayoutDirection.Ltr
     val takesTyping = field.type == FormFieldType.TEXT || field.allowsOwnText
-    Column(modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    val isOneRow = isLow && takesTyping
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .imePadding()
+            .padding(horizontal = 16.dp, vertical = if (isLow) 4.dp else 8.dp)
+    ) {
+        // One row for all of it: what the panel doesn't take, the page keeps above the keyboard.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (field.isRequired) "${field.label} *" else field.label,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = onDone) {
-                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.scan_close))
+            if (isOneRow) {
+                FieldText(entry, hasNext, isLow = true, onDraft, onNext, onDone, Modifier.weight(1f))
+            } else {
+                Text(
+                    text = field.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    // On the panel's own side, whichever script the label is in.
+                    textAlign = if (isLeftToRight) TextAlign.Left else TextAlign.Right,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
             }
-        }
-        if (takesTyping) FieldText(entry, hasNext, onDraft, onNext, onDone)
-        if (field.type == FormFieldType.CHOICE) FieldOptions(field, entry.draft, onDraft)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            if (entry.draft.isNotEmpty()) {
-                TextButton(onClick = { onDraft("") }) { Text(stringResource(R.string.id_watermark_clear)) }
-                Spacer(Modifier.weight(1f))
-            }
+            if (!takesTyping && entry.draft.isNotEmpty()) ClearButton { onDraft("") }
             if (hasNext) TextButton(onClick = onDone) { Text(stringResource(R.string.pdf_tool_done)) }
+            IconButton(onClick = onPrevious, enabled = hasPrevious) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = stringResource(R.string.pdf_form_previous)
+                )
+            }
             Button(onClick = if (hasNext) onNext else onDone) {
                 Text(stringResource(if (hasNext) R.string.pdf_form_next else R.string.pdf_tool_done))
             }
         }
+        if (takesTyping && !isOneRow) FieldText(entry, hasNext, isLow = false, onDraft, onNext, onDone)
+        if (field.type == FormFieldType.CHOICE) {
+            val height = when {
+                isOneRow -> 48.dp
+                isLow -> 144.dp
+                else -> 240.dp
+            }
+            FieldOptions(field, entry.draft, onDraft, Modifier.heightIn(max = height))
+        }
     }
+}
+
+private val FormField.title: String get() = if (isRequired) "$label *" else label
+
+@Composable
+private fun ClearButton(onClick: () -> Unit) = IconButton(onClick = onClick) {
+    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.id_watermark_clear))
 }
 
 @Composable
 private fun FieldText(
     entry: FormEntry,
     hasNext: Boolean,
+    isLow: Boolean,
     onDraft: (String) -> Unit,
     onNext: () -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val field = entry.field
     val focus = remember { FocusRequester() }
@@ -138,6 +176,11 @@ private fun FieldText(
     val isMultiline = field.input == FormInput.MULTILINE
     val datePattern = (field.format as? FormFormat.Date)?.pattern
     val detail = field.detail
+    val count: (@Composable () -> Unit)? = if (field.maxLength > 0) {
+        { Text("${text.text.length} / ${field.maxLength}") }
+    } else {
+        null
+    }
     OutlinedTextField(
         value = text,
         onValueChange = { typed ->
@@ -146,26 +189,37 @@ private fun FieldText(
                 onDraft(typed.text)
             }
         },
-        placeholder = datePattern?.let { { Text(it) } },
-        trailingIcon = datePattern?.let {
-            {
-                IconButton(onClick = { showCalendar = true }) {
-                    Icon(Icons.Rounded.CalendarMonth, contentDescription = stringResource(R.string.pdf_form_pick_date))
-                }
-            }
-        },
-        supportingText = if (field.maxLength > 0) {
-            { Text("${text.text.length} / ${field.maxLength}") }
+        textStyle = LocalTextStyle.current.copy(
+            textDirection = if (entry.isRightToLeft) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
+        ),
+        label = if (isLow) {
+            { Text(field.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         } else {
             null
         },
+        placeholder = datePattern?.let { { Text(it) } },
+        trailingIcon = {
+            Row {
+                if (entry.draft.isNotEmpty()) ClearButton { onDraft("") }
+                if (datePattern != null) {
+                    IconButton(onClick = { showCalendar = true }) {
+                        Icon(
+                            Icons.Rounded.CalendarMonth,
+                            contentDescription = stringResource(R.string.pdf_form_pick_date)
+                        )
+                    }
+                }
+            }
+        },
+        suffix = count.takeIf { isLow },
+        supportingText = count.takeUnless { isLow },
         visualTransformation = if (field.input == FormInput.PASSWORD) {
             PasswordVisualTransformation()
         } else {
             VisualTransformation.None
         },
         singleLine = !isMultiline,
-        maxLines = if (isMultiline) MULTILINE_ROWS else 1,
+        maxLines = if (isMultiline && !isLow) MULTILINE_ROWS else 1,
         keyboardOptions = KeyboardOptions(
             capitalization = if (field.input == FormInput.TEXT && detail != FormDetail.EMAIL) {
                 KeyboardCapitalization.Sentences
@@ -180,7 +234,7 @@ private fun FieldText(
             }
         ),
         keyboardActions = KeyboardActions(onNext = { onNext() }, onDone = { onDone() }),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .focusRequester(focus)
             .semantics { detail?.let { contentType = it.contentType } }
@@ -244,9 +298,9 @@ private fun CalendarDialog(onPick: (year: Int, month: Int, day: Int) -> Unit, on
 }
 
 @Composable
-private fun FieldOptions(field: FormField, draft: String, onDraft: (String) -> Unit) {
+private fun FieldOptions(field: FormField, draft: String, onDraft: (String) -> Unit, modifier: Modifier) {
     val chosen = draft.split('\n').filter { it.isNotEmpty() }
-    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)) {
+    LazyColumn(modifier = modifier.fillMaxWidth()) {
         items(field.options) { option ->
             val isChosen = option.value in chosen
             Row(
@@ -294,7 +348,7 @@ fun FormStrip(state: PageEditorUiState, onMark: (FormMark?) -> Unit, onTextSize:
                 )
             }
             else -> {
-                val hasPlaces = state.paper.values.any { it.isNotEmpty() }
+                val hasPlaces = state.paper.values.any { it.fields.isNotEmpty() }
                 Button(onClick = onSave, enabled = state.canUndo) { Text(stringResource(R.string.pdf_tool_save)) }
                 if (!state.canUndo && hasPlaces) Hint(stringResource(R.string.pdf_form_tap_box))
                 MarkChip(state.mark == null, stringResource(R.string.tx_fmt_text)) { onMark(null) }

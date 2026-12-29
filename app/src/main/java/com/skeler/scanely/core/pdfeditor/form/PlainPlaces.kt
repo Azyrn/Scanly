@@ -21,7 +21,8 @@ internal class PlainPlaces(private val page: PaperPage) {
         // Not a sliver left under a paragraph, nor a margin beside one.
         val isRoomy = box.height >= PLAIN_ROOM_PT && (room.spot.isCell || box.width >= PLAIN_LINE_PT)
         val isLine = isRoomy && isUnbroken(room.rule, room.left..room.right) && !isAboveFrame(room)
-        return isLine && !isAfterHeading(room, -1) && !isAfterHeading(room, 1) && !isUnderParagraph(room)
+        val isBesidePrint = isAfterHeading(room, -1) || isAfterHeading(room, 1) || isUnderParagraph(room)
+        return isLine && !isBesidePrint && !page.isTopOfPrint(room.rule, room.left..room.right)
     }
 
     private fun isBlank(square: Rect): Boolean {

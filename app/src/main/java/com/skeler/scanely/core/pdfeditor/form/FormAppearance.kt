@@ -67,7 +67,7 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
         drawBox(canvas, look.widget, width, height)
         when {
             look.field.type.isSwitch -> drawMark(canvas, look, width, height)
-            look.value.isEmpty() && !look.field.isList -> Unit
+            look.value.isEmpty() && !look.field.isList && !look.field.isComb -> Unit
             look.field.isList -> drawList(canvas, look, width, height)
             look.field.isComb -> drawComb(canvas, look, width, height)
             look.field.input == FormInput.MULTILINE -> drawParagraph(canvas, look, width, height)
@@ -137,6 +137,7 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
     private fun drawComb(canvas: Canvas, look: FormLook, width: Float, height: Float) {
         val field = look.field
         val cell = width / field.maxLength
+        drawCombLines(canvas, look, cell, height)
         val paint = paintFor(field).apply { textAlign = Paint.Align.CENTER }
         val wanted = field.style.sizePt.takeIf { it > 0f } ?: AUTO_TEXT_PT
         paint.textSize = min(wanted, (height - 2 * look.widget.frame) / LINE_HEIGHT) * UNITS
@@ -149,6 +150,14 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
                 scaled.drawText(letter, (column + HALF) * cell * UNITS, baseline, paint)
             }
         }
+    }
+
+    /** A framed row of cells has its frame's line between them too, and a new look has to repeat it like the frame. */
+    private fun drawCombLines(canvas: Canvas, look: FormLook, cell: Float, height: Float) {
+        val border = look.widget.borderArgb ?: return
+        if (look.widget.borderWidthPt <= 0f || look.widget.isUnderlined) return
+        val paint = fill(border).apply { strokeWidth = look.widget.borderWidthPt }
+        for (i in 1 until look.field.maxLength) canvas.drawLine(i * cell, 0f, i * cell, height, paint)
     }
 
     /** An open list: its options from the top, moved up when the chosen one would be out of sight. */

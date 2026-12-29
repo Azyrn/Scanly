@@ -2,6 +2,7 @@
 <!-- PDF tools: Fill forms. -->
 <resources>
     <string name="pdf_form_next">Suivant</string>
+    <string name="pdf_form_previous">Précédent</string>
     <string name="pdf_form_pick_date">Date</string>
     <string name="pdf_form_tap_box">Touchez une case</string>
     <string name="pdf_form_filled_count">%1$d sur %2$d faits</string>

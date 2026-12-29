@@ -23,7 +23,7 @@ class PaperFieldsTest {
 
     private fun form() = PaperForm(width, height, 2f) { x, y -> pixels[y * width + x] }
 
-    private fun fields() = form().fields()
+    private fun fields() = form().sheet().fields
 
     private fun ink(columns: IntRange, rows: IntRange) = rows.forEach { y ->
         columns.forEach { x ->
@@ -135,6 +135,20 @@ class PaperFieldsTest {
         val fields = fields()
         assertEquals(fields.single(), fields.nearest(Offset(60f, 43f)))
         assertNull(fields.nearest(Offset(60f, 30f)))
+    }
+
+    @Test
+    fun `on a form read from the right a number starts at the right`() {
+        ink(100..400, 200..201)
+        val arabic = style.copy(isRightToLeft = true)
+        fun write(place: PaperField, text: String) =
+            (place.written(0, text, arabic)!!.marks.single() as PdfEdit.TextBox).box.left
+        // Two characters of five points, two points from the end of the line at 200.
+        assertEquals(188f, write(fields().single(), "45"), 1.5f)
+        assertEquals("Arabic is laid out from the right by itself", 52f, write(fields().single(), "سلا"), 1.5f)
+        val free = freePlace(Offset(120f, 60f), 300f, 10f, isRightToLeft = true)
+        assertEquals(120f, free.box.right, 0f)
+        assertEquals(108f, write(free, "45"), 0.01f)
     }
 
     @Test

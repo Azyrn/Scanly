@@ -101,6 +101,19 @@ internal class PaperPage(val width: Int, val height: Int, val scale: Float, priv
         return if (isSolid || inkUnder < length * PRINT_SHARE) onTop(rule) else null
     }
 
+    /**
+     * Whether [rule] is only the tops of a word in [columns], which run together on a blurred scan. The rest of the
+     * letters hangs from them.
+     */
+    fun isTopOfPrint(rule: Rule, columns: IntRange): Boolean {
+        val stem = 0..px(THICKEST_PT)
+        val stems = columns.filter { x -> stem.all { isInk(x, rule.rowAt(x) + it) } }
+        // A heading's bar hangs from a line too, but at one end of it.
+        val isSpread = stems.isNotEmpty() && stems.last() - stems.first() >= columns.count() * SPREAD_SHARE
+        val letters = 1 + stems.zipWithNext().count { (one, next) -> next > one + 1 }
+        return isSpread && letters >= MIN_LETTERS && stems.size >= columns.count() * HANGING_SHARE
+    }
+
     /** The rows of the ink running from ([x], [y]) to one side, across gaps no wider than a dotted line's. */
     private fun follow(x: Int, y: Int, step: Int): IntArray {
         val widestGap = px(DOT_GAP_PT)
@@ -132,6 +145,9 @@ internal class PaperPage(val width: Int, val height: Int, val scale: Float, priv
         const val THICKEST_PT = 3f
         const val PRINT_SHARE = 0.06f
         const val SOLID_SHARE = 0.9f
+        const val MIN_LETTERS = 4
+        const val HANGING_SHARE = 0.2f
+        const val SPREAD_SHARE = 0.5f
         const val LINE_LIFT_PT = 1.5f
         const val MAX_ROOM_PT = 40f
         const val SIDE_RISE_PT = 8f

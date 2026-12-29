@@ -67,6 +67,16 @@ class PaperForm private constructor(private val page: PaperPage) {
         return found
     }
 
+    /** [fields] with what the page tells about their order. */
+    fun sheetOf(fields: List<PaperField>, knownSide: Boolean? = null): PaperSheet {
+        val side = PaperSide(page)
+        val isRightToLeft = knownSide ?: side.isRightToLeft(fields)
+        val bare = fields.filter { !it.isSquare && side.isBare(it, isRightToLeft == true) }.toSet()
+        val dividers = PaperDividers(page, fields, bare, isRightToLeft == true).find()
+        val sheet = PaperSheet(fields, dividers, isRightToLeft, bare)
+        return sheet.copy(fields = sheet.inReadingOrder(fields))
+    }
+
     private fun plainSpot(x: Int, inkRow: Int, y: Int): PaperSpot? {
         val square = square(x, y)
         if (square != null) return square.takeIf { places.isPlainSquare(it.box) }

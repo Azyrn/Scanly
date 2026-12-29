@@ -2,6 +2,7 @@
 <!-- PDF tools: Fill forms. -->
 <resources>
     <string name="pdf_form_next">Weiter</string>
+    <string name="pdf_form_previous">Zurück</string>
     <string name="pdf_form_pick_date">Datum</string>
     <string name="pdf_form_tap_box">Ein Feld antippen</string>
     <string name="pdf_form_filled_count">%1$d von %2$d fertig</string>

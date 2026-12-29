@@ -26,7 +26,11 @@ data class PageProjection(
     val pageHeightPt: Float,
     val rotation: Int = 0,
     val zoom: Float = 1f,
-    val pan: Offset = Offset.Zero
+    val pan: Offset = Offset.Zero,
+    /** How much of the container's bottom the typing panel and the keyboard hide. */
+    val covered: Float = 0f,
+    /** How much higher the container's top is than usual, while the bar above the page makes room for it. */
+    val raise: Float = 0f
 ) {
     private val quarterTurns: Int = ((rotation / 90) % 4 + 4) % 4
 
@@ -65,16 +69,61 @@ data class PageProjection(
         ((displayHeightPt * scale - containerSize.height) / 2f).coerceAtLeast(0f)
     )
 
-    /** The zoom at which [box] fills most of the width, unless its text would then be larger than needed to read it. */
-    fun zoomTo(box: Rect): Float {
-        val width = if (quarterTurns % 2 == 0) box.width else box.height
-        val height = if (quarterTurns % 2 == 0) box.height else box.width
-        val fill = min(containerSize.width * FOCUS_WIDTH / width, containerSize.height * FOCUS_HEIGHT / height)
-        return (fill / fitScale).coerceIn(1f, max(1f, containerSize.width / (FOCUS_MIN_PAGE_PT * fitScale)))
+    /** The same view of the page in a container without its [raise]. */
+    fun lowered(): PageProjection = resized(-raise).copy(raise = 0f)
+
+    /** The same view of the page in a container [by] px higher at its top. */
+    fun raised(by: Float): PageProjection = resized(by).copy(raise = by)
+
+    private fun resized(more: Float): PageProjection {
+        val other = copy(containerSize = Size(containerSize.width, containerSize.height + more))
+        // The page scales with its container and stays centred in it; undone, every point keeps its place on the screen.
+        return other.copy(zoom = zoom * fitScale / other.fitScale, pan = pan + Offset(0f, more / 2))
     }
 
-    /** The pan that brings [point] to the middle of the canvas. */
-    fun panTo(point: Offset): Offset {
+    /** Where the pan may rest: within [panLimit], and further up by whatever is [covered] so the page's foot can be seen. */
+    fun panRange(): Rect {
+        val limit = panLimit()
+        return Rect(-limit.x, -limit.y - covered, limit.x, limit.y)
+    }
+
+    /** The same view with the page back within its [panRange]. */
+    fun settled(): PageProjection {
+        val range = panRange()
+        return copy(pan = Offset(pan.x.coerceIn(range.left, range.right), pan.y.coerceIn(range.top, range.bottom)))
+    }
+
+    /**
+     * The nearest view to this one in which [box] can be typed into. It moves the page only as far as it takes to
+     * show the box, and keeps a zoom that already reads well, so going from field to field is a short glide. A box
+     * wider than the screen shows the end its text starts from, rather than zooming out and in again for one line.
+     *
+     * [largest] is the zoom it never goes beyond by itself: on a wide screen the page would become huge.
+     */
+    fun closeUpOn(box: Rect, isRightToLeft: Boolean = false, largest: Float = Float.MAX_VALUE): PageProjection {
+        val reading = min(containerSize.width / (READING_WIDTH_PT * fitScale), largest).coerceAtLeast(1f)
+        val near = copy(zoom = if (zoom >= reading * KEPT_ZOOM) zoom else reading)
+        // The box grows where it is, so the page does not swing sideways while it zooms.
+        val grown = near.copy(pan = pan + toCanvas(box).center - near.toCanvas(box).center)
+        val place = grown.toCanvas(box)
+        val margin = containerSize.width * SIDE_MARGIN
+        val visible = containerSize.height - covered
+        val shift = Offset(
+            shiftInto(place.left, place.right, margin, containerSize.width - margin, isEndFirst = isRightToLeft),
+            shiftInto(place.top, place.bottom, visible * BAND_TOP, visible * BAND_BOTTOM)
+        )
+        return grown.copy(pan = grown.pan + shift).settled()
+    }
+
+    /** Page points to canvas pixels, for a whole box. */
+    private fun toCanvas(box: Rect): Rect {
+        val a = toCanvas(box.topLeft)
+        val b = toCanvas(box.bottomRight)
+        return Rect(min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y))
+    }
+
+    /** Page points to canvas pixels. */
+    fun toCanvas(point: Offset): Offset {
         val local = Offset(point.x - pageWidthPt / 2f, point.y - pageHeightPt / 2f)
         val turned = when (quarterTurns) {
             1 -> Offset(-local.y, local.x)
@@ -82,7 +131,7 @@ data class PageProjection(
             3 -> Offset(local.y, -local.x)
             else -> local
         }
-        return turned * -scale
+        return centre + turned * scale
     }
 
     fun clampToPage(point: Offset): Offset = Offset(
@@ -100,8 +149,27 @@ data class PageProjection(
 }
 
 private const val QUARTER_TURN_DEGREES = 90f
-private const val FOCUS_WIDTH = 0.9f
-private const val FOCUS_HEIGHT = 0.6f
 
-/** Never closer than this much of the page across the screen, so a field keeps its label in sight. */
-private const val FOCUS_MIN_PAGE_PT = 260f
+/** The smallest move that brings [start]..[end] into [min]..[max]; what is too long for it shows its start, or its end. */
+private fun shiftInto(start: Float, end: Float, min: Float, max: Float, isEndFirst: Boolean = false): Float {
+    val isTooLong = end - start > max - min
+    return when {
+        isTooLong && isEndFirst -> max - end
+        isTooLong || start < min -> min - start
+        end > max -> max - end
+        else -> 0f
+    }
+}
+
+/** What a field keeps free on each side, as part of the screen's width. */
+private const val SIDE_MARGIN = 0.04f
+
+/** A close-up shows this much of the page across the screen: small print is readable and the label stays in sight. */
+private const val READING_WIDTH_PT = 380f
+
+/** A zoom down to this much of the reading one is left alone. */
+private const val KEPT_ZOOM = 0.7f
+
+/** The part of the visible height a field may rest in: its label above it, the next fields below. */
+private const val BAND_TOP = 0.2f
+private const val BAND_BOTTOM = 0.7f

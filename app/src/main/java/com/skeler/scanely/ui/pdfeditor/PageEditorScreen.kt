@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,16 +85,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,14 +114,19 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.skeler.scanely.R
 import com.skeler.scanely.core.pdfeditor.form.FormMark
@@ -157,7 +166,7 @@ fun PageEditorScreen(startIndex: Int) {
     val activity = LocalActivity.current as ComponentActivity
     val navigator = LocalNavigator.current
     val vm: PageEditorViewModel = hiltViewModel(activity)
-    androidx.compose.runtime.DisposableEffect(vm) {
+    DisposableEffect(vm) {
         onDispose {
             vm.closeEntry()
             vm.clearRenderedPages()
@@ -209,7 +218,19 @@ fun PageEditorScreen(startIndex: Int) {
         val page = state.pages.indexOfFirst { it.originalIndex == entry?.widget?.page }
         if (page >= 0 && page != pagerState.currentPage) pagerState.animateScrollToPage(page)
     }
-    BackHandler(enabled = entry != null) { vm.closeEntry() }
+    val closeUp = remember { FormCloseUp() }
+    LaunchedEffect(entry) { if (entry != null) closeUp.isKept = true }
+    fun finishTyping() {
+        vm.closeEntry()
+        closeUp.isKept = false
+    }
+    BackHandler(enabled = entry != null, onBack = ::finishTyping)
+    val isLow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < LOW_SCREEN
+    // The bar above the page makes room for it while the keyboard takes most of a low screen.
+    val isRaised = isLow && entry != null
+    if (isRaised) StatusBarHidden(activity)
+    var barHeight by remember { mutableIntStateOf(0) }
+    var toolsHeight by remember { mutableIntStateOf(0) }
 
     // The signature comes back from Scanly's own scanner as one cropped page.
     val handBack: ScanHandBackViewModel = hiltViewModel(activity)
@@ -231,50 +252,46 @@ fun PageEditorScreen(startIndex: Int) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(
-                            R.string.pdf_stamp_numbers_format_page_of,
-                            pagerState.currentPage + 1,
-                            pageCount.coerceAtLeast(1)
-                        ),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navigator.back() }) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.pdf_tools_back)
+            if (!isRaised) {
+                TopAppBar(
+                    modifier = Modifier.onSizeChanged { barHeight = it.height },
+                    title = {
+                        Text(
+                            text = stringResource(
+                                R.string.pdf_stamp_numbers_format_page_of,
+                                pagerState.currentPage + 1,
+                                pageCount.coerceAtLeast(1)
+                            ),
+                            style = MaterialTheme.typography.titleMedium
                         )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = vm::undo, enabled = state.canUndo) {
-                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = stringResource(R.string.pe_undo))
-                    }
-                    IconButton(onClick = vm::redo, enabled = state.canRedo) {
-                        Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = stringResource(R.string.pe_redo))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navigator.back() }) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.pdf_tools_back)
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = vm::undo, enabled = state.canUndo) {
+                            Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = stringResource(R.string.pe_undo))
+                        }
+                        IconButton(onClick = vm::redo, enabled = state.canRedo) {
+                            Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = stringResource(R.string.pe_redo))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
                 )
-            )
+            }
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                if (entry != null) {
-                    FormEntryPanel(
-                        entry = entry,
-                        hasNext = vm.hasNextField,
-                        onDraft = vm::setDraft,
-                        onNext = vm::openNextField,
-                        onDone = vm::closeEntry
-                    )
-                    return@Surface
-                }
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.onSizeChanged { toolsHeight = it.height }
+            ) {
                 Column {
                     ToolOptionStrip(
                         state = state,
@@ -323,6 +340,7 @@ fun PageEditorScreen(startIndex: Int) {
             return@Scaffold
         }
 
+        val topPadding = with(LocalDensity.current) { padding.calculateTopPadding().toPx() }
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -349,6 +367,9 @@ fun PageEditorScreen(startIndex: Int) {
                     emptyList()
                 },
                 fields = state.fieldBoxes(page.originalIndex),
+                closeUp = closeUp,
+                raise = if (isRaised) barHeight - topPadding else 0f,
+                isShown = { pagerState.currentPage == position },
                 tool = state.tool,
                 color = state.color,
                 strokeWidthPt = state.strokeWidthPt,
@@ -392,6 +413,29 @@ fun PageEditorScreen(startIndex: Int) {
                     }
                 }
             )
+        }
+    }
+
+    // Over the tools and not in their place: the page would be laid out anew with every step of the keyboard.
+    if (entry != null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier
+                    .heightIn(min = with(LocalDensity.current) { toolsHeight.toDp() })
+                    .onSizeChanged { closeUp.onCover(it.height - toolsHeight) }
+            ) {
+                FormEntryPanel(
+                    entry = entry,
+                    hasPrevious = vm.hasPreviousField,
+                    hasNext = vm.hasNextField,
+                    isLow = isLow,
+                    onDraft = vm::setDraft,
+                    onPrevious = vm::openPreviousField,
+                    onNext = vm::openNextField,
+                    onDone = ::finishTyping
+                )
+            }
         }
     }
 
@@ -559,6 +603,15 @@ private fun TextStyleDialog(
     )
 }
 
+/** The clock and the battery would stand on the page once the bar under them is gone. */
+@Composable
+private fun StatusBarHidden(activity: ComponentActivity) = DisposableEffect(activity) {
+    val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+    bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    bars.hide(WindowInsetsCompat.Type.statusBars())
+    onDispose { bars.show(WindowInsetsCompat.Type.statusBars()) }
+}
+
 private val EditorTool.isDragTool: Boolean
     get() = this == EditorTool.INK ||
         this == EditorTool.HIGHLIGHT ||
@@ -575,6 +628,9 @@ private fun PageSurface(
     markings: List<PdfEdit.Marking>,
     selectionQuads: List<Rect>,
     fields: List<FieldBox>,
+    closeUp: FormCloseUp,
+    raise: Float,
+    isShown: () -> Boolean,
     tool: EditorTool?,
     color: Color,
     strokeWidthPt: Float,
@@ -621,9 +677,15 @@ private fun PageSurface(
             containerSize = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()),
             pageWidthPt = page.widthPt,
             pageHeightPt = page.heightPt,
-            rotation = page.rotation
+            rotation = page.rotation,
+            raise = raise
         )
+        val active = fields.firstOrNull { it.isActive }
         val currentBase by rememberUpdatedState(base)
+        val currentActive by rememberUpdatedState(active)
+        fun held() = currentBase.copy(
+            covered = if (currentActive == null) 0f else closeUp.coverOf(currentBase.containerSize.height)
+        )
         fun current() = viewport.projection(currentBase)
 
         if (bitmap == null) {
@@ -632,8 +694,27 @@ private fun PageSurface(
         }
 
         val image = remember(bitmap) { bitmap.asImageBitmap() }
-        val active = fields.firstOrNull { it.isActive }?.box
-        LaunchedEffect(active, base) { viewport.focus(base, active, GestureDefaults.reducedMotion(context)) }
+        val isOnScreen by rememberUpdatedState(isShown)
+        LaunchedEffect(viewport) {
+            var isClose = false
+            var isNew = true
+            snapshotFlow { Triple(held(), currentActive, closeUp.isKept) }.collect { (held, field, isKept) ->
+                // A page that Next leads to arrives already zoomed.
+                val isAnimated = !isNew && isOnScreen()
+                isNew = false
+                val target = when {
+                    field != null -> {
+                        val largest = min(MAX_ZOOM, with(density) { READING_SCALE.toPx() } / held.fitScale)
+                        viewport.goal(held).closeUpOn(field.view, field.isRightToLeft, largest)
+                    }
+                    !isClose -> return@collect
+                    isKept -> viewport.goal(held).settled()
+                    else -> held
+                }
+                isClose = field != null || isKept
+                viewport.goTo(target, isAnimated)
+            }
+        }
         val fieldTint = MaterialTheme.colorScheme.primary
         val missingTint = MaterialTheme.colorScheme.error
 
@@ -680,11 +761,14 @@ private fun PageSurface(
                         // Clamped like a stroke: a tap in the grey beside the page would otherwise
                         // place text at negative coordinates, off the page and out of sight.
                         onTap = { onTap(current().clamped(it)) },
-                        onTransformStart = { viewport.start(currentBase) },
-                        onTransform = { centroid, panChange, zoomChange, time ->
-                            viewport.transform(currentBase, centroid, panChange, zoomChange, time)
-                        },
-                        onTransformEnd = { viewport.release(currentBase, GestureDefaults.reducedMotion(context)) }
+                        transform = PageTransform(
+                            canDrag = { tool == EditorTool.FORM && viewport.canDrag(held(), it) },
+                            onStart = { viewport.start(held()) },
+                            onTransform = { centroid, panChange, zoomChange, time ->
+                                viewport.transform(held(), centroid, panChange, zoomChange, time)
+                            },
+                            onEnd = { viewport.release(held(), GestureDefaults.reducedMotion(context)) }
+                        )
                     )
                 }
         ) {
@@ -799,7 +883,8 @@ private fun DrawScope.drawShapePreview(points: List<Offset>, color: Color, strok
 /**
  * One finger draws when a tool is armed, two fingers always zoom and pan, and a finger that
  * lands and lifts without travelling is a tap. Splitting on pointer count is what lets the
- * highlighter stay armed while the page can still be zoomed into.
+ * highlighter stay armed while the page can still be zoomed into. While a form is filled in there is
+ * nothing to draw, so one finger moves the page too.
  */
 private suspend fun PointerInputScope.pageGestures(
     drawing: Boolean,
@@ -807,13 +892,11 @@ private suspend fun PointerInputScope.pageGestures(
     onStrokeMove: (Offset) -> Unit,
     onStrokeEnd: () -> Unit,
     onTap: (Offset) -> Unit,
-    onTransformStart: () -> Unit,
-    onTransform: (centroid: Offset, pan: Offset, zoom: Float, timeMillis: Long) -> Unit,
-    onTransformEnd: () -> Unit
+    transform: PageTransform
 ) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
-    val transform = PageTransform(onTransformStart, onTransform, onTransformEnd)
-    val gesture = PageGesture(drawing, down.position, onStrokeStart, onStrokeMove, onStrokeEnd, onTap, transform)
+    val slop = viewConfiguration.touchSlop
+    val gesture = PageGesture(drawing, down.position, slop, onStrokeStart, onStrokeMove, onStrokeEnd, onTap, transform)
     do {
         val fingersDown = gesture.onEvent(awaitPointerEvent())
     } while (fingersDown)
@@ -824,6 +907,7 @@ private suspend fun PointerInputScope.pageGestures(
 private class PageGesture(
     private val drawing: Boolean,
     private val downPosition: Offset,
+    private val dragSlop: Float,
     private val onStrokeStart: (Offset) -> Unit,
     private val onStrokeMove: (Offset) -> Unit,
     private val onStrokeEnd: () -> Unit,
@@ -832,6 +916,9 @@ private class PageGesture(
 ) {
     private var stroking = false
     private var transforming = false
+
+    /** Whether one finger moves the page; null until it has gone far enough to tell. */
+    private var dragging: Boolean? = null
     private var travelled = 0f
 
     /** Handles one pointer event; false once every finger has lifted. */
@@ -852,6 +939,10 @@ private class PageGesture(
         }
         if (!transforming) transform.onStart()
         transforming = true
+        move(event)
+    }
+
+    private fun move(event: PointerEvent) {
         val time = event.changes.firstOrNull()?.uptimeMillis ?: 0L
         transform.onTransform(event.calculateCentroid(), event.calculatePan(), event.calculateZoom(), time)
         event.changes.forEach { it.consume() }
@@ -861,7 +952,10 @@ private class PageGesture(
         val change = event.changes.firstOrNull { it.pressed } ?: return
         if (!change.positionChanged()) return
         travelled += (change.position - change.previousPosition).getDistance()
-        if (!drawing) return
+        if (!drawing) {
+            drag(event, change.position - downPosition)
+            return
+        }
 
         if (!stroking) {
             stroking = true
@@ -871,17 +965,26 @@ private class PageGesture(
         change.consume()
     }
 
+    private fun drag(event: PointerEvent, distance: Offset) {
+        if (dragging == null && travelled >= dragSlop) {
+            dragging = transform.canDrag(distance)
+            if (dragging == true) transform.onStart()
+        }
+        if (dragging == true) move(event)
+    }
+
     fun finish() {
         when {
             stroking -> onStrokeEnd()
-            transforming -> transform.onEnd()
+            transforming || dragging == true -> transform.onEnd()
             travelled < TAP_SLOP_PX -> onTap(downPosition)
         }
     }
 }
 
-/** The two-finger half of [pageGestures]: start, each event, and release of a pinch. */
+/** The half of [pageGestures] that moves the page: start, each event, and release of a pinch or a one-finger drag. */
 private class PageTransform(
+    val canDrag: (Offset) -> Boolean,
     val onStart: () -> Unit,
     val onTransform: (centroid: Offset, pan: Offset, zoom: Float, timeMillis: Long) -> Unit,
     val onEnd: () -> Unit
@@ -1323,6 +1426,12 @@ internal suspend fun decodeBitmap(context: android.content.Context, uri: Uri): B
 }
 
 private const val MAX_ZOOM = 6f
+
+/** A screen lower than this is a phone on its side. */
+private val LOW_SCREEN = 480.dp
+
+/** The largest a point of the page is shown when a field is zoomed to, however wide the screen. */
+private val READING_SCALE = 1.5.dp
 private const val TAP_SLOP_PX = 14f
 private const val TEXT_BOX_WIDTH_PT = 220f
 private const val TEXT_BOX_LINES = 3f

@@ -136,9 +136,14 @@ data class PdfForm(
             ?.first
 
     /** The next field to type into after [name], in the order the pages list their boxes. */
-    fun after(name: String): FormField? {
+    fun after(name: String): FormField? = beside(name, 1)
+
+    /** The field to type into that comes before [name]. */
+    fun before(name: String): FormField? = beside(name, -1)
+
+    private fun beside(name: String, step: Int): FormField? {
         val typed = fillable.filter { it.takesText }
-        return typed.getOrNull(typed.indexOfFirst { it.name == name } + 1)
+        return typed.indexOfFirst { it.name == name }.takeIf { it >= 0 }?.let { typed.getOrNull(it + step) }
     }
 
     companion object {

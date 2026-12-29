@@ -24,6 +24,7 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF.svg?logo=kotlin&logoColor=white)](#tech-stack)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4.svg?logo=jetpackcompose&logoColor=white)](#tech-stack)
+[![Telegram](https://img.shields.io/badge/Telegram-ScanlyOCR-26A5E4.svg?logo=telegram&logoColor=white)](https://telegram.me/ScanlyOCR)
 
 </div>
 

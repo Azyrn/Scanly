@@ -34,7 +34,8 @@ class FormFiller @Inject constructor(private val appearance: FormAppearance) {
 
     /**
      * Writes [input] to [output] with [values] in its fields, by field name. [lock] turns every field into
-     * page content. With [onlyPage] the result is that page alone, which is what a preview needs.
+     * page content. With [onlyPage] the result is that page alone, which is what a preview needs. [styles] says how
+     * the text of a box looks where that is not left to the form.
      */
     @Suppress("LongParameterList")
     suspend fun fill(
@@ -45,12 +46,14 @@ class FormFiller @Inject constructor(private val appearance: FormAppearance) {
         password: String = "",
         lock: Boolean = false,
         onlyPage: Int? = null,
-        form: PdfForm? = null
+        form: PdfForm? = null,
+        styles: Map<FormWidget, FormTextStyle> = emptyMap()
     ): QpdfResult = withContext(Dispatchers.IO) {
         val current = form ?: read(input, password) ?: PdfForm(emptyList())
         val filled = current.withTotals(values)
         val (shown, hidden) = current.revealed(filled).toList().partition { it.second }
         val looks = current.looksFor(filled).filter { onlyPage == null || it.widget.page == onlyPage }
+            .map { it.copy(style = styles[it.widget] ?: it.style) }
         val drawings = File(workspace, "looks.pdf")
         try {
             if (looks.isNotEmpty()) appearance.compose(looks, drawings)

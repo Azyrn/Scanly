@@ -8,11 +8,11 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color as Compose
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skeler.scanely.core.pdfeditor.engine.OverlayComposer
 import com.skeler.scanely.core.pdfeditor.engine.PageGeometry
+import com.skeler.scanely.core.pdfeditor.engine.PageText
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
@@ -23,9 +23,11 @@ import com.skeler.scanely.core.pdfeditor.form.FormFiller
 import com.skeler.scanely.core.pdfeditor.form.FormInput
 import com.skeler.scanely.core.pdfeditor.form.PaperForm
 import com.skeler.scanely.core.pdfeditor.form.PdfForm
+import com.skeler.scanely.core.pdfeditor.form.PrintFace
 import com.skeler.scanely.core.pdfeditor.form.onState
 import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
+import com.skeler.scanely.core.pdfeditor.stamp.StampPress
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -37,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import kotlin.math.tan
+import androidx.compose.ui.graphics.Color as Compose
 
 /** Values typed into a PDF form must be stored in its fields and drawn where the fields are. */
 @RunWith(AndroidJUnit4::class)
@@ -44,7 +47,7 @@ class FormFillTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dir = File(context.cacheDir, "form-fill-test").apply { mkdirs() }
-    private val filler = FormFiller(FormAppearance(context))
+    private val filler = FormFiller(FormAppearance(PageText(context)))
     private val reader = PdfPageReader(context)
     private val blank by lazy { File(dir, "form.pdf").apply { writeText(FORM) } }
 
@@ -174,9 +177,9 @@ class FormFillTest {
     fun textWrittenOnPaperKeepsTheSpacingOfItsFont() = runBlocking {
         val text = "Illinois will fill it in"
         val size = 7f
-        val overlay = OverlayComposer(context).compose(
+        val overlay = OverlayComposer(PageText(context), StampPress(context)).compose(
             listOf(PageGeometry(300f, 400f)),
-            mapOf(0 to listOf(PdfEdit.TextBox(0, Rect(20f, 40f, 280f, 50f), text, OfficialFont.SANS, size, Compose.Black, 48f))),
+            mapOf(0 to listOf(PdfEdit.TextBox(0, Rect(20f, 40f, 280f, 50f), text, PrintFace(), size, Compose.Black, 48f))),
             emptyMap(),
             File(dir, "overlay.pdf")
         )!!
@@ -302,7 +305,6 @@ class FormFillTest {
                 val image = PaperForm(scan, pages[page].widthPt)
                 val turn = Matrix().apply { setRotate(tilt, pages[page].widthPt / 2, pages[page].heightPt / 2) }
                 fun onScan(x: Float, y: Float) = floatArrayOf(x, y).also(turn::mapPoints).let { (a, b) -> Offset(a, b) }
-                val font = reader.printedFont(paper, page) ?: OfficialFont.SANS
                 form.fillable.filter { it.type == FormFieldType.TEXT && it.input != FormInput.MULTILINE && !it.isComb }
                     .flatMap { field -> field.widgets.filter { it.page == page && !it.isHidden }.map { field to it.box } }
                     .mapNotNull { (field, box) ->
@@ -324,11 +326,11 @@ class FormFillTest {
                         )
                         PdfEdit.TextBox(
                             page, Rect(spot.box.left + 2, line.baselinePt - 9, spot.box.right, line.baselinePt + 3),
-                            sample(field, form).ifEmpty { "x" }, font, line.sizePt, Compose.Black, line.baselinePt, spot.tiltDegrees, true
+                            sample(field, form).ifEmpty { "x" }, PrintFace(), line.sizePt, Compose.Black, line.baselinePt, spot.tiltDegrees, true
                         )
                     }
             }
-            val overlay = OverlayComposer(context).compose(pages, written, emptyMap(), File(dir, "overlay.pdf"))!!
+            val overlay = OverlayComposer(PageText(context), StampPress(context)).compose(pages, written, emptyMap(), File(dir, "overlay.pdf"))!!
             overlay.copyTo(File(out, "${file.nameWithoutExtension}-paper-over.pdf"), overwrite = true)
             paper.copyTo(File(out, "${file.nameWithoutExtension}-paper.pdf"), overwrite = true)
         }

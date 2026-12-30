@@ -6,6 +6,8 @@
  */
 package com.skeler.scanely.core.pdfeditor.model
 
+import com.skeler.scanely.core.pdfeditor.form.FormTextStyle
+import com.skeler.scanely.core.pdfeditor.form.FormWidget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +47,9 @@ class EditSession {
 
     /** Rewrites the whole list at once, for edits that touch several entries — the eraser does. */
     fun replaceAll(transform: (List<PdfEdit>) -> List<PdfEdit>) = mutate(transform)
+
+    /** Corrects what is staged, for what the user did not do: there is nothing to undo about it. */
+    fun amend(transform: (List<PdfEdit>) -> List<PdfEdit>) = publish(transform(_stack.value.applied))
 
     /**
      * Collapses everything until [endGesture] into one undo step.
@@ -96,6 +101,7 @@ class EditSession {
             structural = applied.filterIsInstance<PdfEdit.Structural>(),
             markings = applied.filterIsInstance<PdfEdit.Marking>().groupBy { it.pageIndex },
             fields = applied.fieldValues(),
+            looks = applied.fieldLooks(),
             lockForm = PdfEdit.LockForm in applied
         )
     }
@@ -131,6 +137,10 @@ data class EditPlan(
     val markings: Map<Int, List<PdfEdit.Marking>>,
     /** Form fields by name, with the value each is to hold. */
     val fields: Map<String, String> = emptyMap(),
+    /** What was chosen for the text of each of those fields. */
+    val looks: Map<String, TypedLook> = emptyMap(),
+    /** How that text is drawn in each of their boxes, once the page around them has been read. */
+    val styles: Map<FormWidget, FormTextStyle> = emptyMap(),
     val lockForm: Boolean = false
 ) {
     val isEmpty: Boolean
@@ -140,3 +150,7 @@ data class EditPlan(
 /** What the staged edits put in the form's fields; a later value for a field replaces the earlier one. */
 fun List<PdfEdit>.fieldValues(): Map<String, String> =
     filterIsInstance<PdfEdit.FillField>().associate { it.name to it.value }
+
+/** What was chosen for the text in the form's fields, for every field that was typed into. */
+fun List<PdfEdit>.fieldLooks(): Map<String, TypedLook> =
+    filterIsInstance<PdfEdit.FillField>().associate { it.name to it.look }

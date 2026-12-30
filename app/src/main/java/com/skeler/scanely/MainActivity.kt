@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.view.Choreographer
 import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,6 +45,7 @@ import com.skeler.scanely.ui.theme.ScanelyTheme
 import com.skeler.scanely.ui.theme.applySystemBarIcons
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -189,6 +191,20 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    /**
+     * Android can lose the frame Compose asks for as the activity comes back from another one, such as a file
+     * picker: the request stays queued with no vsync scheduled for it, and the screen stands still until it is
+     * touched (Galaxy, Android 16, 2026-12-29). Any later request brings the queued one along.
+     */
+    private fun releaseLostFrame() {
+        lifecycleScope.launch {
+            repeat(FRAME_REQUESTS) {
+                delay(FRAME_REQUEST_GAP_MS)
+                Choreographer.getInstance().postFrameCallback { }
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.chatToOpen()?.let { chatToOpen.value = it }
@@ -197,10 +213,14 @@ class MainActivity : ComponentActivity() {
     /** Refreshes entitlement after a license may have changed while the app was backgrounded. */
     override fun onResume() {
         super.onResume()
+        releaseLostFrame()
         licenseRepository.refresh()
     }
 
     companion object {
+        private const val FRAME_REQUESTS = 5
+        private const val FRAME_REQUEST_GAP_MS = 100L
+
         @JvmStatic
         private var processHasHostedActivity = false
 

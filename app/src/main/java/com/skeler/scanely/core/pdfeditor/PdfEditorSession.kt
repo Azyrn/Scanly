@@ -10,6 +10,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
+import androidx.compose.ui.geometry.Rect
 import com.skeler.scanely.R
 import com.skeler.scanely.core.common.UriNames
 import com.skeler.scanely.core.pdfeditor.engine.CompressionSettings
@@ -22,12 +23,16 @@ import com.skeler.scanely.core.pdfeditor.engine.PdfMetadata
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
 import com.skeler.scanely.core.pdfeditor.engine.QpdfResult
+import com.skeler.scanely.core.pdfeditor.form.DocumentPrint
 import com.skeler.scanely.core.pdfeditor.form.FormFiller
+import com.skeler.scanely.core.pdfeditor.form.PagePrint
 import com.skeler.scanely.core.pdfeditor.form.PdfForm
+import com.skeler.scanely.core.pdfeditor.form.PrintReader
 import com.skeler.scanely.core.pdfeditor.form.withTotals
 import com.skeler.scanely.core.pdfeditor.model.EditSession
-import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
+import com.skeler.scanely.core.pdfeditor.model.TypedLook
+import com.skeler.scanely.core.pdfeditor.model.fieldLooks
 import com.skeler.scanely.core.pdfeditor.model.fieldValues
 import com.skeler.scanely.core.pdfeditor.signature.PdfSigner
 import com.skeler.scanely.core.pdfeditor.signature.SignRequest
@@ -129,7 +134,8 @@ class PdfEditorSession @Inject constructor(
     private val qpdf: QpdfEngine,
     private val engine: PdfEditorEngine,
     private val signer: PdfSigner,
-    private val formFiller: FormFiller
+    private val formFiller: FormFiller,
+    private val printReader: PrintReader
 ) {
     /** A saved or signed file still to reach Downloads; see [ExportRetry]. */
     internal val exportRetry = ExportRetry()
@@ -142,6 +148,9 @@ class PdfEditorSession @Inject constructor(
     /** The open document's form; null without one. Set before [document], so both arrive together. */
     var form: PdfForm? = null
         private set
+
+    /** How the open document is printed; replaced together with it. */
+    private var print: DocumentPrint? = null
 
     /** Bumped whenever the working file is replaced, so cached renders can be dropped. */
     private val _revision = MutableStateFlow(0)
@@ -217,6 +226,7 @@ class PdfEditorSession @Inject constructor(
         stamps.clear()
         pending = null
         form = null
+        print = null
         _document.value = null
         _revision.update { it + 1 }
         runCatching { workspace.deleteRecursively() }
@@ -256,7 +266,8 @@ class PdfEditorSession @Inject constructor(
                 password = current.password,
                 lock = true,
                 onlyPage = pageIndex,
-                form = form
+                form = form,
+                styles = print?.stylesFor(form, edits.plan(), pageIndex).orEmpty()
             )
             if (filled is QpdfResult.Ok) pageReader.renderPage(page, 0, targetWidthPx, current.password) else null
         } finally {
@@ -274,9 +285,9 @@ class PdfEditorSession @Inject constructor(
         return snapshot
     }
 
-    /** The font page [pageIndex] is printed in; null for a scan. */
-    suspend fun printedFont(pageIndex: Int): OfficialFont? =
-        _document.value?.let { pageReader.printedFont(it.file, pageIndex, it.password) }
+    /** How page [pageIndex] is printed around [box]. */
+    suspend fun printNear(pageIndex: Int, box: Rect): PagePrint =
+        print?.near(pageIndex, box) ?: PagePrint(emptyList())
 
     suspend fun metadata(): PdfMetadata? {
         val current = _document.value ?: return null
@@ -349,7 +360,7 @@ class PdfEditorSession @Inject constructor(
      */
     suspend fun stageMerge(uri: Uri, password: String = ""): StageMergeResult = withContext(Dispatchers.IO) {
         val target = File(workspace, "merge-${System.nanoTime()}.pdf")
-        if (!copyInto(uri, target)) return@withContext StageMergeResult.Unreadable
+        if (!context.copyInto(uri, target)) return@withContext StageMergeResult.Unreadable
 
         val state = qpdf.encryptionState(target, password)
         val staged = when (state) {
@@ -375,16 +386,6 @@ class PdfEditorSession @Inject constructor(
         }
         val name = UriNames.displayName(context, uri) ?: staged.name
         return StageMergeResult.Staged(MergeCandidate(staged.absolutePath, name, pages))
-    }
-
-    private fun copyInto(uri: Uri, target: File): Boolean {
-        val copied = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                target.outputStream().use { input.copyTo(it) }
-            } ?: error("Unable to read $uri")
-        }
-        if (copied.isFailure) target.delete()
-        return copied.isSuccess
     }
 
     /** Replaces [source] with an unencrypted copy; null when the password didn't decrypt it. */
@@ -438,9 +439,11 @@ class PdfEditorSession @Inject constructor(
     suspend fun applyEdits(): PdfEditResult {
         val current = _document.value ?: return PdfEditResult.Failed(context.getString(R.string.pe_err_no_document))
         val output = File(workspace, "edited.pdf")
+        val staged = edits.plan()
+        val plan = form?.let { staged.copy(styles = print?.stylesFor(it, staged).orEmpty()) } ?: staged
         return engine.apply(
             source = current.file,
-            plan = edits.plan(),
+            plan = plan,
             output = output,
             password = current.password,
             stampBitmaps = stamps.toMap()
@@ -472,6 +475,7 @@ class PdfEditorSession @Inject constructor(
         // Closed, or another file opened, while this one was being read.
         coroutineContext.ensureActive()
         form = foundForm
+        print = DocumentPrint(printReader, file, password, geometries.map { Rect(0f, 0f, it.widthPt, it.heightPt) })
         _document.value = OpenPdf(
             file = file,
             displayName = displayName,
@@ -491,4 +495,20 @@ private fun isCloser(probe: CompressionResult, best: CompressionResult, targetBy
     val hit = probe.bytes <= targetBytes
     val bestHit = best.bytes <= targetBytes
     return if (hit) !bestHit || probe.bytes > best.bytes else !bestHit && probe.bytes < best.bytes
+}
+
+/** What is typed on page [pageIndex] and how it is to look, for telling whether the page has to be drawn again. */
+fun PdfEditorSession.fillsOn(pageIndex: Int): List<PdfEdit.FillField> {
+    val looks = edits.stack.value.applied.fieldLooks()
+    return typedOn(pageIndex).map { (name, value) -> PdfEdit.FillField(name, value, looks[name] ?: TypedLook()) }
+}
+
+private fun Context.copyInto(uri: Uri, target: File): Boolean {
+    val copied = runCatching {
+        contentResolver.openInputStream(uri)?.use { input ->
+            target.outputStream().use { input.copyTo(it) }
+        } ?: error("Unable to read $uri")
+    }
+    if (copied.isFailure) target.delete()
+    return copied.isSuccess
 }

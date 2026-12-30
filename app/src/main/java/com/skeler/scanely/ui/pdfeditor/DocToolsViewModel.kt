@@ -36,7 +36,7 @@ import com.skeler.scanely.core.pdfeditor.signature.SignatureInfo
 import com.skeler.scanely.core.pdfeditor.signature.SignatureStore
 import com.skeler.scanely.core.pdfeditor.signature.SignatureValidator
 import com.skeler.scanely.core.pdfeditor.signature.SigningIdentity
-import com.skeler.scanely.core.pdfeditor.signature.StoredSignature
+import com.skeler.scanely.core.pdfeditor.signature.StoredPicture
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -150,7 +150,7 @@ data class DocToolsUiState(
     val signatures: List<SignatureInfo> = emptyList(),
     val hasValidated: Boolean = false,
     val isValidating: Boolean = false,
-    val storedSignatures: List<StoredSignature> = emptyList(),
+    val storedSignatures: List<StoredPicture> = emptyList(),
     val signing: SigningState = SigningState(),
     val savedUri: Uri? = null,
     val message: String? = null
@@ -215,7 +215,7 @@ class DocToolsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            signatureStore.signatures.collect { stored ->
+            signatureStore.pictures.collect { stored ->
                 _uiState.update { it.copy(storedSignatures = stored) }
                 stored.forEach { entry ->
                     if (entry.id !in _signatureBitmaps.value) {
@@ -566,7 +566,7 @@ class DocToolsViewModel @Inject constructor(
 
     fun consumeSaved() = _uiState.update { it.copy(savedUri = null) }
 
-    fun deleteStoredSignature(id: String) {
+    fun deleteStoredPicture(id: String) {
         viewModelScope.launch {
             signatureStore.delete(id)
             _signatureBitmaps.update { it - id }

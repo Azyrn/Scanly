@@ -1,17 +1,24 @@
 package com.skeler.scanely.core.pdfeditor
 
-import com.skeler.scanely.core.pdftools.ToolWorkspace
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.skeler.scanely.core.ocr.paddle.PaddleLineReader
+import com.skeler.scanely.core.ocr.paddle.PaddleModelStore
+import com.skeler.scanely.core.ocr.paddle.PaddleOcrEngine
 import com.skeler.scanely.core.pdfeditor.engine.OverlayComposer
+import com.skeler.scanely.core.pdfeditor.engine.PageText
 import com.skeler.scanely.core.pdfeditor.engine.PdfEditorEngine
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
-import com.skeler.scanely.core.pdfeditor.signature.PdfSigner
 import com.skeler.scanely.core.pdfeditor.form.FormAppearance
 import com.skeler.scanely.core.pdfeditor.form.FormFiller
+import com.skeler.scanely.core.pdfeditor.form.PrintReader
+import com.skeler.scanely.core.pdfeditor.signature.PdfSigner
+import com.skeler.scanely.core.pdfeditor.stamp.StampPress
+import com.skeler.scanely.core.pdftools.ToolWorkspace
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,9 +47,10 @@ class PdfOpenFailureTest {
             context,
             reader,
             qpdf,
-            PdfEditorEngine(qpdf, OverlayComposer(context), reader, FormFiller(FormAppearance(context)), dagger.Lazy { ToolWorkspace(context) }, context),
+            PdfEditorEngine(qpdf, OverlayComposer(PageText(context), StampPress(context)), reader, FormFiller(FormAppearance(PageText(context))), dagger.Lazy { ToolWorkspace(context) }, context),
             PdfSigner(context),
-            FormFiller(FormAppearance(context))
+            FormFiller(FormAppearance(PageText(context))),
+            PrintReader(reader, PaddleLineReader(PaddleOcrEngine(context, PaddleModelStore(context, dagger.Lazy { OkHttpClient() }))), PageText(context))
         )
     }
 

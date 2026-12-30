@@ -11,10 +11,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.core.graphics.createBitmap
-import com.skeler.scanely.core.pdfeditor.form.printedFont
-import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.legere.pdfiumandroid.PdfiumCore
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +48,17 @@ data class PdfMetadata(
             "Created" to creationDate,
             "Modified" to modifiedDate
         ).filter { it.second.isNotBlank() }
+}
+
+/** Where a page's own coordinates (from the bottom left, before it is cropped or turned) are on the page as shown. */
+class PageTurn(private val origin: Offset, private val right: Offset, private val up: Offset) {
+    fun shown(x: Float, y: Float): Offset = origin + right * x + up * y
+
+    fun shown(left: Float, bottom: Float, right: Float, top: Float): Rect {
+        val a = shown(left, bottom)
+        val b = shown(right, top)
+        return Rect(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y))
+    }
 }
 
 /**
@@ -235,12 +245,35 @@ class PdfPageReader @Inject constructor(
             if (count <= 0) null else layer.textIn(0..count - 1)
         }
 
-    /** The font the page is printed in; null for a scan. */
-    suspend fun printedFont(file: File, pageIndex: Int, password: String = ""): OfficialFont? =
-        withContext(Dispatchers.IO) {
+    /** The page's characters, and where its own coordinates are on the page as shown; null when unreadable. */
+    suspend fun print(file: File, pageIndex: Int, password: String = ""): Pair<List<PdfiumChar>, PageTurn>? {
+        val turn = withDocument(file, password) { it.openPage(pageIndex)?.use(::turnOf) } ?: return null
+        return withContext(Dispatchers.IO) {
             runCatching { PdfiumLayer.open(context, file, password)?.use { it.readPage(pageIndex) } }
                 .onFailure { Log.w(TAG, "Unreadable print", it) }
-                .getOrNull()?.let { printedFont(it.chars) }
+                .getOrNull()?.let { it.chars to turn }
+        }
+    }
+
+    /** The part [box] of a page, in points of the page as shown, at [scale] pixels a point. */
+    suspend fun renderPart(file: File, pageIndex: Int, password: String, box: Rect, scale: Float): Bitmap? =
+        withDocument(file, password) { document ->
+            document.openPage(pageIndex)?.use { page ->
+                val width = (box.width * scale).roundToInt().coerceAtLeast(1)
+                val height = (box.height * scale).roundToInt().coerceAtLeast(1)
+                createBitmap(width, height).apply {
+                    eraseColor(Color.WHITE)
+                    page.renderPageBitmap(
+                        this,
+                        -(box.left * scale).roundToInt(),
+                        -(box.top * scale).roundToInt(),
+                        (page.getPageWidthPoint() * scale).roundToInt(),
+                        (page.getPageHeightPoint() * scale).roundToInt(),
+                        renderAnnot = false,
+                        textMask = false
+                    )
+                }
+            }
         }
 
     internal companion object {
@@ -273,6 +306,8 @@ class PdfPageReader @Inject constructor(
          * draw too large bitmap") and the size PDF to JPG already caps a page at.
          */
         private const val MAX_RENDER_PIXELS = 16_000_000.0
+        private const val TURN_UNITS = 100
+        private const val TURN_REACH = 500f
     }
 
     private suspend fun <T> withDocument(
@@ -286,6 +321,17 @@ class PdfPageReader @Inject constructor(
             Log.w(TAG, "Could not read ${file.name}", e)
             null
         }
+    }
+
+    private fun turnOf(page: io.legere.pdfiumandroid.PdfPage): PageTurn {
+        // The points come back as whole numbers, so they are asked for on a page many times as large.
+        val width = page.getPageWidthPoint() * TURN_UNITS
+        val height = page.getPageHeightPoint() * TURN_UNITS
+        fun shown(x: Double, y: Double) = page.mapPageCoordsToDevice(0, 0, width, height, 0, x, y)
+            .let { Offset(it.x.toFloat() / TURN_UNITS, it.y.toFloat() / TURN_UNITS) }
+        val origin = shown(0.0, 0.0)
+        val reach = TURN_REACH.toDouble()
+        return PageTurn(origin, (shown(reach, 0.0) - origin) / TURN_REACH, (shown(0.0, reach) - origin) / TURN_REACH)
     }
 
     /** An open document with the descriptor it reads from. */

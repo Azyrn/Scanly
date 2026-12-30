@@ -246,6 +246,12 @@
     <string name="pe_tool_text">Texto</string>
     <string name="pe_tool_fill">Rellenar</string>
     <string name="pe_tool_sign">Firmar</string>
+    <string name="pe_tool_stamp">Sello</string>
+    <string name="pe_stamp_import">Añadir un sello de tus fotos</string>
+    <string name="pe_stamp_remove_white">Quitar el fondo blanco</string>
+    <string name="pe_stamp_delete">Eliminar sello</string>
+    <string name="pe_stamp_unreadable">No se puede abrir la foto.</string>
+    <string name="pe_stamp_save_failed">No se guardó el sello.</string>
     <string name="pe_tool_shapes">Formas</string>
     <string name="pe_tool_retype">Editar</string>
     <string name="pe_tool_insert">Insertar</string>

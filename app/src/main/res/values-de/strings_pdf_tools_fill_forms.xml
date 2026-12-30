@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">Felder bleiben, Antworten sind änderbar.</string>
     <string name="pdf_form_save_locked">Nicht änderbar</string>
     <string name="pdf_form_save_locked_detail">Antworten werden fester Teil der Seite.</string>
+    <string name="pdf_form_font">Schrift und Größe</string>
+    <string name="pdf_form_font_auto">Auto</string>
 </resources>

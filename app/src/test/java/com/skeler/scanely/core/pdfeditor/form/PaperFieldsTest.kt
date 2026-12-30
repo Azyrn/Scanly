@@ -3,7 +3,7 @@ package com.skeler.scanely.core.pdfeditor.form
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import com.skeler.scanely.core.pdfeditor.model.OfficialFont
+import androidx.compose.ui.graphics.toArgb
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import com.skeler.scanely.core.pdfeditor.model.eraseWith
 import org.junit.Assert.assertEquals
@@ -20,7 +20,7 @@ class PaperFieldsTest {
     private val height = 400
     private val pixels = IntArray(width * height) { 255 }
     private var lean = 0f
-    private val style = PaperStyle(OfficialFont.SANS, 10f, Color.Black) { text, size -> text.length * size / 2 }
+    private val style = PaperStyle(FormTextStyle(PrintFace(), 10f, Color.Black.toArgb())) { text, size -> text.length * size / 2 }
 
     private fun form() = PaperForm(width, height, 2f) { x, y -> pixels[y * width + x] }
 
@@ -170,5 +170,19 @@ class PaperFieldsTest {
         val mark = freeSquare(Offset(40f, 60f), 10f).marked(0, FormMark.TICK, Color.Black)
         assertNotNull(mark.eraseWith(Offset(40f, 62f), 5f))
         assertTrue(mark.field.box.contains(Offset(40f, 60f)))
+    }
+
+    @Test
+    fun `an answer in a tall cell starts at its top and takes more lines, smaller only when they run out`() {
+        val cell = PaperField(PaperSpot(Rect(100f, 100f, 200f, 140f), isSquare = false, isCell = true))
+        fun lineOf(text: String) = cell.written(0, text, style)!!.marks.single() as PdfEdit.TextBox
+        val short = lineOf("Rabat")
+        assertEquals(100f + 11.7f, short.baselinePt!!, 0.01f)
+        assertTrue(short.isBlock)
+        // Three lines of 19 letters each.
+        assertEquals(10f, lineOf("x".repeat(50)).sizePt, 0f)
+        assertTrue(lineOf("x".repeat(120)).sizePt < 10f)
+        assertTrue(cell.isTall)
+        assertTrue(!PaperField(PaperSpot(Rect(0f, 0f, 90f, 14f), isSquare = false, isCell = true)).isTall)
     }
 }

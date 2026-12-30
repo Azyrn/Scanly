@@ -19,6 +19,9 @@ data class PaperField(val cells: List<PaperSpot>) {
 
     val isSquare: Boolean get() = cells.size == 1 && cells.first().isSquare
     val isComb: Boolean get() = cells.size > 1
+
+    /** Whether an answer in small print can take several lines. */
+    val isTall: Boolean get() = !isComb && !isSquare && cells.first().isRoomFor(0f)
     val box: Rect
         get() = Rect(
             cells.minOf { it.box.left },

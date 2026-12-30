@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">تبقى الخانات ويمكن تعديل الإجابات لاحقًا.</string>
     <string name="pdf_form_save_locked">لا يمكن تعديله</string>
     <string name="pdf_form_save_locked_detail">تصبح الإجابات جزءًا من الصفحة ولا تُعدّل.</string>
+    <string name="pdf_form_font">الخط والحجم</string>
+    <string name="pdf_form_font_auto">تلقائي</string>
 </resources>

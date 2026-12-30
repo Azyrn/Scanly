@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">बॉक्स रहेंगे, जवाब बाद में बदल सकते हैं।</string>
     <string name="pdf_form_save_locked">बदल नहीं सकते</string>
     <string name="pdf_form_save_locked_detail">जवाब पेज का हिस्सा बनेंगे, बदले नहीं जाएँगे।</string>
+    <string name="pdf_form_font">फ़ॉन्ट और साइज़</string>
+    <string name="pdf_form_font_auto">ऑटो</string>
 </resources>

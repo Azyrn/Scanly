@@ -2,8 +2,6 @@ package com.skeler.scanely.core.pdfeditor.form
 
 import androidx.compose.ui.geometry.Offset
 import com.skeler.scanely.core.pdfeditor.model.EditSession
-import com.skeler.scanely.core.pdfeditor.engine.PdfiumChar
-import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import com.skeler.scanely.core.pdftools.pdf2office.exact.OfficeFamily
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import org.junit.Assert.assertEquals
@@ -95,17 +93,6 @@ class PdfFormTest {
             "font": "/F1 9 Tf 0 g", "box": [0, 0, 9, 9], "width": 9, "height": 9, "page": 0, "index": 0}]}"""
         )!!
         assertEquals(PrintFace(OfficeFamily.TIMES, isBold = true), form.field("a")!!.style.face)
-    }
-
-    @Test
-    fun `a page is matched to the font most of it is printed in`() {
-        fun print(text: String, font: String, mode: Int = 0) = text.map {
-            PdfiumChar(it.code, 0f, 0f, 0f, 0f, 5f, 8f, 9f, 1f, 0f, 0f, 1f, font, 0, 400, 0, 0, mode)
-        }
-        val body = print("Every line of a printed form", "TimesNewRomanPSMT")
-        assertEquals(OfficialFont.SERIF, printedFont(print("Heading", "Arial-BoldMT") + body))
-        assertNull("too little to go by", printedFont(print("Page 1", "ArialMT")))
-        assertNull("the hidden text of a scan", printedFont(print("Every line of a scanned form", "GlyphLessFont", mode = 3)))
     }
 
     @Test

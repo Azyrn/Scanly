@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">As caixas ficam e podem ser editadas.</string>
     <string name="pdf_form_save_locked">Não editável</string>
     <string name="pdf_form_save_locked_detail">As respostas viram parte da página, fixas.</string>
+    <string name="pdf_form_font">Fonte e tamanho</string>
+    <string name="pdf_form_font_auto">Auto</string>
 </resources>

@@ -237,6 +237,12 @@
     <string name="pe_tool_text">टेक्स्ट</string>
     <string name="pe_tool_fill">भरें</string>
     <string name="pe_tool_sign">साइन</string>
+    <string name="pe_tool_stamp">मोहर</string>
+    <string name="pe_stamp_import">फ़ोटो से मोहर जोड़ें</string>
+    <string name="pe_stamp_remove_white">सफ़ेद बैकग्राउंड हटाएं</string>
+    <string name="pe_stamp_delete">मोहर हटाएं</string>
+    <string name="pe_stamp_unreadable">यह फ़ोटो नहीं खुल सकी।</string>
+    <string name="pe_stamp_save_failed">मोहर सेव नहीं हुई।</string>
     <string name="pe_tool_shapes">आकार</string>
     <string name="pe_tool_retype">बदलें</string>
     <string name="pe_tool_insert">जोड़ें</string>

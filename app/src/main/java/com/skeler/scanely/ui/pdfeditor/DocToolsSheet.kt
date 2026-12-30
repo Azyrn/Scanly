@@ -1313,7 +1313,7 @@ private fun LibraryPane(vm: DocToolsViewModel) {
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = { vm.deleteStoredSignature(signature.id) }) {
+                TextButton(onClick = { vm.deleteStoredPicture(signature.id) }) {
                     Text(stringResource(R.string.chat_delete_confirm))
                 }
             }

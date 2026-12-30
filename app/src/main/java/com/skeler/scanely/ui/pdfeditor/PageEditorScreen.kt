@@ -51,6 +51,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.AutoFixNormal
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Draw
@@ -87,6 +88,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -104,8 +106,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -120,9 +122,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -139,6 +138,7 @@ import com.skeler.scanely.core.pdfeditor.signature.SignatureExtractor
 import com.skeler.scanely.navigation.Destination
 import com.skeler.scanely.navigation.LocalNavigator
 import com.skeler.scanely.ui.components.PaywallSheet
+import com.skeler.scanely.ui.components.rememberGalleryPicker
 import com.skeler.scanely.ui.components.rememberStorageAccess
 import com.skeler.scanely.ui.scan.Handoff
 import com.skeler.scanely.ui.scan.ScanHandBackViewModel
@@ -173,9 +173,12 @@ fun PageEditorScreen(startIndex: Int) {
         }
     }
     val studioVm: PdfStudioViewModel = hiltViewModel(activity)
+    val stampVm: StampViewModel = hiltViewModel(activity)
+    val stamps by stampVm.uiState.collectAsState()
     val withStorageAccess = rememberStorageAccess()
     val state by vm.uiState.collectAsState()
     val bitmaps by vm.pages.collectAsState()
+    val generation by vm.renderGeneration.collectAsState()
     val scope = rememberCoroutineScope()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -212,6 +215,21 @@ fun PageEditorScreen(startIndex: Int) {
         }
     }
 
+    LaunchedEffect(stamps.message) {
+        stamps.message?.let {
+            snackbarHostState.showSnackbar(it)
+            stampVm.consumeMessage()
+        }
+    }
+    LaunchedEffect(state.tool) { stampVm.deselect() }
+    val pickStamp = rememberGalleryPicker { uri -> uri?.let(stampVm::import) }
+    // The middle of what is in sight of each page, where a new stamp goes.
+    val middles = remember { mutableMapOf<Int, () -> Offset>() }
+    fun onShownPage(put: (StudioPage, Offset) -> Unit) {
+        val page = state.pages.getOrNull(pagerState.currentPage) ?: return
+        put(page, middles[page.originalIndex]?.invoke() ?: Offset(page.widthPt / 2, page.heightPt / 2))
+    }
+
     // Next can lead to a field on another page.
     val entry = state.entry
     LaunchedEffect(entry?.widget) {
@@ -246,8 +264,11 @@ fun PageEditorScreen(startIndex: Int) {
     }
 
     fun saveForm(lock: Boolean) = withStorageAccess {
-        navigator.back()
-        studioVm.saveForm(lock)
+        scope.launch {
+            vm.matchPrint()
+            navigator.back()
+            studioVm.saveForm(lock)
+        }
     }
 
     Scaffold(
@@ -309,6 +330,10 @@ fun PageEditorScreen(startIndex: Int) {
                         onCaptureSignature = ::captureSignature,
                         onTypeSignature = { showTypedSignature = true },
                         onDeleteSignature = vm::deleteSignature,
+                        stamps = stamps,
+                        onImportStamp = pickStamp,
+                        onStamp = { id -> onShownPage { page, middle -> stampVm.place(id, page, middle) } },
+                        onDeleteStamp = stampVm::delete,
                         onMark = vm::setMark,
                         // Paper has no fields that could stay editable, so there is nothing to ask.
                         onSaveForm = { if (state.isPaper) saveForm(lock = false) else askHowToSave = true },
@@ -352,7 +377,9 @@ fun PageEditorScreen(startIndex: Int) {
             pageSpacing = 8.dp
         ) { position ->
             val page = state.pages.getOrNull(position) ?: return@HorizontalPager
-            LaunchedEffect(page.originalIndex, bitmaps[page.originalIndex]) { vm.requestPage(page.originalIndex) }
+            LaunchedEffect(page.originalIndex, bitmaps[page.originalIndex], generation) {
+                vm.requestPage(page.originalIndex)
+            }
             LaunchedEffect(page.originalIndex, bitmaps[page.originalIndex], state.tool) {
                 vm.findPaperFields(page.originalIndex)
             }
@@ -377,7 +404,18 @@ fun PageEditorScreen(startIndex: Int) {
                 whiteoutColor = state.whiteoutColor,
                 whiteoutWidthPt = state.whiteoutWidthPt,
                 shape = state.shape,
-                stampFor = vm::stamp,
+                pictureOf = vm::stamp,
+                selectedStamp = stamps.selected?.takeIf { state.tool?.movesStamps == true }?.let { key ->
+                    state.markings[page.originalIndex].orEmpty()
+                        .firstNotNullOfOrNull { marking -> (marking as? PdfEdit.Stamp)?.takeIf { it.key == key } }
+                },
+                stampDrag = StampDrag(
+                    holds = stampVm::holds,
+                    onStart = stampVm::startDrag,
+                    onMove = stampVm::drag,
+                    onEnd = stampVm::endDrag
+                ),
+                onMiddle = { middles[page.originalIndex] = it },
                 onInk = { points -> vm.addInk(page.originalIndex, points) },
                 onTextMark = { from, to -> vm.markText(page.originalIndex, from, to) },
                 onShape = { box -> vm.addShape(page.originalIndex, box) },
@@ -393,13 +431,15 @@ fun PageEditorScreen(startIndex: Int) {
                     val target = vm.prepareRetypeRange(page.originalIndex, from, to)
                     if (target == null) noTextHere() else pendingTextEdit = target
                 },
-                onTap = { point ->
+                onTap = { point, touch ->
                     when (state.tool) {
                         EditorTool.TEXT -> pendingText = point
                         EditorTool.FORM -> vm.tapField(page.originalIndex, point)
                         EditorTool.ERASER -> vm.eraseAt(page.originalIndex, point)
                         EditorTool.WHITEOUT -> vm.addWhiteout(page.originalIndex, listOf(point))
-                        EditorTool.SIGNATURE -> vm.placeSignature(page.originalIndex, point)
+                        EditorTool.SIGNATURE ->
+                            if (!stampVm.tap(touch)) vm.placeSignature(page.originalIndex, point)
+                        EditorTool.STAMP -> stampVm.tap(touch)
                         EditorTool.RETYPE -> {
                             val target = vm.prepareRetype(page.originalIndex, point)
                             if (target == null) noTextHere() else pendingTextEdit = target
@@ -431,12 +471,23 @@ fun PageEditorScreen(startIndex: Int) {
                     hasNext = vm.hasNextField,
                     isLow = isLow,
                     onDraft = vm::setDraft,
+                    onLook = vm::setLook,
                     onPrevious = vm::openPreviousField,
                     onNext = vm::openNextField,
                     onDone = ::finishTyping
                 )
             }
         }
+    }
+
+    stamps.import?.let { import ->
+        StampImportDialog(
+            import = import,
+            onAdd = { isPaperRemoved ->
+                onShownPage { page, middle -> stampVm.finishImport(isPaperRemoved, page, middle) }
+            },
+            onDismiss = stampVm::cancelImport
+        )
     }
 
     if (askHowToSave) {
@@ -638,7 +689,10 @@ private fun PageSurface(
     whiteoutColor: Color,
     whiteoutWidthPt: Float,
     shape: ShapeKind,
-    stampFor: (String) -> Bitmap?,
+    pictureOf: (String) -> Bitmap?,
+    selectedStamp: PdfEdit.Stamp?,
+    stampDrag: StampDrag,
+    onMiddle: (() -> Offset) -> Unit,
     onInk: (List<Offset>) -> Unit,
     onTextMark: (Offset, Offset) -> Unit,
     onShape: (Rect) -> Unit,
@@ -648,7 +702,7 @@ private fun PageSurface(
     onEraseEnd: () -> Unit,
     onSelectionDrag: (Offset, Offset) -> Unit,
     onSelectionEnd: (Offset, Offset) -> Unit,
-    onTap: (Offset) -> Unit
+    onTap: (Offset, StampTouch) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val decay = rememberSplineBasedDecay<Float>()
@@ -656,15 +710,9 @@ private fun PageSurface(
     val context = LocalContext.current
     val live = remember(page.originalIndex) { mutableStateListOf<Offset>() }
 
-    val measurer = rememberTextMeasurer()
-    val fonts = rememberOfficialFonts()
+    val painter = rememberPagePainter(pictureOf)
+    val handles = rememberStampHandles()
     val density = LocalDensity.current
-    val fontSizeOf = remember(density) {
-        {
-                sizePt: Float ->
-            with(density) { sizePt.toSp() }
-        }
-    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -687,13 +735,22 @@ private fun PageSurface(
             covered = if (currentActive == null) 0f else closeUp.coverOf(currentBase.containerSize.height)
         )
         fun current() = viewport.projection(currentBase)
+        fun touch(at: Offset) = with(density) {
+            val shown = current()
+            StampTouch(
+                page = page.originalIndex,
+                point = shown.toPage(at),
+                outPt = HANDLE_OUT.toPx() / shown.scale,
+                reachPt = HANDLE_REACH.toPx() / shown.scale
+            )
+        }
+        SideEffect { onMiddle { current().run { clamped(containerSize.center) } } }
 
         if (bitmap == null) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
             return@BoxWithConstraints
         }
 
-        val image = remember(bitmap) { bitmap.asImageBitmap() }
         val isOnScreen by rememberUpdatedState(isShown)
         LaunchedEffect(viewport) {
             var isClose = false
@@ -723,8 +780,14 @@ private fun PageSurface(
                 .fillMaxSize()
                 .pointerInput(page.originalIndex, tool) {
                     pageGestures(
-                        drawing = tool?.isDragTool == true,
-                        onStrokeStart = {
+                        isDrawing = {
+                            tool?.isDragTool == true || tool?.movesStamps == true && stampDrag.holds(touch(it))
+                        },
+                        onStrokeStart = onStrokeStart@{
+                            if (tool?.movesStamps == true) {
+                                stampDrag.onStart(touch(it))
+                                return@onStrokeStart
+                            }
                             live.clear()
                             val point = current().clamped(it)
                             live += point
@@ -733,7 +796,11 @@ private fun PageSurface(
                                 onErase(point)
                             }
                         },
-                        onStrokeMove = {
+                        onStrokeMove = onStrokeMove@{
+                            if (tool?.movesStamps == true) {
+                                stampDrag.onMove(current().toPage(it))
+                                return@onStrokeMove
+                            }
                             val point = current().clamped(it)
                             live += point
                             if (tool == EditorTool.ERASER) onErase(point)
@@ -754,15 +821,18 @@ private fun PageSurface(
                                 EditorTool.ERASER -> onEraseEnd()
                                 EditorTool.RETYPE ->
                                     if (live.size >= 2) onSelectionEnd(live.first(), live.last())
+                                EditorTool.STAMP, EditorTool.SIGNATURE -> stampDrag.onEnd()
                                 else -> Unit
                             }
                             live.clear()
                         },
                         // Clamped like a stroke: a tap in the grey beside the page would otherwise
                         // place text at negative coordinates, off the page and out of sight.
-                        onTap = { onTap(current().clamped(it)) },
+                        onTap = { onTap(current().clamped(it), touch(it)) },
                         transform = PageTransform(
-                            canDrag = { tool == EditorTool.FORM && viewport.canDrag(held(), it) },
+                            canDrag = {
+                                (tool == EditorTool.FORM || tool?.movesStamps == true) && viewport.canDrag(held(), it)
+                            },
                             onStart = { viewport.start(held()) },
                             onTransform = { centroid, panChange, zoomChange, time ->
                                 viewport.transform(held(), centroid, panChange, zoomChange, time)
@@ -772,17 +842,11 @@ private fun PageSurface(
                     )
                 }
         ) {
-            withPage(viewport.projection(base)) {
-                drawImage(
-                    image = image,
-                    dstOffset = IntOffset.Zero,
-                    dstSize = IntSize(
-                        page.widthPt.roundToInt().coerceAtLeast(1),
-                        page.heightPt.roundToInt().coerceAtLeast(1)
-                    )
-                )
+            val shown = viewport.projection(base)
+            withPage(shown) {
+                drawPagePicture(bitmap, page.widthPt, page.heightPt)
                 fields.forEach { drawFieldBox(it, fieldTint, missingTint) }
-                markings.forEach { drawMarking(it, measurer, fonts, fontSizeOf, stampFor) }
+                markings.forEach { drawMarking(it, painter, shown.scale) }
                 selectionQuads.forEach {
                     drawRect(SELECTION_TINT, it.topLeft, it.size)
                 }
@@ -799,9 +863,18 @@ private fun PageSurface(
                     )
                 }
             }
+            if (selectedStamp != null) with(handles) { draw(selectedStamp, shown) }
         }
     }
 }
+
+/** A drag that moves a stamp instead of drawing or turning the page. */
+private class StampDrag(
+    val holds: (StampTouch) -> Boolean,
+    val onStart: (StampTouch) -> Unit,
+    val onMove: (Offset) -> Unit,
+    val onEnd: () -> Unit
+)
 
 private fun DrawScope.drawFieldBox(field: FieldBox, tint: Color, missingTint: Color) {
     val frame = if (field.isActive) tint else missingTint.takeIf { field.isMissing }
@@ -883,11 +956,11 @@ private fun DrawScope.drawShapePreview(points: List<Offset>, color: Color, strok
 /**
  * One finger draws when a tool is armed, two fingers always zoom and pan, and a finger that
  * lands and lifts without travelling is a tap. Splitting on pointer count is what lets the
- * highlighter stay armed while the page can still be zoomed into. While a form is filled in there is
- * nothing to draw, so one finger moves the page too.
+ * highlighter stay armed while the page can still be zoomed into. Where [isDrawing] finds nothing to
+ * draw, as while a form is filled in, one finger moves the page too.
  */
 private suspend fun PointerInputScope.pageGestures(
-    drawing: Boolean,
+    isDrawing: (Offset) -> Boolean,
     onStrokeStart: (Offset) -> Unit,
     onStrokeMove: (Offset) -> Unit,
     onStrokeEnd: () -> Unit,
@@ -896,6 +969,7 @@ private suspend fun PointerInputScope.pageGestures(
 ) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
     val slop = viewConfiguration.touchSlop
+    val drawing = isDrawing(down.position)
     val gesture = PageGesture(drawing, down.position, slop, onStrokeStart, onStrokeMove, onStrokeEnd, onTap, transform)
     do {
         val fingersDown = gesture.onEvent(awaitPointerEvent())
@@ -1087,6 +1161,7 @@ private val EditorTool.icon: ImageVector
         EditorTool.TEXT -> Icons.Rounded.TextFields
         EditorTool.FORM -> Icons.Rounded.EditNote
         EditorTool.SIGNATURE -> Icons.Rounded.Gesture
+        EditorTool.STAMP -> Icons.Rounded.Approval
         EditorTool.SHAPE -> Icons.Rounded.Rectangle
         EditorTool.RETYPE -> Icons.Rounded.Title
         EditorTool.INSERT -> Icons.Rounded.PostAdd
@@ -1111,6 +1186,10 @@ private fun ToolOptionStrip(
     onCaptureSignature: () -> Unit,
     onTypeSignature: () -> Unit,
     onDeleteSignature: (String) -> Unit,
+    stamps: StampUiState,
+    onImportStamp: () -> Unit,
+    onStamp: (String) -> Unit,
+    onDeleteStamp: (String) -> Unit,
     onMark: (FormMark?) -> Unit,
     onSaveForm: () -> Unit,
     canGoBack: Boolean,
@@ -1169,6 +1248,7 @@ private fun ToolOptionStrip(
                         onType = onTypeSignature,
                         onDelete = onDeleteSignature
                     )
+                    EditorTool.STAMP -> StampRow(stamps, onImportStamp, onStamp, onDeleteStamp)
                     EditorTool.ERASER -> {
                         WidthSlider(state.eraserRadiusPt, onEraserRadius, ERASER_RANGE)
                         Hint(stringResource(R.string.pe_hint_eraser))

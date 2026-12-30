@@ -238,6 +238,12 @@
     <string name="pe_tool_text">Metin</string>
     <string name="pe_tool_fill">Doldur</string>
     <string name="pe_tool_sign">İmza</string>
+    <string name="pe_tool_stamp">Kaşe</string>
+    <string name="pe_stamp_import">Fotoğraflardan kaşe ekle</string>
+    <string name="pe_stamp_remove_white">Beyaz arka planı kaldır</string>
+    <string name="pe_stamp_delete">Kaşeyi sil</string>
+    <string name="pe_stamp_unreadable">Bu fotoğraf açılamıyor.</string>
+    <string name="pe_stamp_save_failed">Kaşe kaydedilemedi.</string>
     <string name="pe_tool_shapes">Şekiller</string>
     <string name="pe_tool_retype">Düzelt</string>
     <string name="pe_tool_insert">Ekle</string>

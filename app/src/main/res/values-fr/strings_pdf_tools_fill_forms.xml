@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">Les cases restent, réponses modifiables.</string>
     <string name="pdf_form_save_locked">Non modifiable</string>
     <string name="pdf_form_save_locked_detail">Les réponses font partie de la page, figées.</string>
+    <string name="pdf_form_font">Police et taille</string>
+    <string name="pdf_form_font_auto">Auto</string>
 </resources>

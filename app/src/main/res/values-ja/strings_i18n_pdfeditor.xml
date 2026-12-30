@@ -230,6 +230,12 @@
     <string name="pe_tool_text">文字</string>
     <string name="pe_tool_fill">記入</string>
     <string name="pe_tool_sign">署名</string>
+    <string name="pe_tool_stamp">印鑑</string>
+    <string name="pe_stamp_import">写真から印鑑を追加</string>
+    <string name="pe_stamp_remove_white">白い背景を消す</string>
+    <string name="pe_stamp_delete">印鑑を削除</string>
+    <string name="pe_stamp_unreadable">画像を開けません。</string>
+    <string name="pe_stamp_save_failed">印鑑を保存できません。</string>
     <string name="pe_tool_shapes">図形</string>
     <string name="pe_tool_retype">修正</string>
     <string name="pe_tool_insert">挿入</string>

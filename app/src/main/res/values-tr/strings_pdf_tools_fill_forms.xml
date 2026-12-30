@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">Kutular kalır, yanıtlar değiştirilebilir.</string>
     <string name="pdf_form_save_locked">Değiştirilemez</string>
     <string name="pdf_form_save_locked_detail">Yanıtlar sayfanın parçası olur, değişmez.</string>
+    <string name="pdf_form_font">Yazı tipi ve boyut</string>
+    <string name="pdf_form_font_auto">Oto</string>
 </resources>

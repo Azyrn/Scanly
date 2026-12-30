@@ -19,6 +19,7 @@ import com.skeler.scanely.core.pdfeditor.PdfEntitlementGate
 import com.skeler.scanely.core.pdfeditor.PdfOpenResult
 import com.skeler.scanely.core.pdfeditor.canSave
 import com.skeler.scanely.core.pdfeditor.engine.PdfEditResult
+import com.skeler.scanely.core.pdfeditor.fillsOn
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import com.skeler.scanely.core.pdfeditor.signature.SignatureValidator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,8 +41,8 @@ import javax.inject.Inject
  * A rendered page tile, tagged with the width it was rasterised at so the grid can ask for more, and
  * with the form values it shows in [fields], so it is drawn again when they change.
  */
-data class PageThumbnail(val bitmap: Bitmap, val widthPx: Int, val fields: Map<String, String> = emptyMap()) {
-    fun covers(width: Int, fields: Map<String, String>): Boolean = widthPx >= width && this.fields == fields
+data class PageThumbnail(val bitmap: Bitmap, val widthPx: Int, val fields: List<PdfEdit.FillField> = emptyList()) {
+    fun covers(width: Int, fields: List<PdfEdit.FillField>): Boolean = widthPx >= width && this.fields == fields
 }
 
 data class PdfStudioUiState(
@@ -123,7 +124,7 @@ class PdfStudioViewModel @Inject constructor(
                     }
                 }
                 _thumbnails.value.forEach { (page, thumbnail) ->
-                    if (thumbnail.fields != session.typedOn(page)) requestThumbnail(page, thumbnail.widthPx)
+                    if (thumbnail.fields != session.fillsOn(page)) requestThumbnail(page, thumbnail.widthPx)
                 }
             }
         }
@@ -169,7 +170,7 @@ class PdfStudioViewModel @Inject constructor(
     fun requestThumbnail(originalIndex: Int, tileWidthPx: Int) {
         if (tileWidthPx <= 0) return
         val width = thumbnailWidthFor(tileWidthPx)
-        val fields = session.typedOn(originalIndex)
+        val fields = session.fillsOn(originalIndex)
         val current = _thumbnails.value[originalIndex]
         if (current?.covers(width, fields) == true) return
         if ((pending[originalIndex] ?: 0) >= width) return
@@ -182,7 +183,7 @@ class PdfStudioViewModel @Inject constructor(
                 _thumbnails.update { current ->
                     (current + (originalIndex to PageThumbnail(bitmap, width, fields))).within(thumbnailBudgetBytes)
                 }
-                if (session.typedOn(originalIndex) != fields) requestThumbnail(originalIndex, width)
+                if (session.fillsOn(originalIndex) != fields) requestThumbnail(originalIndex, width)
             }
         }
     }

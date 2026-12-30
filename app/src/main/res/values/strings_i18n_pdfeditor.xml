@@ -239,6 +239,12 @@
     <string name="pe_tool_text">Text</string>
     <string name="pe_tool_fill">Fill</string>
     <string name="pe_tool_sign">Sign</string>
+    <string name="pe_tool_stamp">Stamp</string>
+    <string name="pe_stamp_import">Add a stamp from your photos</string>
+    <string name="pe_stamp_remove_white">Remove white background</string>
+    <string name="pe_stamp_delete">Delete this stamp</string>
+    <string name="pe_stamp_unreadable">This picture can\'t be opened.</string>
+    <string name="pe_stamp_save_failed">Couldn\'t save the stamp.</string>
     <string name="pe_tool_shapes">Shapes</string>
     <string name="pe_tool_retype">Retype</string>
     <string name="pe_tool_insert">Insert</string>

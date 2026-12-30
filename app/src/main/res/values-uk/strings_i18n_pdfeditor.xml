@@ -254,6 +254,12 @@
     <string name="pe_tool_text">Текст</string>
     <string name="pe_tool_fill">Заповнити</string>
     <string name="pe_tool_sign">Підпис</string>
+    <string name="pe_tool_stamp">Штамп</string>
+    <string name="pe_stamp_import">Додати штамп із фото</string>
+    <string name="pe_stamp_remove_white">Прибрати білий фон</string>
+    <string name="pe_stamp_delete">Видалити штамп</string>
+    <string name="pe_stamp_unreadable">Не вдалося відкрити фото.</string>
+    <string name="pe_stamp_save_failed">Штамп не збережено.</string>
     <string name="pe_tool_shapes">Фігури</string>
     <string name="pe_tool_retype">Змінити</string>
     <string name="pe_tool_insert">Вставити</string>

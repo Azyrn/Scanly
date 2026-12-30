@@ -23,3 +23,10 @@ internal fun MdBlock.isRightToLeft(): Boolean = when (val block = unwrapped()) {
     is MdBlock.Quote -> block.text
     else -> null
 }?.let { readsRightToLeft(MarkdownParser.plain(it)) } ?: false
+
+private const val ARABIC_LETTERS = "[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]+"
+
+/** Words of Arabic script in a row, with the spaces between them. */
+internal val ARABIC_WORDS = Regex("$ARABIC_LETTERS(?:\\s+$ARABIC_LETTERS)*")
+
+internal fun hasArabic(text: String): Boolean = ARABIC_WORDS.containsMatchIn(text)

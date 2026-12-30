@@ -246,6 +246,12 @@
     <string name="pe_tool_text">Texto</string>
     <string name="pe_tool_fill">Preencher</string>
     <string name="pe_tool_sign">Assinar</string>
+    <string name="pe_tool_stamp">Carimbo</string>
+    <string name="pe_stamp_import">Adicionar carimbo das fotos</string>
+    <string name="pe_stamp_remove_white">Remover o fundo branco</string>
+    <string name="pe_stamp_delete">Excluir carimbo</string>
+    <string name="pe_stamp_unreadable">A imagem não pode ser aberta.</string>
+    <string name="pe_stamp_save_failed">Falha ao salvar carimbo.</string>
     <string name="pe_tool_shapes">Formas</string>
     <string name="pe_tool_retype">Editar</string>
     <string name="pe_tool_insert">Inserir</string>

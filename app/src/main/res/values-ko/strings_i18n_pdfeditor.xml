@@ -229,6 +229,12 @@
     <string name="pe_tool_text">텍스트</string>
     <string name="pe_tool_fill">작성</string>
     <string name="pe_tool_sign">서명</string>
+    <string name="pe_tool_stamp">도장</string>
+    <string name="pe_stamp_import">사진에서 도장 추가</string>
+    <string name="pe_stamp_remove_white">흰색 배경 제거</string>
+    <string name="pe_stamp_delete">도장 삭제</string>
+    <string name="pe_stamp_unreadable">이 사진을 열 수 없어요.</string>
+    <string name="pe_stamp_save_failed">도장을 저장하지 못했어요.</string>
     <string name="pe_tool_shapes">도형</string>
     <string name="pe_tool_retype">수정</string>
     <string name="pe_tool_insert">삽입</string>

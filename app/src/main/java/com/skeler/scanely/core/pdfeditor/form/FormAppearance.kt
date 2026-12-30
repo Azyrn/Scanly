@@ -6,11 +6,9 @@
  */
 package com.skeler.scanely.core.pdfeditor.form
 
-import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.icu.text.BreakIterator
 import android.text.Layout
@@ -19,8 +17,8 @@ import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
+import com.skeler.scanely.core.pdfeditor.engine.PageText
 import com.skeler.scanely.core.pdfeditor.model.TextFit.UNITS
-import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,7 +27,12 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** One box to draw and the value it shows. */
-data class FormLook(val field: FormField, val widget: FormWidget, val value: String)
+data class FormLook(
+    val field: FormField,
+    val widget: FormWidget,
+    val value: String,
+    val style: FormTextStyle = field.style
+)
 
 /**
  * Draws what filled fields look like, one page per box, for `Qpdf.nativeFillForm` to put in the file.
@@ -38,9 +41,7 @@ data class FormLook(val field: FormField, val widget: FormWidget, val value: Str
  * font, which for most forms has no letters beyond Latin and never joins Arabic ones.
  */
 @Singleton
-class FormAppearance @Inject constructor(@param:ApplicationContext private val context: Context) {
-
-    private val typefaces = mutableMapOf<String, Typeface>()
+class FormAppearance @Inject constructor(private val pageText: PageText) {
 
     fun compose(looks: List<FormLook>, output: File) {
         val document = PdfDocument()
@@ -95,27 +96,31 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
     private fun drawLine(canvas: Canvas, look: FormLook, width: Float, height: Float) {
         val field = look.field
         val shown = field.shown(look.value).replace(LINE_BREAKS, " ")
-        val text = if (field.input == FormInput.PASSWORD) "*".repeat(shown.length) else shown
+        val text = pageText.styled(
+            if (field.input == FormInput.PASSWORD) "*".repeat(shown.length) else shown,
+            look.style.face
+        )
         val inset = look.widget.inset
         val room = max(1f, width - 2 * inset)
-        val paint = paintFor(field)
+        val paint = paintFor(look)
         // The size the form sets, or as large as the box holds up to ordinary print; then narrower until it fits.
         val tall = max(MIN_TEXT_PT, (height - 2 * look.widget.frame) / LINE_HEIGHT)
-        val wanted = field.style.sizePt.takeIf { it > 0f } ?: AUTO_TEXT_PT
+        val wanted = look.style.sizePt.takeIf { it > 0f } ?: AUTO_TEXT_PT
         paint.textSize = min(wanted, tall) * UNITS
-        val measured = paint.measureText(text)
+        val measured = Layout.getDesiredWidth(text, paint)
         if (measured > room * UNITS) {
             paint.textSize = max(MIN_TEXT_PT * UNITS, paint.textSize * room * UNITS / measured * FIT_SLACK)
         }
-        val layout = layout(text, paint, max(room * UNITS, ceil(paint.measureText(text)) + 1f), field.align)
-        val top = baseline(text, paint, look, height) - layout.getLineBaseline(0) / UNITS
+        val layout = layout(text, paint, max(room * UNITS, ceil(Layout.getDesiredWidth(text, paint)) + 1f), field.align)
+        val top = baseline(text.toString(), paint, look, height) - layout.getLineBaseline(0) / UNITS
         inUnits(canvas, inset, top) { layout.draw(it) }
     }
 
     /** Where Acrobat puts the line, so a form filled here and one filled there look the same. */
     private fun baseline(text: String, paint: Paint, look: FormLook, height: Float): Float {
-        val drop = if (look.field.style.face.isBold) BOLD_DROP else DROP
-        val ink = Rect().also { paint.getTextBounds(text, 0, text.length, it) }
+        val drop = if (look.style.face.isBold) BOLD_DROP else DROP
+        val own = paintFor(look, text).apply { textSize = paint.textSize }
+        val ink = Rect().also { own.getTextBounds(text, 0, text.length, it) }
         // Letters that hang lower than Latin ones, as many Arabic ones do, must not be cut off by the box.
         return min(height / 2 + drop * paint.textSize / UNITS, height - look.widget.frame - ink.bottom / UNITS)
     }
@@ -123,12 +128,13 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
     private fun drawParagraph(canvas: Canvas, look: FormLook, width: Float, height: Float) {
         val field = look.field
         val inset = look.widget.inset
-        val paint = paintFor(field)
-        var size = field.style.sizePt.takeIf { it > 0f } ?: AUTO_TEXT_PT
+        val paint = paintFor(look)
+        var size = look.style.sizePt.takeIf { it > 0f } ?: AUTO_TEXT_PT
+        val text = pageText.styled(look.value, look.style.face)
         var layout: StaticLayout
         do {
             paint.textSize = size * UNITS
-            layout = layout(look.value, paint, max(1f, width - 2 * inset) * UNITS, field.align)
+            layout = layout(text, paint, max(1f, width - 2 * inset) * UNITS, field.align)
             size -= PARAGRAPH_STEP_PT
         } while (layout.height > (height - 2 * inset) * UNITS && size >= MIN_TEXT_PT)
         inUnits(canvas, inset, inset) { layout.draw(it) }
@@ -138,8 +144,8 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
         val field = look.field
         val cell = width / field.maxLength
         drawCombLines(canvas, look, cell, height)
-        val paint = paintFor(field).apply { textAlign = Paint.Align.CENTER }
-        val wanted = field.style.sizePt.takeIf { it > 0f } ?: AUTO_TEXT_PT
+        val paint = paintFor(look)
+        val wanted = look.style.sizePt.takeIf { it > 0f } ?: AUTO_TEXT_PT
         paint.textSize = min(wanted, (height - 2 * look.widget.frame) / LINE_HEIGHT) * UNITS
         val letters = graphemes(field.shown(look.value)).take(field.maxLength)
         val fromRight = TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(look.value, 0, look.value.length)
@@ -147,7 +153,9 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
         inUnits(canvas, 0f, 0f) { scaled ->
             letters.forEachIndexed { i, letter ->
                 val column = if (fromRight) field.maxLength - 1 - i else i
-                scaled.drawText(letter, (column + HALF) * cell * UNITS, baseline, paint)
+                val own = paintFor(look, letter).apply { textSize = paint.textSize }
+                val left = (column + HALF) * cell * UNITS - own.measureText(letter) / 2
+                scaled.drawText(letter, left, baseline, own)
             }
         }
     }
@@ -164,8 +172,8 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
     private fun drawList(canvas: Canvas, look: FormLook, width: Float, height: Float) {
         val field = look.field
         val inset = look.widget.inset
-        val paint = paintFor(field)
-        val size = field.style.sizePt.takeIf { it > 0f } ?: AUTO_TEXT_PT
+        val paint = paintFor(look)
+        val size = look.style.sizePt.takeIf { it > 0f } ?: AUTO_TEXT_PT
         paint.textSize = size * UNITS
         val row = size * LINE_HEIGHT
         val rows = max(1, ((height - 2 * inset) / row).toInt())
@@ -175,7 +183,8 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
         field.options.drop(from).take(rows).forEachIndexed { i, option ->
             val top = inset + i * row
             if (option.value in chosen) canvas.drawRect(inset, top, width - inset, top + row, fill(CHOSEN_ROW))
-            val line = layout(option.label, paint, max(1f, width - 2 * inset) * UNITS, field.align, lines = 1)
+            val label = pageText.styled(option.label, look.style.face)
+            val line = layout(label, paint, max(1f, width - 2 * inset) * UNITS, field.align, lines = 1)
             inUnits(canvas, inset, top) { line.draw(it) }
         }
     }
@@ -186,7 +195,7 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
         val side = min(width, height) * MARK_SHARE
         val left = (width - side) / 2
         val top = (height - side) / 2
-        val paint = fill(look.field.style.argb)
+        val paint = fill(look.style.argb)
         val dot = look.widget.mark == "l" || look.widget.mark.isEmpty() && look.field.type == FormFieldType.RADIO
         if (dot) {
             canvas.drawCircle(width / 2, height / 2, side * DOT_SHARE, paint)
@@ -201,7 +210,7 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
     }
 
     private fun layout(
-        text: String,
+        text: CharSequence,
         paint: TextPaint,
         width: Float,
         align: Int,
@@ -231,14 +240,8 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
             draw(this)
         }
 
-    private fun paintFor(field: FormField) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        val face = field.style.face
-        typeface = typefaces.getOrPut(face.asset) {
-            runCatching { Typeface.createFromAsset(context.assets, face.asset) }.getOrDefault(Typeface.DEFAULT)
-        }
-        if (face.isNarrow) textScaleX = NARROW_WIDTH
-        color = field.style.argb
-    }
+    private fun paintFor(look: FormLook, text: String = "") =
+        pageText.paint(look.style.face, text).apply { color = look.style.argb }
 
     private fun fill(argb: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb }
 
@@ -254,8 +257,6 @@ class FormAppearance @Inject constructor(@param:ApplicationContext private val c
         const val DROP = 0.371f
         const val BOLD_DROP = 0.388f
 
-        /** Arial Narrow against Arial. */
-        const val NARROW_WIDTH = 0.82f
         const val MARK_SHARE = 0.7f
         const val DOT_SHARE = 0.36f
         const val STROKE_SHARE = 0.14f

@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">The boxes stay, so answers can be edited later.</string>
     <string name="pdf_form_save_locked">Can\'t be changed</string>
     <string name="pdf_form_save_locked_detail">Answers become part of the page and can\'t be edited.</string>
+    <string name="pdf_form_font">Font and text size</string>
+    <string name="pdf_form_font_auto">Auto</string>
 </resources>

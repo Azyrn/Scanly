@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">칸이 남아 나중에 답을 고칠 수 있습니다.</string>
     <string name="pdf_form_save_locked">변경 불가</string>
     <string name="pdf_form_save_locked_detail">답이 페이지에 합쳐져 고칠 수 없습니다.</string>
+    <string name="pdf_form_font">글꼴과 크기</string>
+    <string name="pdf_form_font_auto">자동</string>
 </resources>

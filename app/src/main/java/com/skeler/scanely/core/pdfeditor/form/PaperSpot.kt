@@ -33,7 +33,11 @@ data class PaperSpot(
     /** The size and baseline for a line of print here, no larger than [largestPt]. */
     fun lineOf(largestPt: Float): PaperLine {
         // Half points, so that the cells of one form, never quite equal on a scan, get one size.
-        val size = max(MIN_TEXT_PT, floor(min(largestPt, box.height * TEXT_SHARE) * 2) / 2)
+        return lineAt(min(largestPt, max(MIN_TEXT_PT, floor(box.height * TEXT_SHARE * 2) / 2)))
+    }
+
+    /** The baseline for print of exactly [size]. */
+    fun lineAt(size: Float): PaperLine {
         val onLine = size * LINE_GAP
         // Level with the print it continues; else in the middle of a cell, as a form filled on a computer
         // has it, or just above a line.
@@ -41,7 +45,12 @@ data class PaperSpot(
         return PaperLine(size, box.bottom - min(gap, size * MAX_GAP))
     }
 
+    /** Whether an answer of [size] can go on in a second line here, as an address does. */
+    fun isRoomFor(size: Float): Boolean = isCell && box.height >= max(ROOMY_PT, size * TWO_LINES)
+
     private companion object {
+        const val ROOMY_PT = 30f
+        const val TWO_LINES = 2.5f
         const val MIN_TEXT_PT = 4f
         const val TEXT_SHARE = 0.75f
         const val LINE_GAP = 0.25f

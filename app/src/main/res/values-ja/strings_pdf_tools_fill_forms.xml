@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">欄が残り、あとで回答を編集できます。</string>
     <string name="pdf_form_save_locked">変更できない</string>
     <string name="pdf_form_save_locked_detail">回答はページの一部になり編集できません。</string>
+    <string name="pdf_form_font">書体とサイズ</string>
+    <string name="pdf_form_font_auto">自動</string>
 </resources>

@@ -6,29 +6,20 @@
  */
 package com.skeler.scanely.core.pdfeditor.engine
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.withSave
-import androidx.core.graphics.withTranslation
 import com.skeler.scanely.core.pdfeditor.model.InkStroke
 import com.skeler.scanely.core.pdfeditor.model.LineStyle
-import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import com.skeler.scanely.core.pdfeditor.model.ShapeKind
-import com.skeler.scanely.core.pdfeditor.model.TextFit
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.skeler.scanely.core.pdfeditor.stamp.StampPress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -36,6 +27,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 
 /** Page geometry in PDF points, which is the unit every [PdfEdit.Marking] is stored in. */
@@ -51,10 +43,9 @@ data class PageGeometry(val widthPt: Float, val heightPt: Float)
  */
 @Singleton
 class OverlayComposer @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    private val pageText: PageText,
+    private val stampPress: StampPress
 ) {
-
-    private val typefaces = mutableMapOf<OfficialFont, Typeface>()
 
     /**
      * Emits one page per entry in [pages] — blank where there are no markings — so overlay page N
@@ -74,12 +65,10 @@ class OverlayComposer @Inject constructor(
         val document = PdfDocument()
         try {
             pages.forEachIndexed { index, geometry ->
-                val info = PdfDocument.PageInfo.Builder(
-                    geometry.widthPt.toInt().coerceAtLeast(1),
-                    geometry.heightPt.toInt().coerceAtLeast(1),
-                    index + 1
-                ).create()
-                val page = document.startPage(info)
+                val width = geometry.widthPt.toInt().coerceAtLeast(1)
+                val height = geometry.heightPt.toInt().coerceAtLeast(1)
+                val page = document.startPage(PdfDocument.PageInfo.Builder(width, height, index + 1).create())
+                page.canvas.fillLater(geometry, width, height)
                 markings[index]?.forEach { draw(page.canvas, it, stampBitmaps) }
                 document.finishPage(page)
             }
@@ -88,6 +77,16 @@ class OverlayComposer @Inject constructor(
         } finally {
             document.close()
         }
+    }
+
+    /**
+     * Pages here are whole points wide and the document's are not. `Qpdf.nativeStamp` fits this page into that
+     * one and centres it, so what is drawn is moved the other way first, to end up exactly where it was placed.
+     */
+    private fun Canvas.fillLater(page: PageGeometry, width: Int, height: Int) {
+        val fit = min(page.widthPt / width, page.heightPt / height)
+        scale(1 / fit, 1 / fit)
+        translate(-(page.widthPt - width * fit) / 2, -(page.heightPt - height * fit) / 2)
     }
 
     private fun draw(
@@ -99,31 +98,12 @@ class OverlayComposer @Inject constructor(
             is PdfEdit.Ink -> drawInk(canvas, marking)
             is PdfEdit.Highlight -> drawHighlight(canvas, marking)
             is PdfEdit.Underline -> drawUnderline(canvas, marking)
-            is PdfEdit.TextBox -> drawText(
-                canvas,
-                marking.box,
-                marking.text,
-                marking.font,
-                marking.sizePt,
-                marking.color,
-                marking.baselinePt,
-                tiltDegrees = marking.tiltDegrees,
-                isOneLine = marking.isOneLine
-            )
+            is PdfEdit.TextBox -> pageText.draw(canvas, marking.placed())
             is PdfEdit.ReplaceText -> {
                 canvas.drawRect(marking.cover.toAndroid(), fill(marking.coverColor))
-                drawText(
-                    canvas,
-                    marking.textBox,
-                    marking.replacement,
-                    marking.font,
-                    marking.sizePt,
-                    marking.color,
-                    marking.baselinePt,
-                    fitWidthPt = marking.cover.width
-                )
+                pageText.draw(canvas, marking.placed())
             }
-            is PdfEdit.Stamp -> drawStamp(canvas, marking, stampBitmaps)
+            is PdfEdit.Stamp -> stampPress.draw(canvas, marking, stampBitmaps[marking.imageId])
             is PdfEdit.Shape -> drawShape(canvas, marking)
             is PdfEdit.PaperAnswer -> drawAnswer(canvas, marking, stampBitmaps)
         }
@@ -193,72 +173,6 @@ class OverlayComposer @Inject constructor(
         }
     }
 
-    /**
-     * [fitWidthPt] is the width the text should *try* to occupy; [box] is the width it is allowed
-     * to use. For a replacement those differ: it aims to fit the space the old run vacated, so
-     * nothing to its right is disturbed, but may run on to the margin rather than wrap.
-     */
-    private fun drawText(
-        canvas: Canvas,
-        box: Rect,
-        text: String,
-        font: OfficialFont,
-        sizePt: Float,
-        color: Color,
-        baselinePt: Float?,
-        fitWidthPt: Float = box.width,
-        tiltDegrees: Float = 0f,
-        isOneLine: Boolean = false
-    ) {
-        if (text.isEmpty()) return
-
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = typefaceFor(font)
-            textSize = sizePt * TextFit.UNITS
-            this.color = color.toArgb()
-        }
-        paint.textSize = TextFit.UNITS *
-            TextFit.fittedSize(sizePt, paint.measureText(text) / TextFit.UNITS, fitWidthPt, isOneLine)
-
-        val width = (box.width * TextFit.UNITS).toInt().coerceAtLeast(1)
-        val layout = StaticLayout.Builder
-            .obtain(text, 0, text.length, paint, width)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setIncludePad(false)
-            .build()
-
-        // Anchoring on the baseline rather than the box top is what keeps a replacement sitting on
-        // the same line as the text around it: the gap between a line box's top and its baseline is
-        // roughly a fifth of the size, which is a whole line's worth of drift on a dense page.
-        val top = baselinePt?.let { it - layout.getLineBaseline(0) / TextFit.UNITS } ?: box.top
-
-        canvas.withTranslation(box.left, top) {
-            if (tiltDegrees != 0f) rotate(tiltDegrees, 0f, (baselinePt ?: top) - top)
-            scale(1 / TextFit.UNITS, 1 / TextFit.UNITS)
-            layout.draw(this)
-        }
-    }
-
-    private fun drawStamp(
-        canvas: Canvas,
-        marking: PdfEdit.Stamp,
-        stampBitmaps: Map<String, Bitmap>
-    ) {
-        val bitmap = stampBitmaps[marking.imageId] ?: return
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
-
-        canvas.withSave {
-            if (marking.rotationDegrees != 0f) {
-                rotate(
-                    marking.rotationDegrees,
-                    marking.box.left + marking.box.width / 2f,
-                    marking.box.top + marking.box.height / 2f
-                )
-            }
-            drawBitmap(bitmap, null, marking.box.toAndroid(), paint)
-        }
-    }
-
     private fun drawShape(canvas: Canvas, marking: PdfEdit.Shape) {
         val box = marking.box.toAndroid()
         marking.fillColor?.let { canvas.drawShapeBody(marking.kind, box, fill(it)) }
@@ -302,11 +216,6 @@ class OverlayComposer @Inject constructor(
             )
             close()
         }
-    }
-
-    private fun typefaceFor(font: OfficialFont): Typeface = typefaces.getOrPut(font) {
-        runCatching { Typeface.createFromAsset(context.assets, font.assetPath) }
-            .getOrDefault(Typeface.DEFAULT)
     }
 
     private fun Rect.toAndroid() = RectF(left, top, right, bottom)

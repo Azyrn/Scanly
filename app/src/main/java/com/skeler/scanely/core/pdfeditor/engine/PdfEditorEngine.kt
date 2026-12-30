@@ -95,7 +95,15 @@ class PdfEditorEngine @Inject constructor(
     private suspend fun fillForm(plan: EditPlan, run: EditRun): PdfEditResult? {
         if (plan.fields.isEmpty() && !plan.lockForm) return null
         return run.rewrite { input, target ->
-            formFiller.fill(input, target, plan.fields, run.workspace, run.password, lock = plan.lockForm)
+            formFiller.fill(
+                input = input,
+                output = target,
+                values = plan.fields,
+                workspace = run.workspace,
+                password = run.password,
+                lock = plan.lockForm,
+                styles = plan.styles
+            )
         }
     }
 

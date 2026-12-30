@@ -9,7 +9,9 @@
 package com.skeler.scanely.ui.pdfeditor
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -27,10 +30,13 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.TextFormat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -70,6 +76,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import com.skeler.scanely.R
 import com.skeler.scanely.core.pdfeditor.form.FormDetail
 import com.skeler.scanely.core.pdfeditor.form.FormField
@@ -80,6 +87,8 @@ import com.skeler.scanely.core.pdfeditor.form.FormMark
 import com.skeler.scanely.core.pdfeditor.form.answerable
 import com.skeler.scanely.core.pdfeditor.form.detail
 import com.skeler.scanely.core.pdfeditor.form.printDate
+import com.skeler.scanely.core.pdfeditor.model.OfficialFont
+import com.skeler.scanely.core.pdfeditor.model.TypedLook
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -95,6 +104,7 @@ fun FormEntryPanel(
     hasNext: Boolean,
     isLow: Boolean,
     onDraft: (String) -> Unit,
+    onLook: (TypedLook) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onDone: () -> Unit
@@ -124,6 +134,7 @@ fun FormEntryPanel(
                     modifier = Modifier.weight(1f)
                 )
             }
+            if (isOneRow) LookMenu(entry, onLook)
             if (!takesTyping && entry.draft.isNotEmpty()) ClearButton { onDraft("") }
             if (hasNext) TextButton(onClick = onDone) { Text(stringResource(R.string.pdf_tool_done)) }
             IconButton(onClick = onPrevious, enabled = hasPrevious) {
@@ -136,7 +147,10 @@ fun FormEntryPanel(
                 Text(stringResource(if (hasNext) R.string.pdf_form_next else R.string.pdf_tool_done))
             }
         }
-        if (takesTyping && !isOneRow) FieldText(entry, hasNext, isLow = false, onDraft, onNext, onDone)
+        if (takesTyping && !isOneRow) {
+            LookRow(entry, onLook)
+            FieldText(entry, hasNext, isLow = false, onDraft, onNext, onDone)
+        }
         if (field.type == FormFieldType.CHOICE) {
             val height = when {
                 isOneRow -> 48.dp
@@ -147,6 +161,70 @@ fun FormEntryPanel(
         }
     }
 }
+
+/** The fonts offered for a form, each under its own name and that of the font everyone knows it by. */
+private val FORM_FONTS = listOf(
+    OfficialFont.CALIBRI_LIKE to "Carlito (Calibri)",
+    OfficialFont.SERIF to "Liberation Serif (Times New Roman)",
+    OfficialFont.SANS to "Liberation Sans (Arial)"
+)
+
+/** Font and size of what is typed. Auto follows the print around the place, and shows what size that gave. */
+@Composable
+private fun LookRow(entry: FormEntry, onLook: (TypedLook) -> Unit) = Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    modifier = Modifier.horizontalScroll(rememberScrollState())
+) {
+    val look = entry.look
+    FilterChip(
+        selected = look == TypedLook(),
+        onClick = { onLook(TypedLook()) },
+        label = { Text(stringResource(R.string.pdf_form_font_auto)) }
+    )
+    SizeStepper(entry.sizePt) { onLook(look.copy(sizePt = it)) }
+    FORM_FONTS.forEach { (font, name) ->
+        FilterChip(
+            selected = look.font == font,
+            onClick = { onLook(look.copy(font = font)) },
+            label = { Text(name) }
+        )
+    }
+}
+
+/** The same behind one button, for a screen without room for another row. */
+@Composable
+private fun LookMenu(entry: FormEntry, onLook: (TypedLook) -> Unit) = Box {
+    var isOpen by remember { mutableStateOf(false) }
+    val look = entry.look
+    IconButton(onClick = { isOpen = true }) {
+        Icon(Icons.Rounded.TextFormat, contentDescription = stringResource(R.string.pdf_form_font))
+    }
+    // Without the focus the keyboard stays, and with it the place on the page.
+    DropdownMenu(
+        expanded = isOpen,
+        onDismissRequest = { isOpen = false },
+        properties = PopupProperties(focusable = false)
+    ) {
+        LookItem(stringResource(R.string.pdf_form_font_auto), look == TypedLook()) { onLook(TypedLook()) }
+        FORM_FONTS.forEach { (font, name) ->
+            LookItem(name, look.font == font) { onLook(look.copy(font = font)) }
+        }
+        SizeStepper(entry.sizePt) { onLook(look.copy(sizePt = it)) }
+    }
+}
+
+@Composable
+private fun LookItem(name: String, isChosen: Boolean, onClick: () -> Unit) = DropdownMenuItem(
+    text = { Text(name) },
+    trailingIcon = if (isChosen) {
+        { Icon(Icons.Rounded.Check, contentDescription = null) }
+    } else {
+        null
+    },
+    onClick = onClick,
+    modifier = Modifier.semantics { selected = isChosen }
+)
 
 private val FormField.title: String get() = if (isRequired) "$label *" else label
 
@@ -355,7 +433,8 @@ fun FormStrip(state: PageEditorUiState, onMark: (FormMark?) -> Unit, onTextSize:
                 MarkChip(state.mark == FormMark.TICK, "✓") { onMark(FormMark.TICK) }
                 MarkChip(state.mark == FormMark.CROSS, "✕") { onMark(FormMark.CROSS) }
                 MarkChip(state.mark == FormMark.DOT, "●") { onMark(FormMark.DOT) }
-                SizeStepper(state.paperSizePt, onTextSize)
+                // Text has its size chosen while it is typed, where it can be seen.
+                if (state.mark != null) SizeStepper(state.markSizePt, onTextSize)
                 if (!hasPlaces) Hint(stringResource(R.string.pdf_form_tap_line))
             }
         }

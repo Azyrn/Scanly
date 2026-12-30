@@ -246,6 +246,12 @@
     <string name="pe_tool_text">Texte</string>
     <string name="pe_tool_fill">Remplir</string>
     <string name="pe_tool_sign">Signer</string>
+    <string name="pe_tool_stamp">Cachet</string>
+    <string name="pe_stamp_import">Ajouter un cachet en photo</string>
+    <string name="pe_stamp_remove_white">Retirer le fond blanc</string>
+    <string name="pe_stamp_delete">Effacer cachet</string>
+    <string name="pe_stamp_unreadable">Image impossible à ouvrir.</string>
+    <string name="pe_stamp_save_failed">Cachet non enregistré.</string>
     <string name="pe_tool_shapes">Formes</string>
     <string name="pe_tool_retype">Modifier</string>
     <string name="pe_tool_insert">Insérer</string>

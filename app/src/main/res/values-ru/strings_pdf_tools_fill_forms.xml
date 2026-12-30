@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">Поля останутся, ответы можно менять.</string>
     <string name="pdf_form_save_locked">Нельзя изменить</string>
     <string name="pdf_form_save_locked_detail">Ответы станут частью страницы.</string>
+    <string name="pdf_form_font">Шрифт и размер</string>
+    <string name="pdf_form_font_auto">Авто</string>
 </resources>

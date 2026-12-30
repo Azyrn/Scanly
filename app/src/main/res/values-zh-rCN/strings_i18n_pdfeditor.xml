@@ -230,6 +230,12 @@
     <string name="pe_tool_text">文本</string>
     <string name="pe_tool_fill">填写</string>
     <string name="pe_tool_sign">签名</string>
+    <string name="pe_tool_stamp">印章</string>
+    <string name="pe_stamp_import">从照片添加印章</string>
+    <string name="pe_stamp_remove_white">去除白色背景</string>
+    <string name="pe_stamp_delete">删除印章</string>
+    <string name="pe_stamp_unreadable">无法打开此图片。</string>
+    <string name="pe_stamp_save_failed">无法保存印章。</string>
     <string name="pe_tool_shapes">形状</string>
     <string name="pe_tool_retype">改字</string>
     <string name="pe_tool_insert">插入</string>

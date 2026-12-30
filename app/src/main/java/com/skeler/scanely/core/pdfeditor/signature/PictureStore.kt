@@ -23,9 +23,9 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val TAG = "SignatureStore"
+private const val TAG = "PictureStore"
 
-data class StoredSignature(
+data class StoredPicture(
     val id: String,
     val label: String,
     val createdAt: Long,
@@ -38,29 +38,38 @@ data class StoredSignature(
  *
  * Capturing one is the expensive part of signing — camera, crop, review — so keeping the result
  * makes every later signature pick-and-place. A first-class feature, not a cache.
- *
- * Internal storage: a signature is as sensitive as a physical one and must not be visible to other
- * apps or land in a media scan.
  */
 @Singleton
-class SignatureStore @Inject constructor(
-    @param:ApplicationContext private val context: Context
-) {
+class SignatureStore @Inject constructor(@ApplicationContext context: Context) :
+    PictureStore(context, folder = "signatures", usualLabel = "Signature")
+
+/** The stamps the user brought along, ready to be used again. */
+@Singleton
+class StampStore @Inject constructor(@ApplicationContext context: Context) :
+    PictureStore(context, folder = "stamps", usualLabel = "Stamp")
+
+/**
+ * Transparent pictures to place on a page, kept in [folder].
+ *
+ * Internal storage: a signature or a company's stamp is as sensitive as the physical one and must not be visible
+ * to other apps or land in a media scan.
+ */
+abstract class PictureStore(private val context: Context, private val folder: String, private val usualLabel: String) {
 
     private val directory: File by lazy {
-        File(context.filesDir, "signatures").apply { mkdirs() }
+        File(context.filesDir, folder).apply { mkdirs() }
     }
 
     private val indexFile: File get() = File(directory, "index.json")
 
-    private val _signatures = MutableStateFlow<List<StoredSignature>>(emptyList())
-    val signatures: StateFlow<List<StoredSignature>> = _signatures.asStateFlow()
+    private val _pictures = MutableStateFlow<List<StoredPicture>>(emptyList())
+    val pictures: StateFlow<List<StoredPicture>> = _pictures.asStateFlow()
 
     suspend fun load() = withContext(Dispatchers.IO) {
-        _signatures.value = readIndex()
+        _pictures.value = readIndex()
     }
 
-    suspend fun save(bitmap: Bitmap, label: String): StoredSignature? = withContext(Dispatchers.IO) {
+    suspend fun save(bitmap: Bitmap, label: String): StoredPicture? = withContext(Dispatchers.IO) {
         val id = UUID.randomUUID().toString()
         val target = File(directory, "$id.png")
 
@@ -69,18 +78,18 @@ class SignatureStore @Inject constructor(
         }.isSuccess
 
         if (!written) {
-            Log.w(TAG, "Could not write signature $id")
+            Log.w(TAG, "Could not write picture $id")
             return@withContext null
         }
 
-        val entry = StoredSignature(
+        val entry = StoredPicture(
             id = id,
-            label = label.ifBlank { "Signature" },
+            label = label.ifBlank { usualLabel },
             createdAt = System.currentTimeMillis(),
             aspectRatio = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
         )
         writeIndex(readIndex() + entry)
-        _signatures.value = readIndex()
+        _pictures.value = readIndex()
         entry
     }
 
@@ -93,29 +102,29 @@ class SignatureStore @Inject constructor(
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         File(directory, "$id.png").delete()
         writeIndex(readIndex().filterNot { it.id == id })
-        _signatures.value = readIndex()
+        _pictures.value = readIndex()
     }
 
-    private fun readIndex(): List<StoredSignature> {
+    private fun readIndex(): List<StoredPicture> {
         if (!indexFile.exists()) return emptyList()
         return runCatching {
             val array = JSONArray(indexFile.readText())
             (0 until array.length()).map { i ->
                 val item = array.getJSONObject(i)
-                StoredSignature(
+                StoredPicture(
                     id = item.getString("id"),
-                    label = item.optString("label", "Signature"),
+                    label = item.optString("label", usualLabel),
                     createdAt = item.optLong("createdAt"),
                     aspectRatio = item.optDouble("aspectRatio", DEFAULT_ASPECT_RATIO).toFloat()
                 )
             }
         }.getOrElse {
-            Log.w(TAG, "Signature index unreadable; starting empty", it)
+            Log.w(TAG, "Picture index unreadable; starting empty", it)
             emptyList()
         }.filter { File(directory, "${it.id}.png").exists() }
     }
 
-    private fun writeIndex(entries: List<StoredSignature>) {
+    private fun writeIndex(entries: List<StoredPicture>) {
         runCatching {
             val array = JSONArray()
             entries.sortedByDescending { it.createdAt }.forEach { entry ->
@@ -128,7 +137,7 @@ class SignatureStore @Inject constructor(
                 )
             }
             indexFile.writeText(array.toString())
-        }.onFailure { Log.w(TAG, "Could not write signature index", it) }
+        }.onFailure { Log.w(TAG, "Could not write picture index", it) }
     }
 }
 

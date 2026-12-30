@@ -18,9 +18,15 @@ import com.skeler.scanely.core.pdfeditor.PdfEditorSession
 import com.skeler.scanely.core.pdfeditor.PdfOpenResult
 import com.skeler.scanely.core.pdfeditor.engine.CompressionLevel
 import com.skeler.scanely.core.pdfeditor.engine.OverlayComposer
+import com.skeler.scanely.core.pdfeditor.engine.PageText
+import com.skeler.scanely.core.pdfeditor.engine.PdfEditResult
 import com.skeler.scanely.core.pdfeditor.engine.PdfEditorEngine
 import com.skeler.scanely.core.pdfeditor.engine.PdfPageReader
 import com.skeler.scanely.core.pdfeditor.engine.QpdfEngine
+import com.skeler.scanely.core.pdfeditor.form.FormAppearance
+import com.skeler.scanely.core.pdfeditor.form.FormFiller
+import com.skeler.scanely.core.pdfeditor.form.PrintReader
+import com.skeler.scanely.core.pdfeditor.form.face
 import com.skeler.scanely.core.pdfeditor.model.InkStroke
 import com.skeler.scanely.core.pdfeditor.model.LineStyle
 import com.skeler.scanely.core.pdfeditor.model.OfficialFont
@@ -32,7 +38,7 @@ import com.skeler.scanely.core.pdfeditor.signature.Pkcs12Result
 import com.skeler.scanely.core.pdfeditor.signature.SignRequest
 import com.skeler.scanely.core.pdfeditor.signature.SignResult
 import com.skeler.scanely.core.pdfeditor.signature.SignatureAppearance
-import com.skeler.scanely.core.pdfeditor.engine.PdfEditResult
+import com.skeler.scanely.core.pdfeditor.stamp.StampPress
 import com.skeler.scanely.core.pdftools.ImportedFile
 import com.skeler.scanely.core.pdftools.MIME_PDF
 import com.skeler.scanely.core.pdftools.OutputValidator
@@ -87,8 +93,6 @@ import com.skeler.scanely.core.pdftools.text.ExtractTextJob
 import com.skeler.scanely.core.pdftools.text.TextFormat
 import com.skeler.scanely.core.reports.FailureReporter
 import com.skeler.scanely.ui.pdftools.ToolRunGuard
-import com.skeler.scanely.core.pdfeditor.form.FormAppearance
-import com.skeler.scanely.core.pdfeditor.form.FormFiller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -341,7 +345,8 @@ class ToolBench {
         val signer = PdfSigner(context)
         val session = PdfEditorSession(
             context, reader, qpdf,
-            PdfEditorEngine(qpdf, OverlayComposer(context), reader, FormFiller(FormAppearance(context)), dagger.Lazy { workspace }, context), signer, FormFiller(FormAppearance(context))
+            PdfEditorEngine(qpdf, OverlayComposer(PageText(context), StampPress(context)), reader, FormFiller(FormAppearance(PageText(context))), dagger.Lazy { workspace }, context), signer, FormFiller(FormAppearance(PageText(context))),
+            PrintReader(reader, PaddleLineReader(ocr), PageText(context))
         )
         var opened = session.open(Uri.fromFile(File(base, "in/$name")))
         val password = job.optJSONArray("pw")?.strings()?.firstOrNull()
@@ -366,7 +371,7 @@ class ToolBench {
                     "ink" -> PdfEdit.Ink(page, listOf(InkStroke(listOf(box.topLeft, box.center, box.bottomRight), Color.Red, 3f)))
                     "highlight" -> PdfEdit.Highlight(page, listOf(box), Color.Yellow)
                     "underline" -> PdfEdit.Underline(page, listOf(box), Color.Blue, LineStyle.SOLID)
-                    "text" -> PdfEdit.TextBox(page, box, e.getString("text"), OfficialFont.valueOf(e.optString("font", "SANS")), e.optDouble("size", 14.0).toFloat(), Color.Red)
+                    "text" -> PdfEdit.TextBox(page, box, e.getString("text"), OfficialFont.valueOf(e.optString("font", "SANS")).face, e.optDouble("size", 14.0).toFloat(), Color.Red)
                     "shape" -> PdfEdit.Shape(page, ShapeKind.valueOf(e.optString("shape", "RECTANGLE")), box, Color.Red, null, 2f)
                     "stamp" -> {
                         session.registerStamp("s$i", markBitmap())

@@ -11,7 +11,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import com.skeler.scanely.core.pdfeditor.engine.CompressionSettings
 import com.skeler.scanely.core.pdfeditor.engine.PdfPermissions
+import com.skeler.scanely.core.pdfeditor.form.FormTextStyle
 import com.skeler.scanely.core.pdfeditor.form.PaperField
+import com.skeler.scanely.core.pdfeditor.form.PrintFace
+import com.skeler.scanely.core.pdfeditor.form.face
+import java.util.UUID
 
 /**
  * One staged change. Nothing here touches a file — an [EditSession] collects these and a single
@@ -35,7 +39,7 @@ sealed interface PdfEdit {
     sealed interface Form : PdfEdit
 
     /** Gives the field [name] a value; the last one for a field counts. */
-    data class FillField(val name: String, val value: String) : Form
+    data class FillField(val name: String, val value: String, val look: TypedLook = TypedLook()) : Form
 
     /** On saving, turns every field into plain page content that can't be changed as a form. */
     data object LockForm : Form
@@ -89,14 +93,16 @@ sealed interface PdfEdit {
         override val pageIndex: Int,
         val box: Rect,
         val text: String,
-        val font: OfficialFont,
+        val face: PrintFace,
         val sizePt: Float,
         val color: Color,
         val baselinePt: Float? = null,
         /** Clockwise around the start of the baseline, for a line of a crooked scan. */
         val tiltDegrees: Float = 0f,
         /** Has no line below it to wrap onto, as in a cell of a form, so it shrinks to fit [box] instead. */
-        val isOneLine: Boolean = false
+        val isOneLine: Boolean = false,
+        /** Has room for several lines, so it wraps at its own size and never shrinks to fit one. */
+        val isBlock: Boolean = false
     ) : Marking
 
     /** What stands in one [field] of a form that is only paper, drawn as [marks]. A field has one answer at most. */
@@ -104,7 +110,8 @@ sealed interface PdfEdit {
         override val pageIndex: Int,
         val field: PaperField,
         val value: String,
-        val marks: List<Marking>
+        val marks: List<Marking>,
+        val look: TypedLook = TypedLook()
     ) : Marking
 
     /**
@@ -135,7 +142,9 @@ sealed interface PdfEdit {
         override val pageIndex: Int,
         val box: Rect,
         val imageId: String,
-        val rotationDegrees: Float = 0f
+        val rotationDegrees: Float = 0f,
+        /** Tells this one from every other, however it is moved, turned or resized. */
+        val key: String = UUID.randomUUID().toString()
     ) : Marking
 
     data class Shape(
@@ -146,6 +155,16 @@ sealed interface PdfEdit {
         val fillColor: Color?,
         val strokeWidthPt: Float
     ) : Marking
+}
+
+/** What the user chose for typed text; null leaves it to the print around the place it is typed into. */
+data class TypedLook(val font: OfficialFont? = null, val sizePt: Float? = null) {
+
+    /** [print] with these choices. Its colour and weight stay, whichever font is chosen. */
+    fun over(print: FormTextStyle): FormTextStyle = print.copy(
+        face = font?.face?.copy(isBold = print.face.isBold) ?: print.face,
+        sizePt = sizePt ?: print.sizePt
+    )
 }
 
 data class InkStroke(

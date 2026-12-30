@@ -32,7 +32,7 @@ class PaddleLineReader @Inject constructor(private val engine: PaddleOcrEngine) 
                     null
                 } else {
                     val q = quads[i]
-                    ReadLine(line.text, line.confidence, q.minX, q.minY, q.maxX, q.maxY)
+                    ReadLine(line.text, line.confidence, q.minX, q.minY, q.maxX, q.maxY, q)
                 }
             }
         } finally {

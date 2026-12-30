@@ -6,12 +6,8 @@
  */
 package com.skeler.scanely.core.pdfeditor.engine
 
-import android.content.Context
-import android.graphics.Paint
-import android.graphics.Typeface
+import com.skeler.scanely.core.pdfeditor.form.face
 import com.skeler.scanely.core.pdfeditor.model.OfficialFont
-import com.skeler.scanely.core.pdfeditor.model.TextFit
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
@@ -48,27 +44,14 @@ data class DetectedFont(
  * size disagree with the page.
  */
 @Singleton
-class FontMatcher @Inject constructor(
-    @param:ApplicationContext private val context: Context
-) {
-
-    private val typefaces = mutableMapOf<OfficialFont, Typeface>()
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+class FontMatcher @Inject constructor(private val pageText: PageText) {
 
     fun detect(text: String, measuredWidthPt: Float, reportedSizePt: Float): DetectedFont =
         select(text, measuredWidthPt, reportedSizePt, ::widthOf)
 
     /** The width of [text] in points. */
-    fun widthOf(font: OfficialFont, text: String, sizePt: Float): Float = synchronized(paint) {
-        paint.typeface = typefaceFor(font)
-        paint.textSize = sizePt * TextFit.UNITS
-        paint.measureText(text) / TextFit.UNITS
-    }
-
-    private fun typefaceFor(font: OfficialFont): Typeface = typefaces.getOrPut(font) {
-        runCatching { Typeface.createFromAsset(context.assets, font.assetPath) }
-            .getOrDefault(Typeface.DEFAULT)
-    }
+    private fun widthOf(font: OfficialFont, text: String, sizePt: Float): Float =
+        pageText.widthOf(font.face, text, sizePt)
 
     companion object {
         /** Beyond this the fit is more likely to be measurement noise than a real size difference. */

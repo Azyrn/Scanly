@@ -29,7 +29,7 @@ Bouncy Castle — MIT-style Bouncy Castle Licence
   https://www.bouncycastle.org
 
 Fonts in app/src/main/assets/fonts, all under the SIL Open Font License 1.1.
-Full licence texts ship alongside them.
+The full licence of each ships next to it, as <font>-OFL.txt.
 
   Liberation Sans, Liberation Serif, Liberation Mono
     Copyright The Liberation Fonts contributors; Copyright Red Hat, Inc.
@@ -47,3 +47,7 @@ Full licence texts ship alongside them.
   Noto Naskh Arabic (2.021 in assets/fonts; 1.08 in assets/html2pdf as NotoNaskhArabicSingle-*)
     Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
     SIL Open Font License 1.1
+
+  Great Vibes
+    Copyright 2010 The Great Vibes Pro Project Authors
+    https://github.com/googlefonts/great-vibes

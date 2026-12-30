@@ -27,19 +27,25 @@ import com.skeler.scanely.core.pdfeditor.PdfEntitlementGate
 import com.skeler.scanely.core.pdfeditor.PdfFeature
 import com.skeler.scanely.core.pdfeditor.engine.DetectedFont
 import com.skeler.scanely.core.pdfeditor.engine.FontMatcher
+import com.skeler.scanely.core.pdfeditor.engine.PageText
 import com.skeler.scanely.core.pdfeditor.engine.PageTextSnapshot
 import com.skeler.scanely.core.pdfeditor.engine.TextSelection
+import com.skeler.scanely.core.pdfeditor.fillsOn
 import com.skeler.scanely.core.pdfeditor.form.FormField
 import com.skeler.scanely.core.pdfeditor.form.FormFieldType
 import com.skeler.scanely.core.pdfeditor.form.FormFormat
 import com.skeler.scanely.core.pdfeditor.form.FormInput
 import com.skeler.scanely.core.pdfeditor.form.FormMark
+import com.skeler.scanely.core.pdfeditor.form.FormTextStyle
 import com.skeler.scanely.core.pdfeditor.form.FormWidget
+import com.skeler.scanely.core.pdfeditor.form.PagePrint
 import com.skeler.scanely.core.pdfeditor.form.PaperField
 import com.skeler.scanely.core.pdfeditor.form.PaperForm
 import com.skeler.scanely.core.pdfeditor.form.PaperSheet
 import com.skeler.scanely.core.pdfeditor.form.PaperStyle
 import com.skeler.scanely.core.pdfeditor.form.PdfForm
+import com.skeler.scanely.core.pdfeditor.form.PrintFace
+import com.skeler.scanely.core.pdfeditor.form.face
 import com.skeler.scanely.core.pdfeditor.form.fieldAt
 import com.skeler.scanely.core.pdfeditor.form.filledCount
 import com.skeler.scanely.core.pdfeditor.form.freePlace
@@ -58,21 +64,25 @@ import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import com.skeler.scanely.core.pdfeditor.model.ShapeKind
 import com.skeler.scanely.core.pdfeditor.model.TextFit
+import com.skeler.scanely.core.pdfeditor.model.TypedLook
 import com.skeler.scanely.core.pdfeditor.model.eraseWith
+import com.skeler.scanely.core.pdfeditor.model.fieldLooks
 import com.skeler.scanely.core.pdfeditor.model.fieldValues
 import com.skeler.scanely.core.pdfeditor.signature.SignatureExtractor
 import com.skeler.scanely.core.pdfeditor.signature.SignatureStore
-import com.skeler.scanely.core.pdfeditor.signature.StoredSignature
+import com.skeler.scanely.core.pdfeditor.signature.StoredPicture
 import com.skeler.scanely.core.pdftools.PdfTool
 import com.skeler.scanely.core.text.readsRightToLeft
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -88,11 +98,15 @@ enum class EditorTool(@param:StringRes val title: Int, val feature: PdfFeature) 
     TEXT(R.string.pe_tool_text, PdfFeature.ANNOTATE),
     FORM(R.string.pe_tool_fill, PdfFeature.FILL_FORMS),
     SIGNATURE(R.string.pe_tool_sign, PdfFeature.SIGNATURE),
+    STAMP(R.string.pe_tool_stamp, PdfFeature.ANNOTATE),
     SHAPE(R.string.pe_tool_shapes, PdfFeature.ANNOTATE),
     RETYPE(R.string.pe_tool_retype, PdfFeature.EDIT_TEXT),
     INSERT(R.string.pe_tool_insert, PdfFeature.EDIT_TEXT),
     ERASER(R.string.pe_tool_erase, PdfFeature.ANNOTATE),
     WHITEOUT(R.string.pe_tool_whiteout, PdfFeature.ANNOTATE);
+
+    /** Whether what this tool puts on a page can be taken hold of again: a signature is moved like any stamp. */
+    val movesStamps: Boolean get() = this == STAMP || this == SIGNATURE
 
     companion object {
         /** The tool in hand when [tool] on the tools grid opens the editor. */
@@ -131,6 +145,9 @@ data class FormEntry(
     val field: FormField,
     val widget: FormWidget,
     val draft: String,
+    /** What was chosen for how the text looks, and the size it has with that. */
+    val look: TypedLook = TypedLook(),
+    val sizePt: Float = 0f,
     /** The place it is typed into when the form is only paper, and the draft as it will be written there. */
     val paper: PaperField? = null,
     val written: PdfEdit.PaperAnswer? = null,
@@ -163,20 +180,21 @@ data class PageEditorUiState(
     val shape: ShapeKind = ShapeKind.RECTANGLE,
     val lineStyle: LineStyle = LineStyle.SOLID,
     val font: OfficialFont = OfficialFont.SANS,
-    /** Chosen by hand, so it wins over the font a form is printed in. */
-    val isFontChosen: Boolean = false,
     val textSizePt: Float = 12f,
-    /** The size official forms set their own fields in; a smaller cell still gets smaller text. */
-    val paperSizePt: Float = 10f,
+    /** What was last chosen for text typed into a form, kept for the next fields. */
+    val typedLook: TypedLook = TypedLook(),
+    /** For a tick or a cross where no square is printed. */
+    val markSizePt: Float = 10f,
     val textColor: Color = Color.Black,
     val selectionPage: Int? = null,
     val selectionQuads: List<Rect> = emptyList(),
     val markings: Map<Int, List<PdfEdit.Marking>> = emptyMap(),
-    val signatures: List<StoredSignature> = emptyList(),
+    val signatures: List<StoredPicture> = emptyList(),
     val activeSignatureId: String? = null,
     val form: PdfForm? = null,
     /** What the form's fields hold now, by name, where that differs from the file. */
     val fieldValues: Map<String, String> = emptyMap(),
+    val fieldLooks: Map<String, TypedLook> = emptyMap(),
     val filledFields: Int = 0,
     val entry: FormEntry? = null,
     /** The places to fill in on each page of a form that is only paper, as far as they have been looked for. */
@@ -270,6 +288,7 @@ class PageEditorViewModel @Inject constructor(
     private val signatureStore: SignatureStore,
     private val signatureExtractor: SignatureExtractor,
     private val fontMatcher: FontMatcher,
+    private val pageText: PageText,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -284,11 +303,18 @@ class PageEditorViewModel @Inject constructor(
     private val pending = mutableSetOf<Int>()
 
     /** The field values each cached page was drawn with; a page is drawn again when they change. */
-    private val drawnValues = mutableMapOf<Int, Map<String, String>>()
-    private var renderGeneration = 0L
+    private val drawnValues = mutableMapOf<Int, List<PdfEdit.FillField>>()
 
-    /** The pages looked over for places to fill in, and the font each is printed in, null for a scan. */
-    private val searched = mutableMapOf<Int, OfficialFont?>()
+    /** Counts the times the pages were cleared, for the screen to ask for them again even when none was drawn yet. */
+    val renderGeneration: StateFlow<Long> get() = _renderGeneration
+    private val _renderGeneration = MutableStateFlow(0L)
+
+    /** The pages looked over for places to fill in. */
+    private val searched = mutableSetOf<Int>()
+
+    /** How the page is printed around each place that was typed into. */
+    private val prints = mutableMapOf<Pair<Int, Rect>, PagePrint>()
+    private val reading = mutableSetOf<Job>()
     private val pageCache = PageRenderCache<Bitmap>(Runtime.getRuntime().maxMemory() / 8) {
         it.allocationByteCount.toLong()
     }
@@ -303,7 +329,7 @@ class PageEditorViewModel @Inject constructor(
     }
 
     fun clearRenderedPages() {
-        renderGeneration++
+        _renderGeneration.value++
         pageCache.clear()
         _pages.value = emptyMap()
         _snapshots.value = emptyMap()
@@ -323,7 +349,7 @@ class PageEditorViewModel @Inject constructor(
                 session.document,
                 session.edits.stack,
                 gate.isPro,
-                signatureStore.signatures
+                signatureStore.pictures
             ) { document, stack, isPro, signatures ->
                 val form = session.form
                 val values = form?.withTotals(stack.applied.fieldValues()).orEmpty()
@@ -331,6 +357,7 @@ class PageEditorViewModel @Inject constructor(
                     state.copy(
                         form = form,
                         fieldValues = values,
+                        fieldLooks = stack.applied.fieldLooks(),
                         filledFields = form?.filledCount(values) ?: 0,
                         entry = state.entry?.takeIf { it.paper != null || form?.field(it.field.name) == it.field },
                         pages = deriveStudioPages(
@@ -356,6 +383,7 @@ class PageEditorViewModel @Inject constructor(
             session.revision.collect {
                 clearRenderedPages()
                 searched.clear()
+                prints.clear()
                 _uiState.update { it.copy(paper = emptyMap()) }
             }
         }
@@ -367,10 +395,10 @@ class PageEditorViewModel @Inject constructor(
     }
 
     fun requestPage(originalIndex: Int) {
-        val values = session.typedOn(originalIndex)
+        val values = session.fillsOn(originalIndex)
         val isDrawn = pageCache.get(originalIndex) != null && drawnValues[originalIndex] == values
         if (isDrawn || !pending.add(originalIndex)) return
-        val generation = renderGeneration
+        val generation = renderGeneration.value
         viewModelScope.launch {
             try {
                 val (width, height) = geometryOf(originalIndex)
@@ -378,7 +406,7 @@ class PageEditorViewModel @Inject constructor(
                 val maxWidth = kotlin.math.sqrt(pageCache.maxBytes / 12.0 * width / height)
                     .toInt().coerceAtLeast(1)
                 val bitmap = session.renderPage(originalIndex, min(PAGE_WIDTH_PX, maxWidth))
-                if (generation != renderGeneration) return@launch
+                if (generation != renderGeneration.value) return@launch
                 if (bitmap != null) {
                     pageCache.put(originalIndex, bitmap)
                     drawnValues[originalIndex] = values
@@ -386,9 +414,9 @@ class PageEditorViewModel @Inject constructor(
                 }
                 readText(originalIndex, generation)
             } finally {
-                if (generation == renderGeneration) {
+                if (generation == renderGeneration.value) {
                     pending.remove(originalIndex)
-                    if (session.typedOn(originalIndex) != values) requestPage(originalIndex)
+                    if (session.fillsOn(originalIndex) != values) requestPage(originalIndex)
                 }
             }
         }
@@ -398,7 +426,7 @@ class PageEditorViewModel @Inject constructor(
         // Typing into fields draws a page again and again, but its own text stays the same.
         if (originalIndex in _snapshots.value) return
         val snapshot = session.textSnapshot(originalIndex)
-        if (generation != renderGeneration) return
+        if (generation != renderGeneration.value) return
         _snapshots.value = _snapshots.value.filterKeys { it in _pages.value } + (originalIndex to snapshot)
         // Next can open a field on a page that was not read yet.
         _uiState.update { state ->
@@ -447,8 +475,10 @@ class PageEditorViewModel @Inject constructor(
         val value = it.form?.value(field.name, it.fieldValues).orEmpty()
         // A number is typed the way the form writes it, with its own decimal sign.
         val draft = if (field.input == FormInput.NUMBER) value.replace('.', field.decimalSign) else value
-        it.copy(tool = EditorTool.FORM, entry = FormEntry(field, widget, draft).withLabel(it))
-    }
+        // An answer the file came with is only looked at, until it is typed anew.
+        val look = it.fieldLooks[field.name] ?: if (value.isEmpty()) it.typedLook else TypedLook()
+        it.copy(tool = EditorTool.FORM, entry = FormEntry(field, widget, draft, look).withLabel(it).withSize())
+    }.also { readPrint(widget.page, widget.box) }
 
     /** Finds the label printed beside the field, and with it the side the page is read from. */
     private fun FormEntry.withLabel(state: PageEditorUiState): FormEntry {
@@ -490,9 +520,68 @@ class PageEditorViewModel @Inject constructor(
 
     fun setDraft(text: String) = _uiState.update { state ->
         val entry = state.entry ?: return@update state
-        val written = entry.paper?.written(entry.widget.page, text, paperStyle(entry.widget.page, state))
-        state.copy(entry = entry.copy(draft = text, written = written))
+        state.copy(entry = entry.copy(draft = text).rewritten(state))
     }
+
+    /** Sets how the text being typed looks, and with it the text of the fields after it. */
+    fun setLook(look: TypedLook) = _uiState.update { state ->
+        state.copy(typedLook = look, entry = state.entry?.copy(look = look)?.rewritten(state))
+    }
+
+    /** The entry as its draft and look now have it written, on a form that is only paper. */
+    private fun FormEntry.rewritten(state: PageEditorUiState): FormEntry = copy(
+        written = paper?.written(widget.page, draft, paperStyle(widget.page, paper.box, draft, look, state), look)
+    ).withSize()
+
+    private fun FormEntry.withSize(): FormEntry {
+        val usual = if (paper == null) field.style else PLAIN_TEXT
+        val style = styleOf(widget.page, widget.box, draft, look, usual)
+        val place = paper?.cells?.first()?.takeIf { look.sizePt == null }
+        val size = place?.lineOf(style.sizePt)?.sizePt ?: style.sizePt
+        return copy(sizePt = size.takeIf { it > 0f } ?: PLAIN_TEXT.sizePt)
+    }
+
+    private fun styleOf(
+        page: Int,
+        box: Rect,
+        text: String,
+        look: TypedLook,
+        usual: FormTextStyle
+    ): FormTextStyle {
+        // Until the page around this place has been read, it is taken to be printed like the place before.
+        val print = prints[page to box] ?: prints.entries.lastOrNull { it.key.first == page }?.value
+        return look.over(print?.styleFor(box, text) ?: usual)
+    }
+
+    /** Reads how the page is printed around [box], which on a scan takes a moment, and then matches the text to it. */
+    private fun readPrint(page: Int, box: Rect) {
+        if (page to box in prints) return
+        val revision = session.revision.value
+        val job = viewModelScope.launch {
+            val print = session.printNear(page, box)
+            if (revision != session.revision.value) return@launch
+            prints[page to box] = print
+            _uiState.update { state ->
+                val entry = state.entry?.takeIf { it.widget.page == page && it.widget.box == box }
+                if (entry == null) state else state.copy(entry = entry.rewritten(state))
+            }
+            // Typed and left before the page was read.
+            session.edits.amend { edits ->
+                edits.map { edit ->
+                    val answer = (edit as? PdfEdit.PaperAnswer)?.takeIf { it.pageIndex == page && it.field.box == box }
+                    if (answer == null || answer.field.isSquare) edit else answer.restyled()
+                }
+            }
+        }
+        reading += job
+        job.invokeOnCompletion { reading -= job }
+    }
+
+    /** Waits until everything typed looks like the print around it, before it is saved. */
+    suspend fun matchPrint() = reading.toList().joinAll()
+
+    private fun PdfEdit.PaperAnswer.restyled(): PdfEdit.PaperAnswer =
+        field.written(pageIndex, value, paperStyle(pageIndex, field.box, value, look, _uiState.value), look) ?: this
 
     /** Stages what was typed and leaves the field. */
     fun closeEntry() {
@@ -502,7 +591,7 @@ class PageEditorViewModel @Inject constructor(
             putOnPaper(entry.widget.page, entry.paper, entry.written)
             return
         }
-        fill(entry.field, storedNumber(entry.draft.trimEnd(), entry.field.format))
+        fill(entry.field, storedNumber(entry.draft.trimEnd(), entry.field.format), entry.look)
     }
 
     val hasNextField: Boolean get() = hasField(1)
@@ -549,9 +638,12 @@ class PageEditorViewModel @Inject constructor(
         if (next != null) open(next, next.widgets.first { !it.isHidden })
     }
 
-    private fun fill(field: FormField, value: String) {
-        val current = _uiState.value.form?.value(field.name, _uiState.value.fieldValues)
-        if (current != value) session.edits.push(PdfEdit.FillField(field.name, value))
+    private fun fill(field: FormField, value: String, look: TypedLook = TypedLook()) {
+        val state = _uiState.value
+        val isNew = state.form?.value(field.name, state.fieldValues) != value
+        // Text that was in the file keeps its look until it is typed anew or given another.
+        val isRestyled = value.isNotEmpty() && look != (state.fieldLooks[field.name] ?: TypedLook())
+        if (isNew || isRestyled) session.edits.push(PdfEdit.FillField(field.name, value, look))
     }
 
     private fun sign(pageIndex: Int, widget: FormWidget) {
@@ -571,27 +663,30 @@ class PageEditorViewModel @Inject constructor(
         val state = _uiState.value
         val page = _pages.value[pageIndex] ?: return
         if (state.tool != EditorTool.FORM || !state.isPaper || pageIndex in searched) return
-        searched[pageIndex] = null
-        val generation = renderGeneration
+        searched += pageIndex
+        val generation = renderGeneration.value
         viewModelScope.launch {
             val width = geometryOf(pageIndex).first
             val isRightToLeft = session.textSnapshot(pageIndex)?.takeUnless { it.isEmpty }?.isRightToLeft
             val sheet = withContext(Dispatchers.Default) { PaperForm(page, width).sheet(isRightToLeft) }
-            val font = session.printedFont(pageIndex)
-            if (generation != renderGeneration) {
-                searched.remove(pageIndex)
+            if (generation != renderGeneration.value) {
+                searched -= pageIndex
                 return@launch
             }
-            searched[pageIndex] = font
             _uiState.update { it.copy(paper = it.paper + (pageIndex to sheet)) }
         }
     }
 
-    private fun paperStyle(pageIndex: Int, state: PageEditorUiState): PaperStyle {
-        val font = searched[pageIndex]?.takeUnless { state.isFontChosen } ?: state.font
-        val isRightToLeft = state.paper[pageIndex]?.isRightToLeft == true
-        return PaperStyle(font, state.paperSizePt, state.textColor, isRightToLeft) { text, size ->
-            fontMatcher.widthOf(font, text, size)
+    private fun paperStyle(
+        page: Int,
+        box: Rect,
+        text: String,
+        look: TypedLook,
+        state: PageEditorUiState
+    ): PaperStyle {
+        val print = styleOf(page, box, text, look, PLAIN_TEXT)
+        return PaperStyle(print, state.paper[page]?.isRightToLeft == true, look.sizePt != null) { part, size ->
+            pageText.widthOf(print.face, part, size)
         }
     }
 
@@ -608,10 +703,10 @@ class PageEditorViewModel @Inject constructor(
         when {
             // A square is there to be ticked, whichever of the marks was used last.
             field?.isSquare == true -> mark(pageIndex, field, state.mark ?: FormMark.TICK)
-            state.mark != null -> mark(pageIndex, freeSquare(point, state.paperSizePt), state.mark)
+            state.mark != null -> mark(pageIndex, freeSquare(point, state.markSizePt), state.mark)
             else -> {
                 val isRightToLeft = state.paper[pageIndex]?.isRightToLeft == true
-                val free = freePlace(point, geometryOf(pageIndex).first, state.paperSizePt, isRightToLeft)
+                val free = freePlace(point, geometryOf(pageIndex).first, state.markSizePt, isRightToLeft)
                 openPaper(pageIndex, field ?: free)
             }
         }
@@ -632,10 +727,13 @@ class PageEditorViewModel @Inject constructor(
             value = "",
             widgets = listOf(widget),
             maxLength = if (place.isComb) place.cells.size else 0,
-            isComb = place.isComb
+            isComb = place.isComb,
+            input = if (place.isTall) FormInput.MULTILINE else FormInput.TEXT
         )
-        state.copy(entry = FormEntry(field, widget, answer?.value.orEmpty(), place, answer).withLabel(state))
-    }
+        val look = answer?.look ?: state.typedLook
+        val entry = FormEntry(field, widget, answer?.value.orEmpty(), look, paper = place, written = answer)
+        state.copy(entry = entry.withLabel(state).withSize())
+    }.also { readPrint(pageIndex, place.box) }
 
     /** Puts [answer] in place of the one [field] had; null leaves it empty. */
     private fun putOnPaper(pageIndex: Int, field: PaperField, answer: PdfEdit.PaperAnswer?) {
@@ -654,10 +752,10 @@ class PageEditorViewModel @Inject constructor(
 
     fun setLineStyle(style: LineStyle) = _uiState.update { it.copy(lineStyle = style) }
 
-    fun setFont(font: OfficialFont) = _uiState.update { it.copy(font = font, isFontChosen = true) }
+    fun setFont(font: OfficialFont) = _uiState.update { it.copy(font = font) }
 
     fun setTextSize(size: Float) = _uiState.update {
-        if (it.tool == EditorTool.FORM) it.copy(paperSizePt = size) else it.copy(textSizePt = size)
+        if (it.tool == EditorTool.FORM) it.copy(markSizePt = size) else it.copy(textSizePt = size)
     }
 
     fun setTextColor(color: Color) = _uiState.update { it.copy(textColor = color) }
@@ -707,7 +805,7 @@ class PageEditorViewModel @Inject constructor(
         if (text.isBlank()) return
         val state = _uiState.value
         session.edits.push(
-            PdfEdit.TextBox(pageIndex, box, text, state.font, state.textSizePt, state.textColor)
+            PdfEdit.TextBox(pageIndex, box, text, state.font.face, state.textSizePt, state.textColor)
         )
     }
 
@@ -882,7 +980,7 @@ class PageEditorViewModel @Inject constructor(
                     pageIndex = target.pageIndex,
                     box = target.box,
                     text = text,
-                    font = font,
+                    face = font.face,
                     sizePt = sizePt,
                     color = color,
                     baselinePt = target.baselinePt
@@ -1040,6 +1138,9 @@ val TextPalette: List<Color> = listOf(
     Color(0xFF1E88E5),
     Color(0xFF43A047)
 )
+
+/** For a page with nothing printed on it to go by: the size official forms set their own fields in. */
+private val PLAIN_TEXT = FormTextStyle(PrintFace(), 10f, FormField.BLACK)
 
 /** A4 in points, for a page whose geometry has not been read yet. */
 private const val A4_WIDTH_PT = 595f

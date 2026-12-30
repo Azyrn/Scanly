@@ -270,6 +270,12 @@
     <string name="pe_tool_text">نص</string>
     <string name="pe_tool_fill">تعبئة</string>
     <string name="pe_tool_sign">توقيع</string>
+    <string name="pe_tool_stamp">ختم</string>
+    <string name="pe_stamp_import">إضافة ختم من صورك</string>
+    <string name="pe_stamp_remove_white">إزالة الخلفية البيضاء</string>
+    <string name="pe_stamp_delete">حذف الختم</string>
+    <string name="pe_stamp_unreadable">تعذّر فتح هذه الصورة.</string>
+    <string name="pe_stamp_save_failed">تعذّر حفظ الختم.</string>
     <string name="pe_tool_shapes">أشكال</string>
     <string name="pe_tool_retype">تعديل</string>
     <string name="pe_tool_insert">إدراج</string>

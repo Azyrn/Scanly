@@ -15,4 +15,6 @@
     <string name="pdf_form_save_editable_detail">Las casillas quedan y se pueden editar.</string>
     <string name="pdf_form_save_locked">No modificable</string>
     <string name="pdf_form_save_locked_detail">Las respuestas pasan a ser parte de la página.</string>
+    <string name="pdf_form_font">Letra y tamaño</string>
+    <string name="pdf_form_font_auto">Auto</string>
 </resources>

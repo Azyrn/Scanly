@@ -240,6 +240,12 @@
     <string name="pe_tool_text">Text</string>
     <string name="pe_tool_fill">Ausfüllen</string>
     <string name="pe_tool_sign">Signieren</string>
+    <string name="pe_tool_stamp">Stempel</string>
+    <string name="pe_stamp_import">Stempel aus Fotos hinzufügen</string>
+    <string name="pe_stamp_remove_white">Weißen Grund entfernen</string>
+    <string name="pe_stamp_delete">Stempel löschen</string>
+    <string name="pe_stamp_unreadable">Bild lässt sich nicht öffnen.</string>
+    <string name="pe_stamp_save_failed">Stempel nicht gespeichert.</string>
     <string name="pe_tool_shapes">Formen</string>
     <string name="pe_tool_retype">Ändern</string>
     <string name="pe_tool_insert">Einfügen</string>

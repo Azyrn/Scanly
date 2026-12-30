@@ -7,107 +7,83 @@
 package com.skeler.scanely.ui.pdfeditor
 
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.TextUnit
+import com.skeler.scanely.core.pdfeditor.engine.PageText
+import com.skeler.scanely.core.pdfeditor.engine.PlacedText
+import com.skeler.scanely.core.pdfeditor.engine.placed
 import com.skeler.scanely.core.pdfeditor.model.InkStroke
 import com.skeler.scanely.core.pdfeditor.model.LineStyle
-import com.skeler.scanely.core.pdfeditor.model.OfficialFont
 import com.skeler.scanely.core.pdfeditor.model.PdfEdit
 import com.skeler.scanely.core.pdfeditor.model.ShapeKind
-import com.skeler.scanely.core.pdfeditor.model.TextFit
+import com.skeler.scanely.core.pdfeditor.stamp.StampPress
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 inline fun DrawScope.withPage(projection: PageProjection, block: DrawScope.() -> Unit) {
     withTransform({ with(projection) { applyPageTransform() } }, block)
 }
 
+/** What markings are drawn with: the same classes that write them into the file. */
+class PagePainter(val text: PageText, val stamps: StampPress, val pictureOf: (String) -> Bitmap?)
+
 @Composable
-fun rememberOfficialFonts(): Map<OfficialFont, FontFamily> {
-    val assets = LocalContext.current.assets
-    return remember(assets) {
-        OfficialFont.entries.associateWith { font ->
-            runCatching { FontFamily(Font(path = font.assetPath, assetManager = assets)) }
-                .getOrDefault(FontFamily.Default)
-        }
-    }
+fun rememberPagePainter(pictureOf: (String) -> Bitmap?): PagePainter {
+    val context = LocalContext.current.applicationContext
+    val stamps = rememberStampPress()
+    return remember(context, stamps, pictureOf) { PagePainter(PageText(context), stamps, pictureOf) }
+}
+
+/** Draws a page's picture over exactly its own size, which is rarely whole points. */
+fun DrawScope.drawPagePicture(picture: Bitmap, widthPt: Float, heightPt: Float) = drawIntoCanvas {
+    it.nativeCanvas.drawBitmap(picture, null, RectF(0f, 0f, widthPt, heightPt), PAGE_PAINT)
 }
 
 /**
  * Draws one staged marking exactly as `OverlayComposer` will write it, so the preview is the
- * result rather than an impression of it.
+ * result rather than an impression of it. [scale] is how many pixels a point of the page takes.
  */
-fun DrawScope.drawMarking(
-    marking: PdfEdit.Marking,
-    measurer: TextMeasurer,
-    fonts: Map<OfficialFont, FontFamily>,
-    fontSizeOf: (Float) -> TextUnit,
-    stampFor: (String) -> Bitmap?
-) {
+fun DrawScope.drawMarking(marking: PdfEdit.Marking, painter: PagePainter, scale: Float) {
     when (marking) {
         is PdfEdit.Ink -> drawInk(marking)
-
         is PdfEdit.Highlight -> drawHighlight(marking)
-
         is PdfEdit.Underline -> drawUnderlines(marking)
-
-        is PdfEdit.TextBox -> drawPageText(
-            marking.box, marking.text, marking.font, marking.sizePt, marking.color,
-            marking.baselinePt, measurer, fonts, fontSizeOf,
-            tiltDegrees = marking.tiltDegrees, isOneLine = marking.isOneLine
-        )
-
+        is PdfEdit.TextBox -> drawPageText(marking.placed(), painter)
         is PdfEdit.ReplaceText -> {
             drawRect(marking.coverColor, marking.cover.topLeft, marking.cover.size)
-            drawPageText(
-                marking.textBox, marking.replacement, marking.font, marking.sizePt, marking.color,
-                marking.baselinePt, measurer, fonts, fontSizeOf,
-                fitWidthPt = marking.cover.width
-            )
+            drawPageText(marking.placed(), painter)
         }
-
-        is PdfEdit.Stamp -> drawStamp(marking, stampFor)
-
+        is PdfEdit.Stamp -> drawIntoCanvas {
+            painter.stamps.draw(it.nativeCanvas, marking, painter.pictureOf(marking.imageId), scale)
+        }
         is PdfEdit.Shape -> drawPageShape(marking)
-
-        is PdfEdit.PaperAnswer -> drawAnswer(marking, measurer, fonts, fontSizeOf, stampFor)
+        is PdfEdit.PaperAnswer -> drawAnswer(marking, painter, scale)
     }
 }
 
+private fun DrawScope.drawAnswer(answer: PdfEdit.PaperAnswer, painter: PagePainter, scale: Float) =
+    answer.marks.forEach { drawMarking(it, painter, scale) }
+
+private fun DrawScope.drawPageText(placed: PlacedText, painter: PagePainter) =
+    drawIntoCanvas { painter.text.draw(it.nativeCanvas, placed) }
+
 private fun DrawScope.drawUnderlines(marking: PdfEdit.Underline) =
     marking.quads.forEach { drawUnderline(it, marking) }
-
-private fun DrawScope.drawAnswer(
-    answer: PdfEdit.PaperAnswer,
-    measurer: TextMeasurer,
-    fonts: Map<OfficialFont, FontFamily>,
-    fontSizeOf: (Float) -> TextUnit,
-    stampFor: (String) -> Bitmap?
-) = answer.marks.forEach { drawMarking(it, measurer, fonts, fontSizeOf, stampFor) }
 
 private fun DrawScope.drawInk(marking: PdfEdit.Ink) = marking.strokes.forEach { drawInkStroke(it) }
 
@@ -116,22 +92,6 @@ private fun DrawScope.drawHighlight(marking: PdfEdit.Highlight) = marking.quads.
         color = marking.color.copy(alpha = HIGHLIGHT_ALPHA),
         topLeft = it.topLeft,
         size = it.size
-    )
-}
-
-/** Draws the stamp's image, or nothing while [stampFor] has no bitmap for it. */
-private fun DrawScope.drawStamp(marking: PdfEdit.Stamp, stampFor: (String) -> Bitmap?) {
-    val bitmap = stampFor(marking.imageId) ?: return
-    drawImage(
-        image = bitmap.asImageBitmap(),
-        dstOffset = IntOffset(
-            marking.box.left.roundToInt(),
-            marking.box.top.roundToInt()
-        ),
-        dstSize = IntSize(
-            marking.box.width.roundToInt().coerceAtLeast(1),
-            marking.box.height.roundToInt().coerceAtLeast(1)
-        )
     )
 }
 
@@ -248,48 +208,7 @@ private fun arrowHead(box: Rect): Path {
     }
 }
 
-/**
- * Mirrors `OverlayComposer.drawText` step for step — same fit, same baseline anchor — because the
- * preview is only worth showing if it is the same arithmetic as the write.
- */
-private fun DrawScope.drawPageText(
-    box: Rect,
-    text: String,
-    font: OfficialFont,
-    sizePt: Float,
-    color: Color,
-    baselinePt: Float?,
-    measurer: TextMeasurer,
-    fonts: Map<OfficialFont, FontFamily>,
-    fontSizeOf: (Float) -> TextUnit,
-    fitWidthPt: Float = box.width,
-    tiltDegrees: Float = 0f,
-    isOneLine: Boolean = false
-) {
-    if (text.isEmpty()) return
-    val family = fonts[font] ?: FontFamily.Default
-    fun styleAt(size: Float) = TextStyle(
-        color = color,
-        fontSize = fontSizeOf(size * TextFit.UNITS),
-        fontFamily = family
-    )
-
-    val unconstrained = measurer.measure(text = text, style = styleAt(sizePt), softWrap = false)
-    val fitted = TextFit.fittedSize(sizePt, unconstrained.size.width / TextFit.UNITS, fitWidthPt, isOneLine)
-
-    val layout = measurer.measure(
-        text = text,
-        style = styleAt(fitted),
-        constraints = Constraints(maxWidth = max(1, (box.width * TextFit.UNITS).toInt()))
-    )
-    val top = baselinePt?.let { it - layout.firstBaseline / TextFit.UNITS } ?: box.top
-    withTransform({
-        translate(box.left, top)
-        if (tiltDegrees != 0f) rotate(tiltDegrees, Offset(0f, (baselinePt ?: top) - top))
-        scale(1 / TextFit.UNITS, 1 / TextFit.UNITS, Offset.Zero)
-    }) { drawText(layout) }
-}
-
+private val PAGE_PAINT = Paint(Paint.FILTER_BITMAP_FLAG)
 private const val HIGHLIGHT_ALPHA = 0.35f
 private const val UNDERLINE_WEIGHT_PT = 1.2f
 private const val UNDERLINE_DROP_PT = 1.5f

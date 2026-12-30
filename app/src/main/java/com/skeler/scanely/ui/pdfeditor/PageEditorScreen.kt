@@ -316,6 +316,8 @@ fun PageEditorScreen(startIndex: Int) {
                 Column {
                     ToolOptionStrip(
                         state = state,
+                        isSearching = state.pages.getOrNull(pagerState.currentPage)
+                            ?.let { state.isSearching(it.originalIndex) } == true,
                         onColor = vm::setColor,
                         onWidth = vm::setStrokeWidth,
                         onEraserRadius = vm::setEraserRadius,
@@ -394,6 +396,7 @@ fun PageEditorScreen(startIndex: Int) {
                     emptyList()
                 },
                 fields = state.fieldBoxes(page.originalIndex),
+                isSearching = state.isSearching(page.originalIndex),
                 closeUp = closeUp,
                 raise = if (isRaised) barHeight - topPadding else 0f,
                 isShown = { pagerState.currentPage == position },
@@ -679,6 +682,7 @@ private fun PageSurface(
     markings: List<PdfEdit.Marking>,
     selectionQuads: List<Rect>,
     fields: List<FieldBox>,
+    isSearching: Boolean,
     closeUp: FormCloseUp,
     raise: Float,
     isShown: () -> Boolean,
@@ -864,6 +868,10 @@ private fun PageSurface(
                 }
             }
             if (selectedStamp != null) with(handles) { draw(selectedStamp, shown) }
+        }
+        // While something is typed the panel is what matters, and it would cover the line anyway.
+        FieldSearchMotion(isSearching && active == null) {
+            current().toCanvas(Rect(0f, 0f, page.widthPt, page.heightPt))
         }
     }
 }
@@ -1172,6 +1180,7 @@ private val EditorTool.icon: ImageVector
 @Composable
 private fun ToolOptionStrip(
     state: PageEditorUiState,
+    isSearching: Boolean,
     onColor: (Color) -> Unit,
     onWidth: (Float) -> Unit,
     onEraserRadius: (Float) -> Unit,
@@ -1230,7 +1239,7 @@ private fun ToolOptionStrip(
                         FontRow(state.font, onFont)
                         SizeStepper(state.textSizePt, onTextSize)
                     }
-                    EditorTool.FORM -> FormStrip(state, onMark, onTextSize, onSaveForm)
+                    EditorTool.FORM -> FormStrip(state, isSearching, onMark, onTextSize, onSaveForm)
                     // No font or size row: both are read off the page and offered in the dialog,
                     // where they can be seen next to the words they will apply to.
                     EditorTool.RETYPE -> {

@@ -5,6 +5,7 @@
     <string name="pdf_form_previous">上一项</string>
     <string name="pdf_form_pick_date">选择日期</string>
     <string name="pdf_form_tap_box">点按方框即可填写</string>
+    <string name="pdf_form_searching">正在查找可填写的方框…</string>
     <string name="pdf_form_filled_count">已填 %1$d/%2$d</string>
     <string name="pdf_form_tap_line">点按页面上的横线或方格</string>
     <string name="pdf_form_adobe_only">此表单只能在 Adobe Acrobat 中使用。</string>

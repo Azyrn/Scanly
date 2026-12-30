@@ -215,6 +215,9 @@ data class PageEditorUiState(
     /** Nothing in the file says where its answers go. */
     val isPaper: Boolean get() = form?.fillable.isNullOrEmpty()
 
+    /** Whether [page] is still being looked over for its places to fill in, or is about to be. */
+    fun isSearching(page: Int): Boolean = tool == EditorTool.FORM && isPaper && page !in paper
+
     private fun answers(page: Int) = markings[page].orEmpty().filterIsInstance<PdfEdit.PaperAnswer>()
 
     fun answer(page: Int, field: PaperField): PdfEdit.PaperAnswer? = answers(page).firstOrNull { it.field == field }
@@ -671,6 +674,8 @@ class PageEditorViewModel @Inject constructor(
             val sheet = withContext(Dispatchers.Default) { PaperForm(page, width).sheet(isRightToLeft) }
             if (generation != renderGeneration.value) {
                 searched -= pageIndex
+                // The page may be drawn anew already, with nothing left to ask for this again.
+                findPaperFields(pageIndex)
                 return@launch
             }
             _uiState.update { it.copy(paper = it.paper + (pageIndex to sheet)) }

@@ -411,7 +411,13 @@ private fun FieldOptions(field: FormField, draft: String, onDraft: (String) -> U
 
 /** What the strip above the tools offers while a form is filled in. */
 @Composable
-fun FormStrip(state: PageEditorUiState, onMark: (FormMark?) -> Unit, onTextSize: (Float) -> Unit, onSave: () -> Unit) {
+fun FormStrip(
+    state: PageEditorUiState,
+    isSearching: Boolean,
+    onMark: (FormMark?) -> Unit,
+    onTextSize: (Float) -> Unit,
+    onSave: () -> Unit
+) {
     val form = state.form
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
@@ -435,7 +441,7 @@ fun FormStrip(state: PageEditorUiState, onMark: (FormMark?) -> Unit, onTextSize:
                 MarkChip(state.mark == FormMark.DOT, "●") { onMark(FormMark.DOT) }
                 // Text has its size chosen while it is typed, where it can be seen.
                 if (state.mark != null) SizeStepper(state.markSizePt, onTextSize)
-                if (!hasPlaces) Hint(stringResource(R.string.pdf_form_tap_line))
+                if (!hasPlaces && !isSearching) Hint(stringResource(R.string.pdf_form_tap_line))
             }
         }
     }

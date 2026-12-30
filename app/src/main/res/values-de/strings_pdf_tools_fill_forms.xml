@@ -5,6 +5,7 @@
     <string name="pdf_form_previous">Zurück</string>
     <string name="pdf_form_pick_date">Datum</string>
     <string name="pdf_form_tap_box">Ein Feld antippen</string>
+    <string name="pdf_form_searching">Felder werden gesucht…</string>
     <string name="pdf_form_filled_count">%1$d von %2$d fertig</string>
     <string name="pdf_form_tap_line">Linie oder Kästchen antippen</string>
     <string name="pdf_form_adobe_only">Dieses Formular geht nur in Adobe Acrobat.</string>

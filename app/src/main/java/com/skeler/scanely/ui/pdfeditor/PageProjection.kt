@@ -116,7 +116,7 @@ data class PageProjection(
     }
 
     /** Page points to canvas pixels, for a whole box. */
-    private fun toCanvas(box: Rect): Rect {
+    fun toCanvas(box: Rect): Rect {
         val a = toCanvas(box.topLeft)
         val b = toCanvas(box.bottomRight)
         return Rect(min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y))
